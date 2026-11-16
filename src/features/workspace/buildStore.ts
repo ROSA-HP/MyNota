@@ -86,6 +86,14 @@ interface BuildState {
 
 // Run context outside React state (abort controller, outline, options).
 let controller: AbortController | null = null
+/**
+ * Bumped by every new run (start, resume, retryOutline) and by clear(). A run that was replaced
+ * or cleared (leaving the map, React StrictMode's test unmount) still settles later, usually
+ * with an AbortError; its result must not land in the newer run's state, or a fresh build would
+ * show "Stopped" (or another map's sections). A real Stop does not bump it: that run ends as
+ * "stopped" as it should.
+ */
+let generation = 0
 /** Set by stop(): the book queue does not start further chapters. */
 let bookStopped = false
 const pending: Array<{ job: BuildJob; key: ActiveKey }> = []
@@ -124,7 +132,12 @@ export const useBuild = create<BuildState>((set, get) => {
     })
   }
 
-  async function runOutline(key: ActiveKey, queue: AiQueue, signal: AbortSignal): Promise<boolean> {
+  async function runOutline(
+    key: ActiveKey,
+    queue: AiQueue,
+    signal: AbortSignal,
+    gen: number,
+  ): Promise<boolean> {
     if (!ctx) return false
     const { opts } = ctx
     const adapter = adapterFor(key)
@@ -133,6 +146,7 @@ export const useBuild = create<BuildState>((set, get) => {
     // needed). Open it before asking the AI, so the sections land on the map at once and their
     // blocks can be built right after; without it they were skipped and the build never ended.
     if (!(await useWorkspace.getState().openChapter(opts.rootId))) {
+      if (gen !== generation) return false
       set({
         outlineStatus: { state: 'failed', kind: 'network' },
         phase: 'failed',
@@ -174,6 +188,7 @@ export const useBuild = create<BuildState>((set, get) => {
         tokensOut: result.tokensOut,
         durationMs: performance.now() - startedAt,
       })
+      if (gen !== generation) return false
       const warnings = checkOutlineRules(result.data)
       if (warnings.length)
         console.warn(
@@ -217,6 +232,7 @@ export const useBuild = create<BuildState>((set, get) => {
         durationMs: performance.now() - startedAt,
         error: e instanceof Error ? e.message : String(e),
       })
+      if (gen !== generation) return false
       set({
         outlineStatus: { state: 'failed', kind },
         phase: kind === 'aborted' ? 'stopped' : 'failed',
@@ -231,12 +247,14 @@ export const useBuild = create<BuildState>((set, get) => {
     key: ActiveKey,
     queue: AiQueue,
     signal: AbortSignal,
+    gen: number,
   ): Promise<void> {
     if (!ctx?.outline) return
     const { opts, outline } = ctx
     const range = ctx.sectionRanges[sectionId]
     if (!range) return
     await useWorkspace.getState().openChapter(opts.rootId)
+    if (gen !== generation) return
     const section = useWorkspace.getState().nodes[sectionId]
     // Never skip silently: a section that stays "queued" keeps the whole build running.
     if (!section) return setSection(sectionId, { state: 'failed', kind: 'network' })
@@ -285,6 +303,7 @@ export const useBuild = create<BuildState>((set, get) => {
         tokensOut: result.tokensOut,
         durationMs: performance.now() - startedAt,
       })
+      if (gen !== generation) return
       // Nothing in the notes is lost: every equation ends up as a formula (models often drop
       // them), and every line the reply left out is added to the block it fits best. Then
       // small points become bullets (a simpler map), and only the links worth an arrow stay
@@ -331,6 +350,7 @@ export const useBuild = create<BuildState>((set, get) => {
         durationMs: performance.now() - startedAt,
         error: e instanceof Error ? e.message : String(e),
       })
+      if (gen !== generation) return
       setSection(sectionId, { state: 'failed', kind: kindOf(e) })
     }
   }
@@ -343,18 +363,19 @@ export const useBuild = create<BuildState>((set, get) => {
       set({ phase: 'failed' })
   }
 
-  async function runDetails(key: ActiveKey, ids: string[]) {
+  async function runDetails(key: ActiveKey, ids: string[], gen: number) {
+    if (gen !== generation) return
     const ctrl = new AbortController()
     controller = ctrl
     const queue = makeQueue()
     set({ phase: 'details', failure: null })
-    await Promise.all(ids.map((id) => runSection(id, key, queue, ctrl.signal)))
-    settle()
+    await Promise.all(ids.map((id) => runSection(id, key, queue, ctrl.signal, gen)))
+    if (gen === generation) settle()
   }
 
   /** After a chapter (or a notes map) is fully built: suggest links between its sections. */
-  async function suggestLinks(opts: BuildOptions, key: ActiveKey) {
-    if (get().phase !== 'done' || bookStopped) return
+  async function suggestLinks(opts: BuildOptions, key: ActiveKey, gen: number) {
+    if (gen !== generation || get().phase !== 'done' || bookStopped) return
     await useLinks.getState().run({ kind: 'chapter', chapterId: opts.rootId }, key)
   }
 
@@ -434,6 +455,7 @@ export const useBuild = create<BuildState>((set, get) => {
     resume: async (opts, key) => {
       if (!looping) bookStopped = false
       controller?.abort()
+      const gen = ++generation
       const nodes = useWorkspace.getState().nodes
       const all = Object.values(nodes)
       const sections = all
@@ -483,13 +505,14 @@ export const useBuild = create<BuildState>((set, get) => {
         set({ phase: 'done' })
         return
       }
-      await runDetails(key, todo)
-      await suggestLinks(opts, key)
+      await runDetails(key, todo, gen)
+      await suggestLinks(opts, key, gen)
     },
 
     start: async (opts, key) => {
       if (!looping) bookStopped = false // a single build (notes map), not part of a book queue
       controller?.abort() // a previous run of this store, if any (not a book stop)
+      const gen = ++generation
       ctx = { opts, outline: null, sectionRanges: {} }
       controller = new AbortController()
       set({
@@ -502,16 +525,18 @@ export const useBuild = create<BuildState>((set, get) => {
         order: [],
         failure: null,
       })
-      const ok = await runOutline(key, makeQueue(), controller.signal)
-      if (ok) await runDetails(key, get().order)
-      await suggestLinks(opts, key)
+      const ok = await runOutline(key, makeQueue(), controller.signal, gen)
+      if (ok) await runDetails(key, get().order, gen)
+      await suggestLinks(opts, key, gen)
     },
 
     retryOutline: async (key) => {
       if (!ctx) return
+      controller?.abort()
+      const gen = ++generation
       controller = new AbortController()
-      const ok = await runOutline(key, makeQueue(), controller.signal)
-      if (ok) await runDetails(key, get().order)
+      const ok = await runOutline(key, makeQueue(), controller.signal, gen)
+      if (ok) await runDetails(key, get().order, gen)
     },
 
     retrySection: async (sectionId, key) => {
@@ -519,8 +544,9 @@ export const useBuild = create<BuildState>((set, get) => {
       const queue = makeQueue()
       controller ??= new AbortController()
       set({ phase: 'details' })
-      await runSection(sectionId, key, queue, controller.signal)
-      settle()
+      const gen = generation
+      await runSection(sectionId, key, queue, controller.signal, gen)
+      if (gen === generation) settle()
     },
 
     redoSection: async (sectionId, key) => {
@@ -544,6 +570,7 @@ export const useBuild = create<BuildState>((set, get) => {
 
     clear: () => {
       get().stop()
+      generation += 1 // the stopped run is gone: its late results are dropped
       useLinks.getState().reset()
       pending.length = 0
       ctx = null
