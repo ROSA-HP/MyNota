@@ -34,6 +34,7 @@ import { supabase } from '@/lib/supabase'
 import { BuildBanner } from './BuildBanner'
 import { FocusFromUrl } from './FocusFromUrl'
 import { useBuild } from './buildStore'
+import { shouldStartBuild } from './buildStart'
 import { MapCanvas } from './canvas/MapCanvas'
 import { useCanvasUi } from './canvas/canvasUi'
 import { LinksNotice } from './LinksNotice'
@@ -293,11 +294,17 @@ function Workspace() {
   useEffect(() => {
     if (
       !request ||
-      started.current ||
-      status !== 'ready' ||
-      fromCache ||
       !key ||
-      buildMapId === mapId
+      !shouldStartBuild({
+        requested: true,
+        started: started.current,
+        status,
+        fromCache,
+        hasKey: true,
+        mapId,
+        loadedMapId: map?.id,
+        buildMapId,
+      })
     )
       return
     started.current = true
@@ -329,6 +336,7 @@ function Workspace() {
   }, [
     request,
     status,
+    map?.id,
     fromCache,
     key,
     mapId,
