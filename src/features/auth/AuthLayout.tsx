@@ -18,8 +18,9 @@ export function AuthLayout({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="paper-dots flex min-h-dvh flex-col">
-      <header className="flex items-center justify-between gap-3 px-4 py-4 sm:px-8">
+    <div className="paper-dots relative flex min-h-dvh flex-col overflow-x-clip">
+      <div aria-hidden className="mynota-aurora absolute inset-x-0 top-0 h-[28rem]" />
+      <header className="relative flex items-center justify-between gap-3 px-4 py-4 sm:px-8">
         <Link to="/" className="rounded-neo">
           <Logo />
         </Link>
@@ -30,7 +31,7 @@ export function AuthLayout({
       </header>
       <main
         id="main"
-        className="flex flex-1 items-start justify-center px-4 pt-4 pb-16 sm:items-center sm:pt-0"
+        className="relative flex flex-1 items-start justify-center px-4 pt-4 pb-16 sm:items-center sm:pt-0"
       >
         <div className="w-full max-w-[26rem]">
           <div className="relative">

@@ -10,6 +10,7 @@ import {
 } from '@/features/admin/SimplePages'
 import { UserDetailPage, UsersPage } from '@/features/admin/UsersPages'
 import { AuthCallbackPage } from '@/features/auth/AuthCallbackPage'
+import { AuthConfirmPage } from '@/features/auth/AuthConfirmPage'
 import { CheckEmailPage } from '@/features/auth/CheckEmailPage'
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
@@ -64,6 +65,7 @@ export const router = createBrowserRouter([
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
       { path: '/auth/callback', element: <AuthCallbackPage /> },
+      { path: '/auth/confirm', element: <AuthConfirmPage /> },
       { path: '/privacy', element: <LegalPage kind="privacy" /> },
       { path: '/terms', element: <LegalPage kind="terms" /> },
       // A map shared by link: open to everyone (read only); signing in unlocks join / copy / report.
@@ -131,6 +133,13 @@ export const router = createBrowserRouter([
               lazy: () =>
                 import('@/features/dev/CanvasPlayground').then((m) => ({
                   Component: m.CanvasPlayground,
+                })),
+            },
+            {
+              path: '/dev/theme',
+              lazy: () =>
+                import('@/features/dev/ThemePreviewPage').then((m) => ({
+                  Component: m.ThemePreviewPage,
                 })),
             },
           ]

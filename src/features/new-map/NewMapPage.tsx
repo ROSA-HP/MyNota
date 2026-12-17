@@ -464,7 +464,7 @@ export function NewMapPage() {
                   aria-invalid={Boolean(errors.text) || undefined}
                   aria-describedby="paste-hint"
                   className={cn(
-                    'w-full resize-y rounded-neo-lg border-2 bg-surface p-3.5 text-[15px] leading-relaxed text-ink focus:outline-none focus:neo-shadow-sm',
+                    'w-full resize-y rounded-neo-lg border-2 bg-input-bg p-3.5 text-[15px] leading-relaxed text-ink focus:outline-none focus:neo-shadow-sm',
                     errors.text ? 'border-danger' : 'border-line',
                   )}
                 />

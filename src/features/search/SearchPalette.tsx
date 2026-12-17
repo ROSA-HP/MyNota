@@ -139,7 +139,7 @@ export function SearchPalette() {
       onClick={(e) => {
         if (e.target === ref.current) close()
       }}
-      className="mx-auto mt-[8vh] mb-auto w-[min(94vw,44rem)] rounded-neo-lg border-2 border-line bg-surface p-0 text-ink neo-shadow-lg backdrop:bg-[#121c1b]/45"
+      className="mx-auto mt-[8vh] mb-auto w-[min(94vw,44rem)] rounded-neo-lg border-2 border-line bg-surface-overlay p-0 text-ink neo-shadow-lg backdrop:bg-scrim"
     >
       {open && (
         <div className="flex max-h-[80vh] flex-col" onKeyDown={onKeyDown}>

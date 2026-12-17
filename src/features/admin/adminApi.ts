@@ -193,12 +193,15 @@ export class AdminError extends Error {
 // The admin functions are not in the generated Database type on purpose: their names and
 // arguments are only typed here, next to their only callers.
 async function call<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
-  const rpc = supabase.rpc as unknown as (
+  const rpc = supabase.rpc.bind(supabase) as unknown as (
     f: string,
     a: Record<string, unknown>,
-  ) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>
+  ) => PromiseLike<{
+    data: unknown
+    error: { message: string; code?: string; status?: number } | null
+  }>
   const { data, error } = await rpc(fn, args)
-  if (error) throw new AdminError(error.message, error.code)
+  if (error) throw new AdminError(error.message, error.code ?? (error.status === 401 ? '401' : undefined))
   return data as T
 }
 

@@ -14,6 +14,10 @@ const EnvSchema = z.object({
     .refine((v) => !v.startsWith('sb_secret_'), {
       message: 'The Supabase secret key must never be used in the browser.',
     }),
+  VITE_SITE_URL: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.url().optional(),
+  ),
 })
 
 const parsed = EnvSchema.safeParse(import.meta.env)
@@ -31,5 +35,6 @@ export const env = {
   supabasePublishableKey: parsed.success
     ? parsed.data.VITE_SUPABASE_PUBLISHABLE_KEY
     : 'local-demo-key',
+  siteUrl: parsed.success ? parsed.data.VITE_SITE_URL : undefined,
 }
 

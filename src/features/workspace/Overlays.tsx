@@ -42,7 +42,7 @@ export function NodeMenu() {
       ref={ref}
       role="menu"
       aria-label={t('ws.nodeActions')}
-      className="fixed z-50 w-52 origin-top-left animate-pop rounded-neo-lg border-2 border-line bg-surface p-1.5 text-ink neo-shadow [animation-duration:220ms] rtl:origin-top-right"
+      className="fixed z-50 w-52 origin-top-left animate-pop rounded-neo-lg border-2 border-line bg-surface-overlay p-1.5 text-ink neo-shadow [animation-duration:220ms] rtl:origin-top-right"
       style={{ left: x, top: y }}
     >
       <button

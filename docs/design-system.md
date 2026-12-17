@@ -99,31 +99,16 @@ and chose to **refine the neo-brutalist style, not replace it**:
 - Two patterns are kept on purpose and marked `taste-skill-ignore`: the paper dot grid and the hatch
   on chapters waiting to be built.
 
-### Dark theme redesign (2026-11-01)
+### Midnight notebook (dark theme)
 
-(Values in this list are the first pass; the brightened values follow it.) The owner found the dark theme poor; it was an inverted light theme. Now (tokens in
-`src/styles/index.css`, `[data-theme='dark']`):
-- **Paper**: neutral graphite (`#121417`, surfaces `#1a1d21` / `#21252a`) instead of green-black,
-  so the teal brand stands out; warm off-white ink `#ecebe6`.
-- **Outlines** mid grey `#6d7681` (≥ 3.3:1 on every background) instead of near-white; **hard
-  shadows** a dark grey ledge `#30363d`, depth without the white glow behind every button.
-- **Chapter tints** in oklch at one lightness and chroma (`oklch(0.35 0.085 <hue>)`): eight clear
-  jewel tones of equal weight instead of brown and olive; ink on them ≥ 8.9:1, muted ≥ 5.4:1.
-  Strong shades (borders, link colors, cursors) stay the bright highlighter colors.
-- **Soft tones** (brand, danger, success, warning) are the color mixed into the surface.
-- New tokens used in both themes: `--selected` / `--selected-ink` for the chosen option in tabs,
-  segmented controls and toolbars (light: ink on paper as before; dark: teal, not a white pill),
-  and `--danger-ink` for text on danger buttons (dark: dark text on the light red, 7.4:1; it was
-  white on light red, about 2.3:1).
-- Light theme values are unchanged. Exports and PDFs stay light on purpose.
-
-**Brightened (same day).** The owner wanted dark mode brighter and the logo unchanged:
-- Paper `#1c2026`, surfaces `#262a31` / `#2e333b`, ink `#f4f3ee`, outlines `#8a939e` (≥ 4:1),
-  shadows a near-black ledge `#0c0e11`; brand `#4fe3cf` with `#062a25` text (9.7:1).
-- Chapter tints `oklch(0.42 0.1 <hue>)` (ink ≥ 7.1:1, muted ≥ 4.8:1), brighter strong shades,
-  and a stronger region wash (`--region-mix`: 42% light, 62% dark).
-- **The logo mark keeps its light-theme colors in both themes** (`Logo.tsx`, fixed colors, not
-  theme tokens); only the wordmark follows the ink color so it stays readable.
+The dark theme uses a deep slate-navy surface ladder paired with warm off-white ink, cool-slate borders, luminous teal accents, and pastel highlighter light islands (`src/styles/index.css`, `[data-theme='dark']`):
+- **Surface ladder**: sunken `#14161c` (`--paper-sunken`, `--input-bg`), base `#1a1d25` (`--paper`), card `#222631` (`--surface`), elevated menu/dialog `#2a2f3c` (`--surface-overlay`), muted `#323847` (`--surface-muted`).
+- **Ink & chrome**: `--ink` `#f3f1ec`, `--ink-muted` `#c3c8d4`, `--ink-faint` `#9aa1b1` (`>= 4.5:1` on every surface tier including `--surface-muted`); borders `--line` `#8a93a6` (`>= 3.0:1`), `--line-soft`, hairline `--line-subtle`; deep backdrop `--scrim` `#0a0b0fba`, top-edge inner sheen `--highlight`, and dark focus halo `--glow`.
+- **Brand & selection**: luminous teal `--brand` `#5eead4` (hover `#86f2e1`) with deep teal `--brand-ink` `#072622`, teal ledge `--brand-ledge` `#1f9d8c` (`.neo-shadow-brand`), and `--selected` / `--selected-ink` using teal rather than a glaring white pill.
+- **Highlighter light islands**: the 8 `--ch-*` chapter colors are bright pastels with `--on-color` `#10131a`. Any exact `.bg-ch-*` or `.on-color` element switches nested `--ink`, `--line`, and `--surface` back to light values so dark ink stays crisp inside colored tiles (`>= 8.7:1`). Region washes stay restrained (`--region-mix: 14%`, `--wash: 13%`, `--wash-strong: 19%`).
+- **Warm-paper islands**: `.paper-island` preserves warm `#fbf7ee` paper and `#121c1b` ink inside print/PDF and QR previews while keeping an outer border visible on dark surfaces.
+- **Logo & exports**: `Logo.tsx` keeps fixed mark colors in both themes (only the wordmark follows `--ink`), and `src/features/export/*` PDFs remain light.
+- **Verification**: `/dev/theme` (development specimen page) and `tests/unit/theme-contrast.test.ts` (enforces exact `:root` light-theme preservation and WCAG contrast across all dark surface/ink/chapter pairs).
 
 ### Canvas redesign (2026-11-01, steps 1-6)
 
@@ -170,18 +155,9 @@ style). Shared pieces live in `src/styles/index.css`:
   lift like buttons), the signups chart grows, table rows fade in and highlight on hover,
   skeletons while loading.
 
-### Charcoal dark mode, bright colors, organic lines (2026-11-01)
+### Organic lines and phones (2026-11-01)
 
-Asked for by the owner: a charcoal background instead of near-black, brighter colored elements
-(the contrast on them was too low), organic connection lines, smoother motion, and phones.
-- **Charcoal**: paper `#25272b`, surfaces `#2e3136` / `#373a40`, ink `#f5f4ef`, outlines
-  `#959ea8` (>= 4.2:1 on every background).
-- **Bright colors**: chapter colors in dark mode are bright pastels (`oklch(0.82 0.11 <hue>)`).
-  Every colored fill is a **light island**: a rule in `index.css` gives elements with an exact
-  `bg-ch-*` class (or `.on-color`, for fills set by inline style) the light-theme text, line and
-  surface values, so dark text sits on the bright color (>= 9.4:1). Washes behind light text
-  use little color: `--region-mix` (map regions, 30% in dark), `--wash` / `--wash-strong`.
-  Icons on a colored tile chosen by a variant use `text-on-color`.
+Asked for by the owner: organic connection lines, smoother motion, and phone ergonomics (building on the Midnight Notebook token system above).
 - **Organic lines** (`canvas/organic.ts`): tree lines are smooth curves with a tapered, filled
   body (thick at the parent, thin at the child) and the thin centre line on top carrying the
   arrowhead. Every branch of one kind has the same number of points, so lines morph with the

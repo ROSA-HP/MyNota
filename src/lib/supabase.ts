@@ -22,4 +22,4 @@ export const MAP_COLUMNS =
 export const SUBJECT_COLUMNS = 'id, owner_id, name, color, sort_order, created_at, updated_at'
 
 export const authRedirect = (path: string): string =>
-  new URL(path, window.location.origin).toString()
+  new URL(path, env.siteUrl ?? window.location.origin).toString()

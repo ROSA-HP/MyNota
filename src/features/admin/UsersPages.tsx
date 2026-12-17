@@ -22,7 +22,10 @@ export function UsersPage() {
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<UserStatus | ''>('')
-  const { data, error } = useLoad(() => adminApi.users(search, status || null), [search, status])
+  const { data, error, reload } = useLoad(
+    () => adminApi.users(search, status || null),
+    [search, status],
+  )
 
   return (
     <Section title={t('admin.users.title')}>
@@ -57,7 +60,7 @@ export function UsersPage() {
         </Button>
       </form>
       {!data ? (
-        <Loading error={error} />
+        <Loading error={error} onRetry={reload} />
       ) : (
         <Table
           empty={!data.length}
@@ -115,7 +118,7 @@ export function UserDetailPage() {
   const me = useAuth((s) => s.profile?.id)
   const [action, setAction] = useState<Action | null>(null)
   const { data, error, reload } = useLoad(() => adminApi.user(userId), [userId])
-  if (!data) return <Loading error={error} />
+  if (!data) return <Loading error={error} onRetry={reload} />
   const p = data.profile
   const self = p.id === me
 

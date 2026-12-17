@@ -382,10 +382,10 @@ export function AddNotesDialog({ open, onClose }: { open: boolean; onClose: () =
         e.preventDefault()
         close()
       }}
-      className="m-auto flex h-[min(92dvh,860px)] w-[min(96vw,1120px)] flex-col rounded-neo-lg border-2 border-line bg-surface p-0 text-ink neo-shadow-lg backdrop:bg-[#121c1b]/50 [&:not([open])]:hidden"
+      className="m-auto flex h-[min(92dvh,860px)] w-[min(96vw,1120px)] flex-col rounded-neo-lg border-2 border-line bg-surface-overlay p-0 text-ink neo-shadow-lg backdrop:bg-scrim [&:not([open])]:hidden"
     >
       <header className="flex items-start gap-3 border-b-2 border-line px-5 py-3.5">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-neo border-2 border-line bg-ch-mint">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-neo border-2 border-line bg-ch-mint text-on-color">
           <GitMerge size={19} aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
@@ -427,7 +427,7 @@ export function AddNotesDialog({ open, onClose }: { open: boolean; onClose: () =
               onChange={(e) => setText(e.target.value)}
               aria-label={t('newMap.pasteLabel')}
               placeholder={t('ws.merge.pastePlaceholder')}
-              className="min-h-48 w-full flex-1 resize-y rounded-neo-lg border-2 border-line bg-surface p-3.5 text-[15px] leading-relaxed focus:outline-none focus:neo-shadow-sm"
+              className="min-h-48 w-full flex-1 resize-y rounded-neo-lg border-2 border-line bg-input-bg p-3.5 text-[15px] leading-relaxed focus:outline-none focus:neo-shadow-sm"
             />
           ) : (
             <div className="flex flex-col gap-3">

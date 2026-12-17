@@ -1,33 +1,47 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import type { ProfileRow } from '@/lib/database.types'
 
-// The admin area (Phase 7.3): who gets in, and that a page shows what the database returns.
+// The admin area (Phase 7.3): who gets in, that a page shows what the database returns,
+// and that `supabase.rpc` keeps its `this` binding when called through `adminApi`.
 const calls: Array<[string, unknown]> = []
+let rpcError: { message: string; code?: string; status?: number } | null = null
+
 vi.mock('@/lib/supabase', () => ({
   supabase: {
-    rpc: (fn: string, args: unknown) => {
-      calls.push([fn, args])
-      if (fn === 'admin_overview')
-        return Promise.resolve({
-          data: {
-            users: 1234,
-            active_7d: 56,
-            studying_7d: 40,
-            suspended: 2,
-            maps: 300,
-            maps_7d: 12,
-            blocks: 9000,
-            reviews_7d: 777,
-            public_links: 5,
-            open_reports: 3,
-            source_bytes: 3 * 1024 * 1024,
-            signups: [{ day: '2026-10-30', count: 4 }],
-          },
-          error: null,
-        })
-      return Promise.resolve({ data: null, error: { message: 'admins only', code: '42501' } })
+    rest: {
+      rpc: (fn: string, args: unknown) => {
+        calls.push([fn, args])
+        if (rpcError) return Promise.resolve({ data: null, error: rpcError })
+        if (fn === 'admin_overview')
+          return Promise.resolve({
+            data: {
+              users: 1234,
+              active_7d: 56,
+              studying_7d: 40,
+              suspended: 2,
+              maps: 300,
+              maps_7d: 12,
+              blocks: 9000,
+              reviews_7d: 777,
+              public_links: 5,
+              open_reports: 3,
+              source_bytes: 3 * 1024 * 1024,
+              signups: [{ day: '2026-10-30', count: 4 }],
+            },
+            error: null,
+          })
+        return Promise.resolve({ data: null, error: { message: 'admins only', code: '42501' } })
+      },
+    },
+    rpc(
+      this: { rest: { rpc: (fn: string, args: unknown) => Promise<unknown> } },
+      fn: string,
+      args: unknown,
+    ) {
+      // Unbound calls lose `this` and throw, catching detached `supabase.rpc` regressions.
+      return this.rest.rpc(fn, args)
     },
     auth: {},
   },
@@ -65,6 +79,7 @@ function show(path = '/admin') {
 afterEach(() => {
   cleanup()
   calls.length = 0
+  rpcError = null
 })
 
 describe('admin area', () => {
@@ -97,9 +112,55 @@ describe('admin area', () => {
     expect(calls.map((c) => c[0])).toEqual(['admin_overview'])
   })
 
-  it('shows the database’s refusal instead of an empty page', async () => {
+  it('shows permission-denied guidance, security link, raw details, and retries on 42501', async () => {
     useAuth.setState({ profile: profile('admin'), mfaVerified: true })
     show('/admin/audit')
-    expect(await screen.findByText(/admins only/)).toBeInTheDocument()
+    expect(await screen.findByText(/Database permission denied/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open Security settings' })).toHaveAttribute(
+      'href',
+      '/settings#security',
+    )
+    expect(screen.getByText(/\[42501\] admins only/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText(/Database permission denied/)).toBeInTheDocument()
+    expect(calls.map((c) => c[0])).toEqual(['admin_audit', 'admin_audit'])
+  })
+
+  it('maps missing RPC codes (PGRST202 and 42883) to migration guidance', async () => {
+    useAuth.setState({ profile: profile('admin'), mfaVerified: true })
+    rpcError = { message: 'Could not find function', code: 'PGRST202' }
+    show('/admin')
+    expect(await screen.findByText(/admin database functions are missing/)).toBeInTheDocument()
+    cleanup()
+
+    rpcError = { message: 'function admin_overview() does not exist', code: '42883' }
+    show('/admin')
+    expect(await screen.findByText(/admin database functions are missing/)).toBeInTheDocument()
+  })
+
+  it('maps expired session codes (PGRST301 and HTTP 401) cleanly', async () => {
+    useAuth.setState({ profile: profile('admin'), mfaVerified: true })
+    rpcError = { message: 'JWT expired', code: 'PGRST301' }
+    show('/admin')
+    expect(await screen.findByText(/Your session has expired/)).toBeInTheDocument()
+    cleanup()
+
+    rpcError = { message: 'Unauthorized', status: 401 }
+    show('/admin')
+    expect(await screen.findByText(/Your session has expired/)).toBeInTheDocument()
+  })
+
+  it('shows MN400 and MN404 messages directly', async () => {
+    useAuth.setState({ profile: profile('admin'), mfaVerified: true })
+    rpcError = { message: 'User not found', code: 'MN404' }
+    show('/admin')
+    expect(await screen.findByText('User not found')).toBeInTheDocument()
+    cleanup()
+
+    rpcError = { message: 'Reason too short', code: 'MN400' }
+    show('/admin')
+    expect(await screen.findByText('Reason too short')).toBeInTheDocument()
   })
 })
+

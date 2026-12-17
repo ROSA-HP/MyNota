@@ -37,8 +37,8 @@ export function Dialog({ open, onClose, title, children, footer, className }: Di
         if (e.target === ref.current) onClose() // backdrop click
       }}
       className={cn(
-        'm-auto w-[min(92vw,30rem)] rounded-neo-lg border-2 border-line bg-surface p-0 text-ink neo-shadow-lg',
-        'backdrop:bg-[#121c1b]/50',
+        'm-auto w-[min(92vw,30rem)] rounded-neo-lg border-2 border-line bg-surface-overlay p-0 text-ink neo-shadow-lg',
+        'backdrop:bg-scrim',
         className,
       )}
     >

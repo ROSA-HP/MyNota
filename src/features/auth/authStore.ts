@@ -22,6 +22,7 @@ interface AuthState {
   mfaVerified: boolean
   refreshAssurance: () => Promise<void>
   init: () => () => void
+  syncSession: () => Promise<void>
   refreshProfile: () => Promise<void>
   setProfile: (profile: ProfileRow) => void
   signOut: () => Promise<void>
@@ -117,6 +118,12 @@ export const useAuth = create<AuthState>((set, get) => {
         data.subscription.unsubscribe()
         initialized = false
       }
+    },
+
+    syncSession: async () => {
+      const { data } = await supabase.auth.getSession()
+      if (data.session) await loadProfile(data.session)
+      else set({ status: 'signedOut', session: null, profile: null })
     },
 
     refreshProfile: async () => {

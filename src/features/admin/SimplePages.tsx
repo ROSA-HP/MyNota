@@ -27,8 +27,8 @@ function Stat({ label, value, to }: { label: string; value: number | string; to?
 
 export function OverviewPage() {
   const { t, i18n } = useTranslation()
-  const { data, error } = useLoad(() => adminApi.overview(), [])
-  if (!data) return <Loading error={error} />
+  const { data, error, reload } = useLoad(() => adminApi.overview(), [])
+  if (!data) return <Loading error={error} onRetry={reload} />
   const n = (v: number) => v.toLocaleString(i18n.language)
   const max = Math.max(1, ...data.signups.map((s) => s.count))
   const mb = (data.source_bytes / 1024 / 1024).toLocaleString(i18n.language, {
@@ -85,7 +85,7 @@ export function OverviewPage() {
 export function AiJobsPage() {
   const { t, i18n } = useTranslation()
   const [days, setDays] = useState(30)
-  const { data, error } = useLoad(() => adminApi.aiJobs(days), [days])
+  const { data, error, reload } = useLoad(() => adminApi.aiJobs(days), [days])
   return (
     <Section
       title={t('admin.ai.title')}
@@ -103,7 +103,7 @@ export function AiJobsPage() {
     >
       <p className="text-sm text-ink-muted">{t('admin.ai.hint')}</p>
       {!data ? (
-        <Loading error={error} />
+        <Loading error={error} onRetry={reload} />
       ) : (
         <Table
           empty={!data.length}
@@ -145,7 +145,7 @@ export function ErrorsPage() {
   const { t } = useTranslation()
   const date = useDate()
   const [days, setDays] = useState(7)
-  const { data, error } = useLoad(() => adminApi.errors(days), [days])
+  const { data, error, reload } = useLoad(() => adminApi.errors(days), [days])
   return (
     <Section
       title={t('admin.errors.title')}
@@ -163,7 +163,7 @@ export function ErrorsPage() {
     >
       <p className="text-sm text-ink-muted">{t('admin.errors.hint')}</p>
       {!data ? (
-        <Loading error={error} />
+        <Loading error={error} onRetry={reload} />
       ) : (
         <Table
           empty={!data.length}
@@ -214,8 +214,8 @@ export function AuditPage() {
   const { t } = useTranslation()
   const date = useDate()
   const [more, setMore] = useState<AuditEntry[]>([])
-  const { data, error } = useLoad(() => adminApi.audit(), [])
-  if (!data) return <Loading error={error} />
+  const { data, error, reload } = useLoad(() => adminApi.audit(), [])
+  if (!data) return <Loading error={error} onRetry={reload} />
   const all = [...data, ...more]
   const last = all.at(-1)
   return (
@@ -322,7 +322,7 @@ function SettingRow({ s, onSaved }: { s: Setting; onSaved: () => void }) {
 export function SystemPage() {
   const { t } = useTranslation()
   const { data, error, reload } = useLoad(() => adminApi.settings(), [])
-  if (!data) return <Loading error={error} />
+  if (!data) return <Loading error={error} onRetry={reload} />
   return (
     <Section title={t('admin.system.title')}>
       <p className="text-sm text-ink-muted">{t('admin.system.hint')}</p>

@@ -8,6 +8,8 @@
       theme === 'dark' ||
       (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
     root.dataset.theme = dark ? 'dark' : 'light'
+    var meta = document.querySelector('meta[name="theme-color"]')
+    if (meta) meta.setAttribute('content', dark ? '#1a1d25' : '#fbf7ee')
     var lang = localStorage.getItem('mynota.lang')
     if (lang === 'en' || lang === 'ar' || lang === 'de') {
       root.lang = lang

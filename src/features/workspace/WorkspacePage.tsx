@@ -218,7 +218,7 @@ function MoreActions({ onExport, onAddNotes }: { onExport: () => void; onAddNote
           />
           <div
             role="menu"
-            className="absolute end-0 top-12 z-50 w-52 origin-top-right animate-pop rounded-neo-lg border-2 border-line bg-surface p-1.5 neo-shadow [animation-duration:220ms] rtl:origin-top-left"
+            className="absolute end-0 top-12 z-50 w-52 origin-top-right animate-pop rounded-neo-lg border-2 border-line bg-surface-overlay p-1.5 neo-shadow [animation-duration:220ms] rtl:origin-top-left"
           >
             <button type="button" role="menuitem" className={item} onClick={pick(onExport)}>
               <Download size={17} aria-hidden /> {t('export.open')}

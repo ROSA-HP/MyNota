@@ -213,7 +213,7 @@ export function AppShell() {
         {/* Drawer (tablet / phone) */}
         <div
           className={cn(
-            'fixed inset-0 z-40 bg-[#121c1b]/55 transition-opacity duration-300 lg:hidden',
+            'fixed inset-0 z-40 bg-scrim transition-opacity duration-300 lg:hidden',
             drawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0',
           )}
           onClick={() => setDrawerOpen(false)}

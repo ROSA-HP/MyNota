@@ -25,19 +25,26 @@
   --paper: #fbf7ee;
   --paper-sunken: #f2ecdf;
   --surface: #ffffff;
+  --surface-overlay: #ffffff;
   --surface-muted: #f7f3ea;
+  --input-bg: #ffffff;
   --ink: #121c1b;
   --ink-muted: #46524f;
   --ink-faint: #5c6865; /* 4.5:1 on paper and sunken paper */
   --line: #121c1b;
   --line-soft: #121c1b33;
+  --line-subtle: #121c1b18;
   --shadow: #121c1b;
+  --scrim: #121c1b80;
+  --highlight: transparent;
   --dot: #121c1b26;
 
   --brand: #0f766e; /* darkened from #0d9488 so text and white-on-brand pass 4.5:1 */
   --brand-hover: #115e59;
   --brand-ink: #ffffff;
+  --brand-ledge: #0b524c;
   --brand-soft: #ccf3ee;
+  --glow: transparent;
   /* The chosen option in a segmented control, tab row or toolbar. */
   --selected: #121c1b;
   --selected-ink: #fbf7ee;
@@ -49,6 +56,8 @@
   --success-soft: #dcf5e4;
   --warning: #9a4a0a;
   --warning-soft: #fdefd3;
+  --info: #1d4ed8;
+  --info-soft: #dbeafe;
 
   /* Chapter palette, in order. Fills are region tints / node borders. */
   --ch-yellow: #fde68a;
@@ -85,81 +94,82 @@
 }
 
 /*
- * Dark theme: a notebook at night, not an inverted page (redesigned 2026-11-01; brightened, then
- * moved to charcoal with bright colors the same day at the owner's request).
- * - Charcoal paper (neutral, not black, no blue cast); surfaces step up in light.
- * - Outlines are a light grey (>= 4:1 on every background) and hard shadows a near-black ledge.
- * - Chapter colors are bright pastels (oklch 0.82 / 0.11): every colored fill is a "light island"
- *   (rule below) where text, lines and nested surfaces use light-theme values, so colors stay
- *   bright and text on them stays dark and sharp. Washes behind light text (map regions, source
- *   paragraphs) use only a little of the color.
- * Contrast (checked): ink 10-15:1, ink-muted >= 7.4:1, ink-faint >= 5.1:1, line >= 4.2:1 on every
- * background; dark text on every chapter color >= 9.4:1; light text on a 30% region wash >= 6.6:1
- * (muted >= 4.7:1); brand-ink on brand 9.7:1.
+ * Midnight Notebook (dark theme): deep slate-navy paper with warm off-white ink, cool-slate
+ * chrome, luminous teal accents, and pastel highlighter ink islands.
  */
 [data-theme='dark'] {
-  --paper: #25272b;
-  --paper-sunken: #1e2023;
-  --surface: #2e3136;
-  --surface-muted: #373a40;
-  --ink: #f5f4ef;
-  --ink-muted: #cdd1d7;
-  --ink-faint: #a8aeb6;
-  --line: #959ea8;
-  --line-soft: #959ea859;
-  --shadow: #111214;
-  --dot: #f5f4ef21;
+  --paper-sunken: #14161c;
+  --paper: #1a1d25;
+  --surface: #222631;
+  --surface-overlay: #2a2f3c;
+  --surface-muted: #323847;
+  --input-bg: #14161c;
 
-  --brand: #4fe3cf;
-  --brand-hover: #7debdc;
-  --brand-ink: #062a25;
-  --brand-soft: color-mix(in oklab, var(--brand) 20%, var(--surface));
+  --ink: #f3f1ec;
+  --ink-muted: #c3c8d4;
+  --ink-faint: #9aa1b1; /* 4.52:1 on --surface-muted (#323847) */
+
+  --line: #8a93a6; /* 3.80:1 on --surface-muted */
+  --line-soft: #8a93a645;
+  --line-subtle: #8a93a624;
+  --shadow: #0a0b0f;
+  --scrim: #0a0b0fba;
+  --highlight: color-mix(in oklab, #ffffff 7%, transparent);
+  --dot: #f3f1ec1e;
+
+  --brand: #5eead4;
+  --brand-hover: #86f2e1;
+  --brand-ink: #072622;
+  --brand-ledge: #1f9d8c;
+  --brand-soft: color-mix(in oklab, var(--brand) 16%, var(--surface));
+  --glow: color-mix(in oklab, var(--brand) 22%, transparent);
   /* Selected options are teal, not a white pill that glares on dark paper. */
   --selected: var(--brand);
   --selected-ink: var(--brand-ink);
 
-  --danger: #ff8a7f;
-  --danger-ink: #2b0a06;
-  --danger-soft: color-mix(in oklab, var(--danger) 18%, var(--surface));
-  --success: #6ee09a;
-  --success-soft: color-mix(in oklab, var(--success) 18%, var(--surface));
-  --warning: #ffc866;
-  --warning-soft: color-mix(in oklab, var(--warning) 18%, var(--surface));
+  --danger: #ff8f86;
+  --danger-ink: #2b0907;
+  --danger-soft: color-mix(in oklab, var(--danger) 15%, var(--surface));
+  --success: #6ee7a0;
+  --success-soft: color-mix(in oklab, var(--success) 15%, var(--surface));
+  --warning: #ffd166;
+  --warning-soft: color-mix(in oklab, var(--warning) 16%, var(--surface));
+  --info: #7cc4ff;
+  --info-soft: color-mix(in oklab, var(--info) 15%, var(--surface));
 
-  --ch-yellow-strong: #f7d267;
-  --ch-coral-strong: #ffa792;
-  --ch-sky-strong: #7fc6ff;
-  --ch-mint-strong: #5edca1;
-  --ch-lavender-strong: #c1b0ff;
-  --ch-pink-strong: #fb9dd1;
-  --ch-orange-strong: #ffba76;
-  --ch-lime-strong: #c2e96b;
+  --ch-yellow: #f3c96b;
+  --ch-coral: #ff9c8a;
+  --ch-sky: #7cc4ff;
+  --ch-mint: #5de0b2;
+  --ch-lavender: #baa8ff;
+  --ch-pink: #fb9ad0;
+  --ch-orange: #ffb46b;
+  --ch-lime: #bce668;
 
-  --ch-yellow: oklch(0.82 0.11 92);
-  --ch-coral: oklch(0.82 0.11 35);
-  --ch-sky: oklch(0.82 0.11 245);
-  --ch-mint: oklch(0.82 0.11 165);
-  --ch-lavender: oklch(0.82 0.11 292);
-  --ch-pink: oklch(0.82 0.11 350);
-  --ch-orange: oklch(0.82 0.11 62);
-  --ch-lime: oklch(0.82 0.11 128);
-  /* Regions and washes take a little of the bright color, so light text on them stays sharp. */
-  --region-mix: 30%;
-  --wash: 16%;
-  --wash-strong: 20%;
-  --on-color: #121c1b;
+  --ch-yellow-strong: #f7d788;
+  --ch-coral-strong: #ffb2a3;
+  --ch-sky-strong: #9ad2ff;
+  --ch-mint-strong: #7fe9c4;
+  --ch-lavender-strong: #cec0ff;
+  --ch-pink-strong: #fcb2dc;
+  --ch-orange-strong: #ffc68d;
+  --ch-lime-strong: #cceea0;
 
-  --mastery-low: #ff7a7a;
-  --mastery-mid: #ffc866;
-  --mastery-high: #6ee09a;
+  /* Regions and washes use subtle chroma so light ink stays crisp over tinted paper. */
+  --region-mix: 14%;
+  --wash: 13%;
+  --wash-strong: 19%;
+  --on-color: #10131a;
+
+  --mastery-low: #ff8f86;
+  --mastery-mid: #ffd166;
+  --mastery-high: #6ee7a0;
 
   color-scheme: dark;
 }
 
 /* Dark theme: colored fills are light islands. Inside them text, lines, nested pills and links
-   use light-theme values, so dark text sits on the bright color (as in the light theme). Class
-   selectors match the exact class only, so variants such as hover:bg-ch-sky are not islands;
-   elements colored by inline style add .on-color. */
+   use light-theme ink values, keeping highlighters luminous and dark ink razor sharp. */
 [data-theme='dark']
   :is(
     .bg-ch-yellow,
@@ -172,37 +182,71 @@
     .bg-ch-lime,
     .on-color
   ) {
-  --ink: #121c1b;
-  --ink-muted: #343f3d;
-  --ink-faint: #44504d;
-  --line: #121c1b;
-  --line-soft: #121c1b33;
-  --shadow: #121c1b;
+  --ink: #10131a;
+  --ink-muted: #2d3442;
+  --ink-faint: #464e5f;
+  --line: #10131a;
+  --line-soft: #10131a33;
+  --line-subtle: #10131a18;
+  --shadow: #10131a;
+  --highlight: transparent;
   --surface: #ffffff;
+  --surface-overlay: #ffffff;
   --surface-muted: #f7f3ea;
   --paper: #fbf7ee;
   --paper-sunken: #f2ecdf;
+  --input-bg: #ffffff;
   --brand: #0f766e;
   --brand-ink: #ffffff;
   --brand-soft: #ccf3ee;
   color: var(--ink);
+  color-scheme: light;
+}
+
+/* Intentional warm-paper miniature islands (such as A4 print/PDF previews) stay light in dark mode
+   while keeping the outer card border visible against dark surfaces. */
+[data-theme='dark'] .paper-island {
+  background-color: #fbf7ee;
+  color: #121c1b;
+  color-scheme: light;
+}
+[data-theme='dark'] .paper-island > * {
+  --paper: #fbf7ee;
+  --paper-sunken: #f2ecdf;
+  --surface: #ffffff;
+  --surface-overlay: #ffffff;
+  --surface-muted: #f7f3ea;
+  --input-bg: #ffffff;
+  --ink: #121c1b;
+  --ink-muted: #46524f;
+  --ink-faint: #5c6865;
+  --line: #121c1b;
+  --line-soft: #121c1b33;
+  --line-subtle: #121c1b18;
+  --shadow: #121c1b;
+  --highlight: transparent;
 }
 
 @theme inline {
   --color-paper: var(--paper);
   --color-paper-sunken: var(--paper-sunken);
   --color-surface: var(--surface);
+  --color-surface-overlay: var(--surface-overlay);
   --color-surface-muted: var(--surface-muted);
+  --color-input-bg: var(--input-bg);
   --color-ink: var(--ink);
   --color-on-color: var(--on-color);
   --color-ink-muted: var(--ink-muted);
   --color-ink-faint: var(--ink-faint);
   --color-line: var(--line);
   --color-line-soft: var(--line-soft);
+  --color-line-subtle: var(--line-subtle);
   --color-shadow: var(--shadow);
+  --color-scrim: var(--scrim);
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
   --color-brand-ink: var(--brand-ink);
+  --color-brand-ledge: var(--brand-ledge);
   --color-brand-soft: var(--brand-soft);
   --color-selected: var(--selected);
   --color-selected-ink: var(--selected-ink);
@@ -213,6 +257,8 @@
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
   --color-ch-yellow: var(--ch-yellow);
   --color-ch-coral: var(--ch-coral);
   --color-ch-sky: var(--ch-sky);
@@ -257,8 +303,17 @@
     font-family: 'IBM Plex Sans Arabic', 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
   }
 
+  /* Dark typography optical boost (wrapped in :where so explicit font-semibold/font-bold win). */
+  :where([data-theme='dark'] .text-xs),
+  :where([data-theme='dark'] .text-sm) {
+    font-weight: 500;
+  }
+  :where([data-theme='dark']) :is(h1, h2, h3) {
+    letter-spacing: -0.01em;
+  }
+
   /* Letter-spacing and uppercase break Arabic letter joining. */
-  :lang(ar) .font-mono,
+  :lang(ar) :is(h1, h2, h3, .font-mono),
   :lang(ar).font-mono {
     letter-spacing: 0;
   }
@@ -266,6 +321,17 @@
   :focus-visible {
     outline: 3px solid var(--brand);
     outline-offset: 2px;
+  }
+  [data-theme='dark'] :focus-visible {
+    outline: 2.5px solid var(--brand);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--glow);
+  }
+
+  [data-theme='dark'] :is(input, textarea, select):-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 100px var(--input-bg) inset;
+    -webkit-text-fill-color: var(--ink);
+    caret-color: var(--ink);
   }
 
   ::selection {
@@ -283,6 +349,12 @@
   ::-webkit-scrollbar-thumb {
     background: var(--line);
     border-radius: 4px;
+  }
+  [data-theme='dark'] ::-webkit-scrollbar-thumb {
+    background: var(--surface-muted);
+  }
+  [data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
+    background: var(--line);
   }
 }
 
@@ -319,25 +391,59 @@
     background-image: var(--paper-dot);
     background-size: 22px 22px;
   }
+
+  /* Subtle top ambient gradient wash for dark hero & auth surfaces. */
+  .mynota-aurora {
+    display: none;
+    pointer-events: none;
+  }
+  [data-theme='dark'] .mynota-aurora {
+    display: block;
+    background:
+      radial-gradient(62% 55% at 18% 0%, color-mix(in oklab, var(--brand) 10%, transparent), transparent 70%),
+      radial-gradient(54% 50% at 82% 8%, color-mix(in oklab, var(--ch-lavender) 10%, transparent), transparent 72%);
+  }
 }
 
 /* Hard offset shadows that flip direction in RTL (variant-friendly: hover:, focus:, ...). */
 @utility neo-shadow-sm {
-  box-shadow: 2px 2px 0 0 var(--shadow);
+  box-shadow:
+    2px 2px 0 0 var(--shadow),
+    inset 0 1px 0 0 var(--highlight);
   [dir='rtl'] & {
-    box-shadow: -2px 2px 0 0 var(--shadow);
+    box-shadow:
+      -2px 2px 0 0 var(--shadow),
+      inset 0 1px 0 0 var(--highlight);
   }
 }
 @utility neo-shadow {
-  box-shadow: 4px 4px 0 0 var(--shadow);
+  box-shadow:
+    4px 4px 0 0 var(--shadow),
+    inset 0 1px 0 0 var(--highlight);
   [dir='rtl'] & {
-    box-shadow: -4px 4px 0 0 var(--shadow);
+    box-shadow:
+      -4px 4px 0 0 var(--shadow),
+      inset 0 1px 0 0 var(--highlight);
   }
 }
 @utility neo-shadow-lg {
-  box-shadow: 6px 6px 0 0 var(--shadow);
+  box-shadow:
+    6px 6px 0 0 var(--shadow),
+    inset 0 1px 0 0 var(--highlight);
   [dir='rtl'] & {
-    box-shadow: -6px 6px 0 0 var(--shadow);
+    box-shadow:
+      -6px 6px 0 0 var(--shadow),
+      inset 0 1px 0 0 var(--highlight);
+  }
+}
+@utility neo-shadow-brand {
+  box-shadow:
+    3px 3px 0 0 var(--brand-ledge),
+    inset 0 1px 0 0 var(--highlight);
+  [dir='rtl'] & {
+    box-shadow:
+      -3px 3px 0 0 var(--brand-ledge),
+      inset 0 1px 0 0 var(--highlight);
   }
 }
 

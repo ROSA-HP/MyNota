@@ -39,7 +39,7 @@ export function MapPreviewArt({ className }: { className?: string }) {
         height="266"
         rx="18"
         fill="var(--ch-yellow)"
-        opacity="0.45"
+        opacity="0.32"
         className="mpa-fade"
       />
 

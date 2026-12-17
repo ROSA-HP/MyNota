@@ -83,7 +83,7 @@ export function MapsPage({ shared = false }: { shared?: boolean }) {
         </Button>
       </form>
       {!data ? (
-        <Loading error={error} />
+        <Loading error={error} onRetry={reload} />
       ) : (
         <Table
           empty={!data.length}
@@ -204,7 +204,7 @@ export function ReportsPage() {
       }
     >
       {!data ? (
-        <Loading error={error} />
+        <Loading error={error} onRetry={reload} />
       ) : (
         <Table
           empty={!data.length}
@@ -307,7 +307,7 @@ export function LoginsPage() {
     >
       <p className="text-sm text-ink-muted">{t('admin.logins.hint')}</p>
       {!data ? (
-        <Loading error={error} />
+        <Loading error={error} onRetry={reload} />
       ) : (
         <Table
           empty={!data.length}

@@ -51,9 +51,16 @@ export function resolveTheme(theme: Theme): 'light' | 'dark' {
   return darkQuery()?.matches ? 'dark' : 'light'
 }
 
+function syncThemeColor(resolved: 'light' | 'dark'): void {
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#1a1d25' : '#fbf7ee')
+}
+
 export function applyTheme(theme: Theme): void {
   write(THEME_KEY, theme)
-  document.documentElement.dataset.theme = resolveTheme(theme)
+  const resolved = resolveTheme(theme)
+  document.documentElement.dataset.theme = resolved
+  syncThemeColor(resolved)
 }
 
 /** Re-applies the theme when the OS setting changes while "system" is selected. */
@@ -61,7 +68,11 @@ export function watchSystemTheme(getTheme: () => Theme): () => void {
   const query = darkQuery()
   if (!query) return () => undefined
   const onChange = () => {
-    if (getTheme() === 'system') document.documentElement.dataset.theme = resolveTheme('system')
+    if (getTheme() === 'system') {
+      const resolved = resolveTheme('system')
+      document.documentElement.dataset.theme = resolved
+      syncThemeColor(resolved)
+    }
   }
   query.addEventListener('change', onChange)
   return () => query.removeEventListener('change', onChange)

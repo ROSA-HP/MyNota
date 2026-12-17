@@ -76,6 +76,9 @@ export const de: Messages = {
       lost: 'Handy verloren? Wende dich an den Support, um die Anmeldung in zwei Schritten zu entfernen.',
     },
     google: 'Weiter mit Google',
+    googlePopupBlocked:
+      'Dein Browser hat das Google-Anmeldefenster blockiert. Erlaube Pop-ups oder öffne die Anmeldung in einem neuen Tab.',
+    openNewTab: 'Google-Anmeldung in neuem Tab öffnen',
     signIn: {
       title: 'Willkommen zurück',
       subtitle: 'Melde dich an, um deine Karten zu öffnen.',
@@ -105,8 +108,13 @@ export const de: Messages = {
       body: 'Wir haben einen Bestätigungslink an {{email}} gesendet. Öffne ihn, um dein Konto zu aktivieren.',
       bodyNoEmail:
         'Wir haben dir einen Bestätigungslink gesendet. Öffne ihn, um dein Konto zu aktivieren.',
+      codeLabel: 'Oder gib den 6-stelligen Code aus der E-Mail ein',
+      codeInvalid: 'Gib den 6-stelligen Code aus der E-Mail ein.',
+      verifyCode: 'Code bestätigen',
       resend: 'Erneut senden',
+      resendIn: 'Erneut in {{seconds}}s',
       resent: 'Erneut gesendet. Das kann eine Minute dauern.',
+      openVerifyPage: 'Code eingeben oder E-Mail erneut senden',
       back: 'Zurück zur Anmeldung',
     },
     forgot: {
@@ -126,6 +134,8 @@ export const de: Messages = {
     callback: {
       working: 'Du wirst angemeldet …',
       failed: 'Die Anmeldung hat nicht geklappt. Der Link ist vielleicht abgelaufen.',
+      timedOut: 'Die Anmeldung hat zu lange gedauert. Schließe dieses Fenster und versuche es erneut.',
+      resend: 'Neue E-Mail senden',
       back: 'Zurück zur Anmeldung',
     },
     errors: {
@@ -143,6 +153,16 @@ export const de: Messages = {
       suspended:
         'Dieses Konto ist gesperrt. Wende dich an den Support, wenn du das für einen Fehler hältst.',
       network: 'Server nicht erreichbar. Prüfe deine Verbindung.',
+      providerDisabled: 'Die Anmeldung mit Google ist für dieses Projekt noch nicht aktiviert.',
+      signupDisabled: 'Neue Registrierungen sind derzeit deaktiviert.',
+      emailProviderDisabled: 'Die E-Mail-Anmeldung ist derzeit deaktiviert.',
+      emailSendFailed:
+        'E-Mail konnte nicht gesendet werden. Prüfe die E-Mail-Einstellungen (SMTP) in Supabase und versuche es erneut.',
+      otpExpired: 'Dieser Bestätigungslink oder Code ist abgelaufen. Fordere einen neuen an.',
+      flowStateExpired:
+        'Dieser Link wurde in einem anderen Browser gestartet oder ist abgelaufen. Gib den 6-stelligen Code aus der E-Mail ein oder fordere einen neuen Link an.',
+      badOAuth: 'Google-Anmeldung fehlgeschlagen. Prüfe die Google-Anmeldekonfiguration.',
+      oauthCancelled: 'Google-Anmeldung wurde abgebrochen.',
     },
   },
   library: {
@@ -1381,6 +1401,15 @@ export const de: Messages = {
       errors: 'Fehler',
     },
     loadFailed: 'Diese Seite konnte nicht geladen werden: {{error}}',
+    tryAgain: 'Erneut versuchen',
+    errorDetails: 'Technische Details',
+    errorCodes: {
+      forbidden:
+        'Datenbankzugriff verweigert. Stelle sicher, dass dein Konto Admin-Rechte hat und du mit Zwei-Faktor-Authentifizierung angemeldet bist.',
+      missingRpc:
+        'Die Admin-Datenbankfunktionen fehlen. Führe die Migrationen 20261101090000, 20261101100000, 20261101110000 und 20261104090000 aus (siehe docs/migrations.md).',
+      sessionExpired: 'Deine Sitzung ist abgelaufen. Melde dich erneut an.',
+    },
     empty: 'Noch nichts hier.',
     reason: 'Grund',
     reasonHint: 'Wird mit deinem Namen im Protokoll gespeichert.',

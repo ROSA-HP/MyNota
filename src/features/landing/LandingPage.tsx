@@ -29,8 +29,9 @@ export function LandingPage() {
   ]
 
   return (
-    <div className="paper-dots min-h-dvh">
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-8">
+    <div className="paper-dots relative min-h-dvh overflow-x-clip">
+      <div aria-hidden className="mynota-aurora absolute inset-x-0 top-0 h-[34rem]" />
+      <header className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-8">
         <Logo />
         <div className="flex items-center gap-2">
           <ThemeToggle className="max-sm:hidden" />
@@ -44,7 +45,7 @@ export function LandingPage() {
         </div>
       </header>
 
-      <main id="main" className="mx-auto max-w-6xl px-4 pb-20 sm:px-8">
+      <main id="main" className="relative mx-auto max-w-6xl px-4 pb-20 sm:px-8">
         <section className="grid items-center gap-10 pt-8 md:grid-cols-[1.05fr_1fr] md:pt-16">
           <div>
             <h1 className="animate-rise text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-5xl lg:text-[4rem]">

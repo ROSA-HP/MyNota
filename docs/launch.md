@@ -14,6 +14,8 @@ access to the Supabase project or the hosting account.
 - [ ] Authentication: access token (JWT) expiry 900 seconds (removed members stop receiving live
       changes sooner).
 - [ ] Authentication › Multi-factor: TOTP enabled (on by default in Supabase).
+- [ ] Auth & email: configure Google OAuth, SMTP, and cross-device email templates
+      (`docs/auth-setup.md`).
 - [ ] Backups: daily backups on; point-in-time recovery if the plan allows (docs/security.md ›
       Regular backups).
 
@@ -26,7 +28,7 @@ access to the Supabase project or the hosting account.
 ## 3. Admins
 
 - [ ] Make the first admin (SQL Editor; only the database can do this):
-      `update public.profiles set role = 'admin' where username = '<username>';`
+      `update public.profiles set role = 'admin' where username = '<my username>';`
 - [ ] That person turns on two-factor sign-in (Settings › Security), signs out and in with the
       code, and checks every page under `/admin`.
 - [ ] Try the System page: change a limit (with a reason) and see it in the Audit log.
@@ -38,8 +40,9 @@ access to the Supabase project or the hosting account.
 - [ ] Send the Content Security Policy as a header too, plus `frame-ancestors 'none'` (the build
       already puts the policy in a meta tag; see `vite.config.ts`).
 - [ ] Single-page app fallback: every path serves `index.html`.
-- [ ] Supabase › Authentication › URL configuration: the production address and
-      `/auth/callback` as redirect URLs; Google sign-in with the production origin.
+- [ ] Supabase › Authentication › URL configuration: the production address plus
+      `/auth/callback`, `/auth/confirm`, and `/reset-password` as redirect URLs; Google sign-in with
+      the production origin (see `docs/auth-setup.md`).
 
 ## 5. Legal
 

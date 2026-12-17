@@ -8,6 +8,7 @@ import { authRedirect, supabase } from '@/lib/supabase'
 import { AuthLayout } from './AuthLayout'
 import { authErrorKey } from './errors'
 import { GoogleButton, OrDivider } from './GoogleButton'
+import { setPendingEmail } from './pendingEmail'
 import { fieldErrors, normalizeUsernameInput, signUpSchema } from './schemas'
 import { UsernameStatus } from './UsernameStatus'
 import { useUsernameAvailability } from './useUsernameAvailability'
@@ -82,8 +83,12 @@ export function SignUpPage() {
     }
     // With email confirmation on there is no session yet. (For an email that already exists,
     // Supabase also returns no session and sends nothing, so we do not reveal it either way.)
-    if (data.session) navigate('/home', { replace: true })
-    else navigate('/check-email', { replace: true, state: { email: parsed.data.email } })
+    if (data.session) {
+      navigate('/home', { replace: true })
+    } else {
+      setPendingEmail(parsed.data.email)
+      navigate('/check-email', { replace: true, state: { email: parsed.data.email } })
+    }
   }
 
   return (

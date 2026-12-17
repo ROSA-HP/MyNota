@@ -16,7 +16,7 @@ const RATING_TONE: Record<Rating, string> = {
   1: 'bg-danger-soft',
   2: 'bg-warning-soft',
   3: 'bg-success-soft',
-  4: 'bg-brand-soft',
+  4: 'bg-info-soft',
 }
 
 const STATE_KEY = ['new', 'learning', 'review', 'relearning'] as const

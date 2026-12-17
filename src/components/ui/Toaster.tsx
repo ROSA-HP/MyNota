@@ -5,7 +5,7 @@ import { useToasts, type ToastTone } from './toast'
 
 const icons: Record<ToastTone, typeof Info> = { info: Info, success: CheckCircle2, danger: XCircle }
 const tones: Record<ToastTone, string> = {
-  info: 'bg-surface',
+  info: 'bg-surface-overlay',
   success: 'bg-success-soft',
   danger: 'bg-danger-soft',
 }

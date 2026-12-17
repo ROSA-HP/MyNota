@@ -92,10 +92,72 @@ export function AdminLayout() {
   )
 }
 
+export interface AdminLoadError {
+  code?: string
+  message: string
+}
+
+export function toAdminLoadError(e: unknown): AdminLoadError {
+  if (e instanceof AdminError) return { code: e.code, message: e.message }
+  if (e instanceof Error) return { message: e.message }
+  return { message: String(e) }
+}
+
+function AdminErrorAlert({ error, onRetry }: { error: AdminLoadError; onRetry?: () => void }) {
+  const { t } = useTranslation()
+  const code = error.code
+  let summary: ReactNode
+  if (code === '42501') {
+    summary = (
+      <div className="flex flex-wrap items-center gap-2">
+        <span>{t('admin.errorCodes.forbidden')}</span>
+        <Link to="/settings#security" className="font-semibold underline underline-offset-4">
+          {t('admin.setUp2fa')}
+        </Link>
+      </div>
+    )
+  } else if (code === 'PGRST202' || code === '42883') {
+    summary = t('admin.errorCodes.missingRpc')
+  } else if (code === 'PGRST301' || code === '401') {
+    summary = t('admin.errorCodes.sessionExpired')
+  } else if (code === 'MN400' || code === 'MN404') {
+    summary = error.message
+  } else {
+    summary = t('admin.loadFailed', { error: error.message })
+  }
+
+  return (
+    <Alert tone="danger">
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">{summary}</div>
+          {onRetry && (
+            <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
+              {t('admin.tryAgain')}
+            </Button>
+          )}
+        </div>
+        <details className="text-xs opacity-90">
+          <summary className="cursor-pointer font-semibold select-none">
+            {t('admin.errorDetails')}
+          </summary>
+          <pre
+            dir="ltr"
+            className="mt-1.5 overflow-x-auto rounded-neo border border-line bg-paper-sunken p-2 font-mono text-xs whitespace-pre-wrap text-ink"
+          >
+            {code ? `[${code}] ` : ''}
+            {error.message}
+          </pre>
+        </details>
+      </div>
+    </Alert>
+  )
+}
+
 /** Loads data for a page; `reload` runs it again after an action. */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
   const [data, setData] = useState<T | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<AdminLoadError | null>(null)
   const [version, setVersion] = useState(0)
   useEffect(() => {
     let alive = true
@@ -106,7 +168,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
         setError(null)
       },
       (e: unknown) => {
-        if (alive) setError(e instanceof AdminError ? e.message : String(e))
+        if (alive) setError(toAdminLoadError(e))
       },
     )
     return () => {
@@ -117,9 +179,9 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
   return { data, error, reload: () => setVersion((v) => v + 1) }
 }
 
-export function Loading({ error }: { error: string | null }) {
+export function Loading({ error, onRetry }: { error: AdminLoadError | null; onRetry?: () => void }) {
   const { t } = useTranslation()
-  if (error) return <Alert tone="danger">{t('admin.loadFailed', { error })}</Alert>
+  if (error) return <AdminErrorAlert error={error} onRetry={onRetry} />
   return (
     <div className="flex flex-col gap-3" role="status">
       <span className="sr-only">{t('common.loading')}</span>
@@ -164,7 +226,7 @@ export function Table({
   return (
     <div className="overflow-x-auto rounded-neo border-2 border-line bg-surface">
       <table className="w-full text-start text-sm">
-        <thead className="border-b-2 border-line bg-paper-sunken text-xs font-bold tracking-wide text-ink-muted uppercase">
+        <thead className="border-b-2 border-line bg-paper-sunken text-xs font-bold text-ink-muted ltr:tracking-wide ltr:uppercase">
           <tr>
             {head.map((h, i) => (
               <th key={i} scope="col" className="px-3 py-2 text-start whitespace-nowrap">
@@ -173,7 +235,7 @@ export function Table({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y-2 divide-line-soft [&>tr]:animate-fade [&>tr]:transition-colors [&>tr:hover]:bg-paper-sunken">
+        <tbody className="divide-y-2 divide-line-subtle [&>tr]:animate-fade [&>tr]:transition-colors [&>tr:hover]:bg-paper-sunken">
           {empty ? (
             <tr>
               <td colSpan={head.length} className="px-3 py-6 text-center text-ink-muted">
@@ -246,7 +308,7 @@ export function ReasonDialog({
   const { t } = useTranslation()
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<AdminLoadError | string | null>(null)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -258,7 +320,7 @@ export function ReasonDialog({
       setReason('')
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(err instanceof AdminError ? toAdminLoadError(err) : err instanceof Error ? err.message : String(err))
     } finally {
       setBusy(false)
     }
@@ -277,7 +339,12 @@ export function ReasonDialog({
           onChange={(e) => setReason(e.target.value)}
           required
         />
-        {error && <Alert tone="danger">{error}</Alert>}
+        {error &&
+          (typeof error === 'string' ? (
+            <Alert tone="danger">{error}</Alert>
+          ) : (
+            <AdminErrorAlert error={error} />
+          ))}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('common.cancel')}

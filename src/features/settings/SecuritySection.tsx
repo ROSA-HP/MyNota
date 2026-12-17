@@ -156,7 +156,7 @@ export function SecuritySection() {
                 alt={t('settings.security.qrAlt')}
                 width={176}
                 height={176}
-                className="rounded-neo border-2 border-line bg-white p-2"
+                className="paper-island rounded-neo border-2 border-line p-2"
               />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="text-sm font-semibold">{t('settings.security.secret')}</span>

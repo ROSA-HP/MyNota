@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui'
+import { Alert, Button, buttonClasses } from '@/components/ui'
 import { authRedirect, supabase } from '@/lib/supabase'
+import { useAuth } from './authStore'
 import { authErrorKey } from './errors'
+
+const POPUP_NAME = 'mynota-google-signin'
 
 function GoogleMark() {
   return (
@@ -24,30 +27,114 @@ function GoogleMark() {
   )
 }
 
+function isInIframe(): boolean {
+  try {
+    return window.self !== window.top
+  } catch {
+    return true
+  }
+}
+
 export function GoogleButton({ onError }: { onError: (key: string) => void }) {
   const { t } = useTranslation()
   const [loading, setLoading] = useState(false)
+  const [blockedUrl, setBlockedUrl] = useState<string | null>(null)
+  const [popupRef, setPopupRef] = useState<Window | null>(null)
+
+  useEffect(() => {
+    if (!popupRef) return
+    const sync = () => {
+      void useAuth.getState().syncSession()
+    }
+    const onStorage = (e: StorageEvent) => {
+      if (e.key && e.key.includes('auth-token')) sync()
+    }
+    window.addEventListener('storage', onStorage)
+    const timer = window.setInterval(() => {
+      if (popupRef.closed) {
+        window.clearInterval(timer)
+        setPopupRef(null)
+        setLoading(false)
+        sync()
+      }
+    }, 400)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      window.clearInterval(timer)
+    }
+  }, [popupRef])
+
+  async function handleClick() {
+    setLoading(true)
+    setBlockedUrl(null)
+    const inFrame = isInIframe()
+
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: authRedirect('/auth/callback'),
+        queryParams: { prompt: 'select_account' },
+        skipBrowserRedirect: inFrame,
+      },
+    })
+
+    if (error) {
+      setLoading(false)
+      onError(authErrorKey(error))
+      return
+    }
+
+    if (inFrame) {
+      if (!data?.url) {
+        setLoading(false)
+        onError('auth.errors.badOAuth')
+        return
+      }
+      const w = 480
+      const h = 640
+      const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - w) / 2))
+      const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - h) / 2))
+      const popup = window.open(
+        data.url,
+        POPUP_NAME,
+        `width=${w},height=${h},left=${left},top=${top},popup=yes`,
+      )
+      if (!popup || popup.closed) {
+        setLoading(false)
+        setBlockedUrl(data.url)
+        return
+      }
+      setPopupRef(popup)
+    }
+  }
+
   return (
-    <Button
-      variant="secondary"
-      fullWidth
-      loading={loading}
-      icon={<GoogleMark />}
-      onClick={async () => {
-        setLoading(true)
-        const { error } = await supabase.auth.signInWithOAuth({
-          provider: 'google',
-          options: { redirectTo: authRedirect('/auth/callback') },
-        })
-        // On success the browser navigates away to Google.
-        if (error) {
-          setLoading(false)
-          onError(authErrorKey(error))
-        }
-      }}
-    >
-      {t('auth.google')}
-    </Button>
+    <div className="flex flex-col gap-3">
+      <Button
+        variant="secondary"
+        fullWidth
+        loading={loading}
+        icon={<GoogleMark />}
+        onClick={handleClick}
+      >
+        {t('auth.google')}
+      </Button>
+      {blockedUrl && (
+        <Alert tone="warning">
+          <div className="flex flex-col gap-2">
+            <span>{t('auth.googlePopupBlocked')}</span>
+            <a
+              href={blockedUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonClasses({ variant: 'secondary', size: 'sm' })}
+            >
+              {t('auth.openNewTab')}
+            </a>
+          </div>
+        </Alert>
+      )}
+    </div>
   )
 }
 

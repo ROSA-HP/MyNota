@@ -210,7 +210,7 @@ function MapCard({
           {menu && (
             <div
               role="menu"
-              className="absolute end-0 top-11 w-56 origin-top-right animate-pop rounded-neo-lg border-2 border-line bg-surface p-1.5 neo-shadow [animation-duration:220ms] rtl:origin-top-left"
+              className="absolute end-0 top-11 w-56 origin-top-right animate-pop rounded-neo-lg border-2 border-line bg-surface-overlay p-1.5 neo-shadow [animation-duration:220ms] rtl:origin-top-left"
             >
               {!movable && (
                 <>
@@ -624,7 +624,7 @@ export function LibraryPage() {
                             <div
                               ref={subjectMenuRef}
                               role="menu"
-                              className="absolute end-0 top-10 z-10 w-48 origin-top-right animate-pop rounded-neo-lg border-2 border-line bg-surface p-1.5 neo-shadow [animation-duration:220ms] rtl:origin-top-left"
+                              className="absolute end-0 top-10 z-10 w-48 origin-top-right animate-pop rounded-neo-lg border-2 border-line bg-surface-overlay p-1.5 neo-shadow [animation-duration:220ms] rtl:origin-top-left"
                             >
                               <button
                                 type="button"

@@ -164,7 +164,7 @@ function DueToday({ data }: { data: Overview }) {
         )}
       </div>
       {list.length > 0 && (
-        <ul className="mynota-stagger flex flex-col divide-y-2 divide-line-soft border-t-2 border-line-soft">
+        <ul className="mynota-stagger flex flex-col divide-y-2 divide-line-subtle border-t-2 border-line-subtle">
           {list.slice(0, 5).map(({ map, deck }) => (
             <li key={map.id} className="flex items-center gap-3 py-2.5">
               <span

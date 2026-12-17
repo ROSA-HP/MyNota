@@ -115,7 +115,7 @@ export function PagePreview({ source, pages }: { source: SourceRow; pages: numbe
         ))}
       </div>
       {page !== null && (
-        <div className="flex min-h-24 items-center justify-center overflow-hidden rounded-neo border-2 border-line bg-white">
+        <div className="paper-island flex min-h-24 items-center justify-center overflow-hidden rounded-neo border-2 border-line">
           {loading ? (
             <Spinner size={20} />
           ) : image ? (

@@ -75,6 +75,9 @@ export const en = {
       lost: 'Lost your phone? Contact support to remove two-factor sign-in from your account.',
     },
     google: 'Continue with Google',
+    googlePopupBlocked:
+      'Your browser blocked the Google sign-in window. Allow pop-ups or open sign-in in a new tab.',
+    openNewTab: 'Open Google sign-in in a new tab',
     signIn: {
       title: 'Welcome back',
       subtitle: 'Sign in to open your maps.',
@@ -102,8 +105,13 @@ export const en = {
       title: 'Check your email',
       body: 'We sent a confirmation link to {{email}}. Open it to activate your account.',
       bodyNoEmail: 'We sent you a confirmation link. Open it to activate your account.',
+      codeLabel: 'Or enter the 6-digit code from the email',
+      codeInvalid: 'Enter the 6-digit code from the email.',
+      verifyCode: 'Verify code',
       resend: 'Resend email',
+      resendIn: 'Resend in {{seconds}}s',
       resent: 'Sent again. It may take a minute.',
+      openVerifyPage: 'Enter code or resend email',
       back: 'Back to sign in',
     },
     forgot: {
@@ -123,6 +131,8 @@ export const en = {
     callback: {
       working: 'Signing you in…',
       failed: 'We could not sign you in. The link may have expired.',
+      timedOut: 'Sign-in took too long. Close this window and try again.',
+      resend: 'Send a new email',
       back: 'Back to sign in',
     },
     errors: {
@@ -139,6 +149,16 @@ export const en = {
       rateLimited: 'Too many attempts. Wait a moment and try again.',
       suspended: 'This account is suspended. Contact support if you think this is a mistake.',
       network: 'Cannot reach the server. Check your connection.',
+      providerDisabled: 'Google sign-in is not turned on for this project yet.',
+      signupDisabled: 'New account sign-ups are turned off right now.',
+      emailProviderDisabled: 'Email sign-in is turned off right now.',
+      emailSendFailed:
+        'Could not send the email. Check your Supabase email (SMTP) settings and try again.',
+      otpExpired: 'This confirmation link or code has expired. Request a new one.',
+      flowStateExpired:
+        'This sign-in link was started in another browser or expired. Enter the 6-digit code from the email or request a new link.',
+      badOAuth: 'Google sign-in could not be completed. Check your Google sign-in setup.',
+      oauthCancelled: 'Google sign-in was cancelled.',
     },
   },
   library: {
@@ -1346,6 +1366,15 @@ export const en = {
       errors: 'Errors',
     },
     loadFailed: 'Could not load this page: {{error}}',
+    tryAgain: 'Try again',
+    errorDetails: 'Technical details',
+    errorCodes: {
+      forbidden:
+        'Database permission denied. Make sure your account has admin access and you signed in with two-factor authentication.',
+      missingRpc:
+        'The admin database functions are missing. Apply migrations 20261101090000, 20261101100000, 20261101110000, and 20261104090000 (see docs/migrations.md).',
+      sessionExpired: 'Your session has expired. Sign in again to continue.',
+    },
     empty: 'Nothing here yet.',
     reason: 'Reason',
     reasonHint: 'Saved in the audit log with your name.',

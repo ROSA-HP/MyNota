@@ -126,7 +126,7 @@ function LinkPickerInner({
       ref={ref}
       role="dialog"
       aria-label={isNew ? t('ws.link.newTitle') : t('ws.link.editTitle')}
-      className="fixed z-50 flex animate-pop flex-col overflow-hidden rounded-neo-lg border-[2.5px] border-line bg-surface text-ink neo-shadow-lg [animation-duration:240ms]"
+      className="fixed z-50 flex animate-pop flex-col overflow-hidden rounded-neo-lg border-[2.5px] border-line bg-surface-overlay text-ink neo-shadow-lg [animation-duration:240ms]"
       style={style}
     >
       <div className="flex items-center gap-2 border-b-2 border-line-soft px-3.5 py-2.5">
@@ -162,7 +162,7 @@ function LinkPickerInner({
           save()
         }}
       >
-        <label className="flex h-11 items-center gap-2 rounded-neo border-[2.5px] border-brand bg-surface px-3">
+        <label className="flex h-11 items-center gap-2 rounded-neo border-[2.5px] border-brand bg-input-bg px-3">
           <Tag size={15} aria-hidden className="shrink-0 text-ink-muted" />
           <span className="sr-only">{t('ws.link.label')}</span>
           <input
@@ -350,7 +350,7 @@ function LinkSearchInner({ fromIds, anchor }: { fromIds: string[]; anchor: Ancho
       ref={ref}
       role="dialog"
       aria-label={t('ws.link.searchLabel')}
-      className="fixed z-50 flex animate-pop flex-col overflow-hidden rounded-neo-lg border-[2.5px] border-line bg-surface text-ink neo-shadow-lg [animation-duration:240ms]"
+      className="fixed z-50 flex animate-pop flex-col overflow-hidden rounded-neo-lg border-[2.5px] border-line bg-surface-overlay text-ink neo-shadow-lg [animation-duration:240ms]"
       style={style}
     >
       <div className="flex flex-col gap-2 border-b-2 border-line-soft px-3.5 pt-3 pb-2.5">
@@ -366,7 +366,7 @@ function LinkSearchInner({ fromIds, anchor }: { fromIds: string[]; anchor: Ancho
             t('ws.link.linkSeveral', { count: fromIds.length })
           )}
         </span>
-        <label className="flex h-12 items-center gap-2 rounded-neo border-[2.5px] border-brand px-3">
+        <label className="flex h-12 items-center gap-2 rounded-neo border-[2.5px] border-brand bg-input-bg px-3">
           <Search size={16} aria-hidden className="text-ink-muted" />
           <span className="sr-only">{t('ws.link.searchPlaceholder')}</span>
           <input
