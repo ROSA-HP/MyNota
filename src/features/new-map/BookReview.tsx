@@ -377,12 +377,14 @@ export function BookReview({
           cost={
             key ? estimateCost(key.provider, key.model, total.tokensSent, total.tokensOut) : null
           }
-          note={key?.provider === 'gemini' ? t('newMap.book.freeKeyNote') : undefined}
+          note={key?.provider === 'gemini' ? t('newMap.book.serverNote') : undefined}
         />
         <p className="text-xs leading-relaxed text-ink-muted">
-          {t('newMap.privacy', {
-            provider: t(`settings.providers.${key?.provider ?? 'gemini'}.name`),
-          })}
+          {key?.provider === 'gemini'
+            ? t('newMap.privacyServer')
+            : t('newMap.privacy', {
+                provider: t(`settings.providers.${key?.provider ?? 'gemini'}.name`),
+              })}
         </p>
         {error && <Alert tone="danger">{error}</Alert>}
         <div className="flex gap-2">

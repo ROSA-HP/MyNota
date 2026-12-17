@@ -1,0 +1,8 @@
+{
+  "name": "MyNota",
+  "description": "Turn lecture notes and textbook chapters into interactive mind maps and spaced-repetition flashcards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

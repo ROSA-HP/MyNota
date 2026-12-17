@@ -5,7 +5,6 @@ import {
   FileText,
   Flag,
   FolderInput,
-  KeyRound,
   LogOut,
   MoreHorizontal,
   Pencil,
@@ -48,7 +47,7 @@ const MAP_DRAG = 'application/x-mynota-map'
 function EmptyLibrary() {
   const { t } = useTranslation()
   const steps = [
-    { Icon: KeyRound, label: t('library.empty.step1'), tint: 'bg-ch-yellow' },
+    { Icon: Plus, label: t('library.empty.step1'), tint: 'bg-ch-yellow' },
     { Icon: ClipboardPaste, label: t('library.empty.step2'), tint: 'bg-ch-sky' },
     { Icon: Sparkles, label: t('library.empty.step3'), tint: 'bg-ch-mint' },
   ]

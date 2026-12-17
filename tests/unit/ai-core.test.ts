@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { AiError, registerSecret, scrubSecrets } from '@/ai/errors'
 import { toProviderSchema } from '@/ai/jsonSchema'
-import { GeminiAdapter, rankGeminiModels, testGeminiKey } from '@/ai/providers/gemini'
+import { GeminiAdapter, listGeminiModels, rankGeminiModels } from '@/ai/providers/gemini'
 import { AiQueue } from '@/ai/queue'
 import { describeIssues, extractJson, generateStructured } from '@/ai/structured'
 import type { GenerateRequest, ProviderAdapter } from '@/ai/types'
@@ -207,172 +207,128 @@ function jsonResponse(status: number, body: unknown, headers: Record<string, str
 }
 
 describe('GeminiAdapter', () => {
-  const KEY = 'AIza' + 'k'.repeat(35)
   const req: GenerateRequest = { system: 'SYS', prompt: 'PROMPT', jsonSchema: { type: 'object' } }
 
-  it('sends the key in a header, never in the URL, and asks for JSON with the schema', async () => {
+  it('posts to /api/gemini/generate with no client API key and returns text and usage', async () => {
     const fetchMock = vi.fn<typeof fetch>(async () =>
       jsonResponse(200, {
-        candidates: [
-          {
-            content: { parts: [{ text: 'thinking…', thought: true }, { text: '{"ok":true}' }] },
-            finishReason: 'STOP',
-          },
-        ],
-        usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 10, thoughtsTokenCount: 5 },
+        text: '{"ok":true}',
+        tokensIn: 50,
+        tokensOut: 15,
       }),
     )
-    const r = await new GeminiAdapter(KEY, 'gemini-x', fetchMock).generate(req)
+    const r = await new GeminiAdapter('gemini-4-hydrogen', fetchMock).generate(req)
     expect(r).toEqual({ text: '{"ok":true}', tokensIn: 50, tokensOut: 15 })
     const [url, init] = fetchMock.mock.calls[0]!
-    expect(String(url)).toBe(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-x:generateContent',
-    )
-    expect(String(url)).not.toContain(KEY)
-    expect((init?.headers as Record<string, string>)['x-goog-api-key']).toBe(KEY)
+    expect(String(url)).toBe('/api/gemini/generate')
+    const headers = (init?.headers ?? {}) as Record<string, string>
+    expect(headers['x-goog-api-key']).toBeUndefined()
     const body = JSON.parse(String(init?.body))
-    expect(body.generationConfig).toMatchObject({
-      responseMimeType: 'application/json',
-      responseJsonSchema: { type: 'object' },
-      temperature: 0.2,
+    expect(body).toEqual({
+      model: 'gemini-4-hydrogen',
+      system: 'SYS',
+      prompt: 'PROMPT',
+      jsonSchema: { type: 'object' },
     })
-    expect(body.systemInstruction.parts[0].text).toBe('SYS')
   })
 
-  it('maps 429 with RetryInfo to a rate_limited error with the delay', async () => {
+  it('maps server 429 rate_limited responses with retryAfterMs', async () => {
     const fetchMock = vi.fn(async () =>
       jsonResponse(429, {
-        error: {
-          code: 429,
-          status: 'RESOURCE_EXHAUSTED',
-          message: 'Quota exceeded',
-          details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '24s' }],
-        },
+        kind: 'rate_limited',
+        message: 'Quota exceeded',
+        retryAfterMs: 24000,
       }),
     )
-    await expect(new GeminiAdapter(KEY, 'm', fetchMock).generate(req)).rejects.toMatchObject({
+    await expect(new GeminiAdapter('gemini-4-hydrogen', fetchMock).generate(req)).rejects.toMatchObject({
       kind: 'rate_limited',
       retryAfterMs: 24000,
     })
   })
 
-  it('maps an invalid key to invalid_key', async () => {
-    const fetchMock = vi.fn(async () =>
-      jsonResponse(400, {
-        error: {
-          code: 400,
-          status: 'INVALID_ARGUMENT',
-          message: 'API key not valid. Please pass a valid API key.',
-        },
-      }),
+  it('maps server error kinds (no_key, invalid_key, overloaded, truncated)', async () => {
+    const missing = vi.fn(async () =>
+      jsonResponse(503, { kind: 'no_key', message: 'Server Gemini API key is not configured.' }),
     )
-    await expect(new GeminiAdapter(KEY, 'm', fetchMock).generate(req)).rejects.toMatchObject({
+    await expect(new GeminiAdapter('gemini-4-hydrogen', missing).generate(req)).rejects.toMatchObject({
+      kind: 'no_key',
+    })
+
+    const denied = vi.fn(async () =>
+      jsonResponse(502, { kind: 'invalid_key', message: 'The server Gemini API key was rejected.' }),
+    )
+    await expect(new GeminiAdapter('gemini-4-hydrogen', denied).generate(req)).rejects.toMatchObject({
       kind: 'invalid_key',
     })
-  })
 
-  it('maps 503 to overloaded (retryable) and MAX_TOKENS to truncated', async () => {
     const busy = vi.fn(async () =>
-      jsonResponse(503, { error: { code: 503, status: 'UNAVAILABLE', message: 'overloaded' } }),
+      jsonResponse(503, { kind: 'overloaded', message: 'overloaded' }),
     )
-    const e = await new GeminiAdapter(KEY, 'm', busy).generate(req).catch((x: AiError) => x)
+    const e = await new GeminiAdapter('gemini-4-hydrogen', busy)
+      .generate(req)
+      .catch((x: AiError) => x)
     expect(e).toMatchObject({ kind: 'overloaded' })
     expect((e as AiError).retryable).toBe(true)
 
     const cut = vi.fn(async () =>
-      jsonResponse(200, {
-        candidates: [{ content: { parts: [{ text: '{"a":' }] }, finishReason: 'MAX_TOKENS' }],
-      }),
+      jsonResponse(422, { kind: 'truncated', message: 'The reply was cut off.' }),
     )
-    await expect(new GeminiAdapter(KEY, 'm', cut).generate(req)).rejects.toMatchObject({
+    await expect(new GeminiAdapter('gemini-4-hydrogen', cut).generate(req)).rejects.toMatchObject({
       kind: 'truncated',
     })
   })
 
-  it('retries without temperature when a model refuses it, and remembers that', async () => {
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(
-        jsonResponse(400, {
-          error: {
-            code: 400,
-            status: 'INVALID_ARGUMENT',
-            message: 'temperature is not supported for this model',
-          },
-        }),
-      )
-      .mockImplementation(async () =>
-        jsonResponse(200, {
-          candidates: [{ content: { parts: [{ text: '{}' }] }, finishReason: 'STOP' }],
-        }),
-      )
-    const a = new GeminiAdapter(KEY, 'no-temp-model', fetchMock)
-    await a.generate(req)
-    await a.generate(req)
-    const bodies = fetchMock.mock.calls.map((c) => JSON.parse(String(c[1]?.body)).generationConfig)
-    expect(bodies[0].temperature).toBe(0.2)
-    expect(bodies[1].temperature).toBeUndefined()
-    expect(bodies[2].temperature).toBeUndefined()
-  })
-
-  it('network failures become retryable network errors without leaking the key', async () => {
+  it('passes through network failures as retryable network errors', async () => {
     const fetchMock = vi.fn(async () => {
-      throw new TypeError(`Failed to fetch with ${KEY}`)
+      throw new TypeError('Failed to fetch')
     })
-    const e = await new GeminiAdapter(KEY, 'm', fetchMock).generate(req).catch((x: AiError) => x)
-    expect(e).toMatchObject({ kind: 'network' })
-    expect((e as AiError).message).not.toContain(KEY)
+    const e = await new GeminiAdapter('gemini-4-hydrogen', fetchMock)
+      .generate(req)
+      .catch((x: AiError) => x)
+    expect(e).toMatchObject({ kind: 'network', retryable: true })
   })
 })
 
-describe('testGeminiKey', () => {
-  it('lists usable text models with the recommended ones first', async () => {
-    const fetchMock = vi.fn(async () =>
+describe('listGeminiModels', () => {
+  it('fetches /api/gemini/models and ranks preferred models first', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () =>
       jsonResponse(200, {
+        configured: true,
+        defaultModel: 'gemini-4-hydrogen',
         models: [
-          { name: 'models/text-embedding-9', supportedGenerationMethods: ['embedContent'] },
           {
-            name: 'models/gemini-9-image-preview',
-            supportedGenerationMethods: ['generateContent'],
+            id: 'gemini-3.5-flash-lite',
+            label: 'Gemini 3.5 Flash-Lite',
+            inputTokenLimit: 1_048_576,
+            outputTokenLimit: 65_536,
           },
           {
-            name: 'models/gemini-3.5-flash-lite',
-            displayName: 'Gemini 3.5 Flash-Lite',
-            supportedGenerationMethods: ['generateContent'],
-            inputTokenLimit: 1000000,
-          },
-          {
-            name: 'models/gemini-3.8-flash',
-            displayName: 'Gemini 3.8 Flash',
-            supportedGenerationMethods: ['generateContent'],
+            id: 'gemini-4-hydrogen',
+            label: 'Gemini 4 Hydrogen',
+            inputTokenLimit: 1_048_576,
+            outputTokenLimit: 65_536,
           },
         ],
       }),
     )
-    const r = await testGeminiKey('AIza' + 'q'.repeat(35), fetchMock)
-    expect(r.models.map((m) => m.id)).toEqual([
-      'gemini-3.8-flash',
-      'gemini-3.5-flash-lite',
-      'gemini-9-image-preview',
-    ])
-    expect(r.models[1]?.inputTokenLimit).toBe(1000000)
+    const r = await listGeminiModels(fetchMock)
+    expect(String(fetchMock.mock.calls[0]![0])).toBe('/api/gemini/models')
+    expect(r.models.map((m) => m.id)).toEqual(['gemini-4-hydrogen', 'gemini-3.5-flash-lite'])
+    expect(r.models[0]?.inputTokenLimit).toBe(1_048_576)
   })
 
-  it('a rejected key throws invalid_key', async () => {
-    const fetchMock = vi.fn(async () =>
-      jsonResponse(403, { error: { code: 403, status: 'PERMISSION_DENIED', message: 'denied' } }),
-    )
-    await expect(testGeminiKey('AIza' + 'q'.repeat(35), fetchMock)).rejects.toMatchObject({
-      kind: 'invalid_key',
-    })
-  })
-
-  it('ranks unknown flash models above previews', () => {
+  it('ranks preferred models above other flash and preview models', () => {
     const r = rankGeminiModels([
       { id: 'gemini-x-pro-preview', label: '' },
       { id: 'gemini-x-flash', label: '' },
+      { id: 'gemini-4-hydrogen', label: '' },
       { id: 'gemini-x-pro', label: '' },
     ])
-    expect(r.map((m) => m.id)).toEqual(['gemini-x-flash', 'gemini-x-pro', 'gemini-x-pro-preview'])
+    expect(r.map((m) => m.id)).toEqual([
+      'gemini-4-hydrogen',
+      'gemini-x-flash',
+      'gemini-x-pro',
+      'gemini-x-pro-preview',
+    ])
   })
 })

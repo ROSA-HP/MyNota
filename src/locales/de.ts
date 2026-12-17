@@ -56,9 +56,9 @@ export const de: Messages = {
       languagesTitle: 'Deutsch, Englisch, Arabisch',
       languagesBody:
         'Volle Rechts-nach-links-Unterstützung. Arabisch bleibt Arabisch, deutsche Nomen behalten ihren Artikel.',
-      keyTitle: 'Dein Schlüssel bleibt bei dir',
+      keyTitle: 'Sofort startklar',
       keyBody:
-        'Nutze deinen eigenen KI-Schlüssel. Er wird auf deinem Gerät gespeichert und nur an deinen KI-Anbieter gesendet.',
+        'Google Gemini ist integriert, damit du sofort Maps erstellen kannst – oder nutze deinen eigenen Schlüssel für Claude oder OpenAI-kompatible Dienste.',
     },
     preview: {
       root: 'Zellbiologie',
@@ -224,7 +224,7 @@ export const de: Messages = {
     empty: {
       title: 'Deine Bibliothek ist leer',
       body: 'Hier erscheinen Karten, die du erstellst oder die andere mit dir teilen.',
-      step1: 'KI-Schlüssel hinzufügen',
+      step1: 'Neue Map starten',
       step2: 'Kapitel oder Notizen einfügen',
       step3: 'Mit deiner Karte lernen',
     },
@@ -314,7 +314,7 @@ export const de: Messages = {
     signedInAs: 'Angemeldet als {{email}}',
     aiTitle: 'KI-Anbieter',
     aiHint:
-      'MyNota nutzt deinen eigenen KI-Schlüssel. Er wird nur auf diesem Gerät gespeichert und nur an den Anbieter gesendet, nie an die Server von MyNota. Wähle, welchen neue Karten standardmäßig nutzen.',
+      'Google Gemini ist integriert und ohne API-Schlüssel sofort einsatzbereit. Optionale Schlüssel für andere Anbieter werden nur auf diesem Gerät gespeichert. Wähle den Standard für neue Maps.',
     recommended: 'Empfohlen',
     testedModels: 'Mit MyNota getestet:',
     keyLabel: 'API-Schlüssel',
@@ -325,6 +325,7 @@ export const de: Messages = {
     test: 'Testen und speichern',
     testing: 'Wird getestet …',
     works: 'Schlüssel funktioniert',
+    geminiReady: 'Integriert · einsatzbereit',
     testedOn: 'Getestet {{date}}',
     storedHere: 'Auf diesem Gerät gespeichert',
     memoryOnly: 'Nur für diesen Tab',
@@ -344,7 +345,7 @@ export const de: Messages = {
     providers: {
       gemini: {
         name: 'Google Gemini',
-        note: 'Kostenloser Schlüssel von Google AI Studio',
+        note: 'Integriert — funktioniert automatisch ohne API-Schlüssel',
         getKey: 'Kostenlosen Schlüssel bei Google AI Studio holen',
       },
       anthropic: {
@@ -451,6 +452,8 @@ export const de: Messages = {
       estimateFor_other: 'Schätzung für {{count}} Kapitel',
       freeKeyNote:
         'Kostenlose Schlüssel machen kurze Pausen. Du kannst die Seite verlassen und später zurückkommen.',
+      serverNote:
+        'Du kannst die Seite verlassen und später zurückkommen, während Kapitel erstellt werden.',
       build_one: '{{count}} Kapitel erstellen',
       build_other: '{{count}} Kapitel erstellen',
       later_one: '{{count}} weiteres Kapitel wartet auf der Karte und kann später erstellt werden.',
@@ -480,9 +483,12 @@ export const de: Messages = {
     words_other: '{{count}} Wörter',
     keyReady: 'Gemini-Schlüssel bereit.',
     keyReadyHint: 'Nur auf diesem Gerät gespeichert.',
+    geminiReady: 'Gemini-KI bereit.',
+    geminiReadyHint: 'In MyNota enthalten — kein Schlüssel nötig.',
     keyMissing: 'Du brauchst einen KI-Schlüssel, um aus Text eine Karte zu erstellen.',
     addKey: 'Schlüssel in den Einstellungen hinzufügen',
     changeKey: 'In den Einstellungen ändern',
+    changeProvider: 'KI-Einstellungen',
     continue: 'Weiter',
     back: 'Zurück',
     cancel: 'Abbrechen',
@@ -513,13 +519,15 @@ export const de: Messages = {
     estRequests: 'KI-Anfragen',
     estModel: 'Modell',
     estCost: 'Kosten',
-    costFree: 'Kostenlos mit deinem Gemini-Schlüssel',
+    costFree: 'Inklusive (Google Gemini)',
     costPaid: '≈ {{usd}} (geschätzt)',
     costUnknown: 'Hängt von deinem Anbieter ab',
     aiModel: 'KI-Modell',
     aiModelHint: 'Füge in den Einstellungen weitere Anbieter hinzu, um pro Karte zu wählen.',
     privacy:
       'Dein Text geht von diesem Browser direkt mit deinem Schlüssel an {{provider}}. Die Server von MyNota sehen den Schlüssel nie.',
+    privacyServer:
+      'Dein Text wird sicher über MyNota an Google Gemini gesendet, um deine Map zu erstellen.',
     build: 'Meine Karte erstellen',
     creating: 'Deine Karte wird angelegt …',
     errNothingKept: 'Behalte mindestens einen Absatz.',
@@ -780,6 +788,7 @@ export const de: Messages = {
       footnote:
         'Neue Blöcke zitieren N1–N{{last}} und werden mit der Quelle der Karte gespeichert.',
       privacy: 'Deine Notizen gehen nur an deinen KI-Anbieter, mit deinem Schlüssel.',
+      privacyServer: 'Deine Notizen werden sicher über MyNota an Google Gemini gesendet.',
       apply_one: '{{count}} Änderung übernehmen',
       apply_other: '{{count}} Änderungen übernehmen',
       applied_one: '{{count}} Änderung zu deiner Karte hinzugefügt.',
@@ -1114,6 +1123,7 @@ export const de: Messages = {
       open: 'Karten mit KI erstellen',
       title: 'Karten mit KI erstellen',
       body: 'Deine KI liest die Blöcke und schreibt neue Karten, die der Stapel noch nicht hat. Dein Schlüssel geht nur an deinen KI-Anbieter.',
+      bodyServer: 'Die KI liest die Blöcke und schreibt neue Karten, die der Stapel noch nicht hat.',
       whole: 'Ganze Map',
       count: 'Wie viele',
       run_one: '{{count}} Karte erstellen',
@@ -1587,8 +1597,8 @@ export const de: Messages = {
           body: 'Dein Konto (E-Mail, Nutzername, Name, Bild, Sprache, Design), deine Fächer und Maps (Titel, Blöcke, Verbindungen und der Text aus deinen Quellen mit Seitenzahlen), deine Karteikarten, dein Lernfortschritt und Wiederholungsverlauf, Freigaben, Einladungen und Meldungen.',
         },
         keys: {
-          title: 'Dein KI-Schlüssel bleibt auf deinem Gerät',
-          body: 'Dein Schlüssel für den KI-Anbieter wird nur in diesem Browser gespeichert (oder nur im Arbeitsspeicher, wenn du das wählst). Er wird nie an unsere Server, Protokolle oder Fehlerberichte gesendet.',
+          title: 'Optionale KI-Schlüssel bleiben auf deinem Gerät',
+          body: 'Google Gemini funktioniert sofort über unseren Server-Proxy, ohne eigenen Schlüssel. Wenn du einen optionalen Schlüssel für Anthropic Claude oder einen anderen Anbieter hinzufügst, wird er nur in diesem Browser (oder im Arbeitsspeicher) gespeichert und nie an Protokolle oder Fehlerberichte gesendet.',
         },
         files: {
           title: 'Deine Dateien bleiben auf deinem Gerät',
@@ -1596,7 +1606,7 @@ export const de: Messages = {
         },
         ai: {
           title: 'KI-Anbieter',
-          body: 'Wenn du eine Map erstellst oder Karten machst, sendet dein Browser den Quelltext direkt an den gewählten KI-Anbieter (zum Beispiel Google Gemini oder Anthropic Claude), mit deinem eigenen Schlüssel und nach dessen Bedingungen. Wir sehen diese Anfragen nicht.',
+          body: 'Wenn du eine Map erstellst oder Karten mit dem integrierten Google Gemini machst, wird der Quelltext über die Server-Integration von MyNota mit Google Gemini verarbeitet. Wenn du einen optionalen Anbieter mit eigenem Schlüssel wählst, sendet dein Browser Anfragen direkt an diesen Anbieter.',
         },
         admins: {
           title: 'Admins können Inhalte von Maps sehen',
@@ -1650,7 +1660,7 @@ export const de: Messages = {
         },
         keys: {
           title: 'Dein KI-Anbieter',
-          body: 'Du nutzt deinen eigenen KI-Schlüssel. Für diese Anfragen gelten die Bedingungen, Limits und eventuellen Kosten deines Anbieters; MyNota ist dafür nicht verantwortlich.',
+          body: 'Google Gemini ist für einen schnellen Start integriert. Wenn du einen optionalen externen Anbieter mit eigenem KI-Schlüssel wählst, gelten für diese Anfragen die Bedingungen, Limits und eventuellen Kosten dieses Anbieters.',
         },
         moderation: {
           title: 'Meldungen und Moderation',

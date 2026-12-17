@@ -23,7 +23,7 @@ export interface GenerateResult {
   tokensOut?: number
 }
 
-/** One adapter per provider. All calls go from the browser straight to the provider. */
+/** One adapter per provider. */
 export interface ProviderAdapter {
   readonly provider: AiProvider
   readonly model: string

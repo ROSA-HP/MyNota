@@ -516,14 +516,22 @@ export function NewMapPage() {
                     <Check size={16} strokeWidth={3} aria-hidden />
                   </span>
                   <span className="text-sm">
-                    <strong>{t('newMap.keyReady')}</strong>{' '}
-                    <span className="text-ink-muted">{t('newMap.keyReadyHint')}</span>
+                    <strong>
+                      {key.provider === 'gemini' ? t('newMap.geminiReady') : t('newMap.keyReady')}
+                    </strong>{' '}
+                    <span className="text-ink-muted">
+                      {key.provider === 'gemini'
+                        ? t('newMap.geminiReadyHint')
+                        : t('newMap.keyReadyHint')}
+                    </span>
                   </span>
                   <Link
                     to="/settings"
                     className="ms-auto text-sm font-semibold underline underline-offset-4"
                   >
-                    {t('newMap.changeKey')}
+                    {key.provider === 'gemini'
+                      ? t('newMap.changeProvider')
+                      : t('newMap.changeKey')}
                   </Link>
                 </div>
               ) : (
@@ -681,9 +689,11 @@ export function NewMapPage() {
               />
 
               <p className="text-xs leading-relaxed text-ink-muted">
-                {t('newMap.privacy', {
-                  provider: t(`settings.providers.${key?.provider ?? 'gemini'}.name`),
-                })}
+                {key?.provider === 'gemini'
+                  ? t('newMap.privacyServer')
+                  : t('newMap.privacy', {
+                      provider: t(`settings.providers.${key?.provider ?? 'gemini'}.name`),
+                    })}
               </p>
               {errors.form && <Alert tone="danger">{errors.form}</Alert>}
 

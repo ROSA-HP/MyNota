@@ -2,10 +2,10 @@ import type { AiProvider } from '@/lib/database.types'
 import { AiError } from '../errors'
 import type { KeyTestResult, ProviderAdapter } from '../types'
 import { AnthropicAdapter, testAnthropicKey } from './anthropic'
-import { GeminiAdapter, testGeminiKey } from './gemini'
+import { GEMINI_DEFAULT_MODEL, GeminiAdapter, listGeminiModels } from './gemini'
 import { OpenAiCompatibleAdapter, testOpenAiCompatible } from './openaiCompatible'
 
-/** What an adapter needs: the provider, the key (empty for keyless local servers), the model. */
+/** What an adapter needs: the provider, the key (empty for server Gemini / keyless local servers), the model. */
 export interface ProviderCredentials {
   provider: AiProvider
   apiKey: string
@@ -16,16 +16,15 @@ export interface ProviderCredentials {
 
 export const PROVIDERS: readonly AiProvider[] = ['gemini', 'anthropic', 'openai_compatible']
 
-/** Where students get a key. */
+/** Where students get a key for optional BYOK providers. */
 export const KEY_URLS: Partial<Record<AiProvider, string>> = {
-  gemini: 'https://aistudio.google.com/apikey',
   anthropic: 'https://console.anthropic.com/settings/keys',
 }
 
 export function createAdapter(c: ProviderCredentials): ProviderAdapter {
   switch (c.provider) {
     case 'gemini':
-      return new GeminiAdapter(c.apiKey, c.model)
+      return new GeminiAdapter(c.model || GEMINI_DEFAULT_MODEL)
     case 'anthropic':
       return new AnthropicAdapter(c.apiKey, c.model)
     case 'openai_compatible':
@@ -34,14 +33,14 @@ export function createAdapter(c: ProviderCredentials): ProviderAdapter {
   }
 }
 
-/** "Test key" for any provider: proves the key works and returns the models it can use. */
+/** "Test key" for BYOK providers, or lists available models for server-backed Gemini. */
 export function testProvider(
   c: Omit<ProviderCredentials, 'model'> & { model?: string },
   signal?: AbortSignal,
 ): Promise<KeyTestResult> {
   switch (c.provider) {
     case 'gemini':
-      return testGeminiKey(c.apiKey, undefined, signal)
+      return listGeminiModels(undefined, signal)
     case 'anthropic':
       return testAnthropicKey(c.apiKey, undefined, signal)
     case 'openai_compatible':

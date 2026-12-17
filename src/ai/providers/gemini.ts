@@ -1,4 +1,4 @@
-import { AiError, isAbortError, registerSecret } from '../errors'
+import { AiError, isAbortError, type AiErrorKind } from '../errors'
 import type {
   GenerateRequest,
   GenerateResult,
@@ -7,189 +7,135 @@ import type {
   ProviderAdapter,
 } from '../types'
 
-/**
- * Gemini via the Generative Language API `generateContent` endpoint, called directly from the
- * browser with the student's key in the x-goog-api-key header (never a URL parameter).
- *
- * Google labels generateContent "legacy" but fully supported; the newer Interactions API can
- * replace this file later without touching the rest of the pipeline.
- */
-export const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta'
+export const GEMINI_DEFAULT_MODEL = 'gemini-4-hydrogen'
 
-/** Preferred defaults, best first. The key test only offers models the key can actually use. */
-export const GEMINI_PREFERRED = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash']
+/** Preferred defaults, best first. */
+export const GEMINI_PREFERRED = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const
+
+export const GEMINI_BUILTIN_MODELS: readonly ModelInfo[] = [
+  {
+    id: 'gemini-4-hydrogen',
+    label: 'Gemini 4 Hydrogen',
+    inputTokenLimit: 1_048_576,
+    outputTokenLimit: 65_536,
+  },
+  {
+    id: 'gemini-3.5-flash-lite',
+    label: 'Gemini 3.5 Flash-Lite',
+    inputTokenLimit: 1_048_576,
+    outputTokenLimit: 65_536,
+  },
+]
 
 type Fetch = typeof fetch
 
-interface GeminiErrorBody {
-  error?: {
-    code?: number
-    message?: string
-    status?: string
-    details?: Array<Record<string, unknown>>
-  }
+interface ServerErrorBody {
+  kind?: AiErrorKind
+  message?: string
+  retryAfterMs?: number
 }
 
-interface GeminiResponse {
-  candidates?: Array<{
-    content?: { parts?: Array<{ text?: string; thought?: boolean }> }
-    finishReason?: string
-  }>
-  promptFeedback?: { blockReason?: string }
-  usageMetadata?: {
-    promptTokenCount?: number
-    candidatesTokenCount?: number
-    thoughtsTokenCount?: number
-  }
+interface ServerGenerateResponse {
+  text?: string
+  tokensIn?: number
+  tokensOut?: number
 }
 
-/** "24s" or "1.5s" → ms */
-function parseDuration(v: unknown): number | undefined {
-  if (typeof v !== 'string') return undefined
-  const m = /^(\d+(?:\.\d+)?)s$/.exec(v)
-  return m ? Math.round(Number(m[1]) * 1000) : undefined
+interface ServerModelsResponse {
+  configured?: boolean
+  defaultModel?: string
+  models?: ModelInfo[]
+}
+
+const VALID_KINDS = new Set<AiErrorKind>([
+  'no_key',
+  'invalid_key',
+  'rate_limited',
+  'overloaded',
+  'blocked',
+  'truncated',
+  'invalid_output',
+  'too_long',
+  'network',
+  'unreachable',
+  'aborted',
+  'bad_request',
+  'unknown',
+])
+
+function fallbackKind(status: number): AiErrorKind {
+  if (status === 429) return 'rate_limited'
+  if (status === 401 || status === 403) return 'invalid_key'
+  if (status === 400) return 'bad_request'
+  if (status >= 500) return 'overloaded'
+  return 'unknown'
 }
 
 async function toAiError(res: Response): Promise<AiError> {
-  let body: GeminiErrorBody = {}
+  let body: ServerErrorBody = {}
   try {
-    body = (await res.json()) as GeminiErrorBody
+    body = (await res.json()) as ServerErrorBody
   } catch {
     /* non-JSON error body */
   }
-  const status = res.status
-  const apiStatus = body.error?.status ?? ''
-  const message = body.error?.message ?? `HTTP ${status}`
-  const retryInfo = body.error?.details?.find((d) => String(d['@type'] ?? '').endsWith('RetryInfo'))
+  const kind = body.kind && VALID_KINDS.has(body.kind) ? body.kind : fallbackKind(res.status)
+  const message = body.message || `HTTP ${res.status}`
+  const headerRetry = Number(res.headers.get('retry-after'))
   const retryAfterMs =
-    parseDuration(retryInfo?.retryDelay) ??
-    (Number(res.headers.get('retry-after')) * 1000 || undefined)
-
-  if (status === 429 || apiStatus === 'RESOURCE_EXHAUSTED')
-    return new AiError('rate_limited', message, { status, retryAfterMs })
-  if (
-    status === 401 ||
-    status === 403 ||
-    /API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(`${apiStatus} ${message}`)
-  ) {
-    return new AiError('invalid_key', message, { status })
-  }
-  if (status === 400 && /API key/i.test(message))
-    return new AiError('invalid_key', message, { status })
-  if (status >= 500) return new AiError('overloaded', message, { status })
-  return new AiError('bad_request', message, { status })
+    body.retryAfterMs ??
+    (Number.isFinite(headerRetry) && headerRetry > 0 ? Math.round(headerRetry * 1000) : undefined)
+  return new AiError(kind, message, { status: res.status, retryAfterMs })
 }
 
+/**
+ * Gemini adapter backed by the app server (`/api/gemini/*`), which uses the server-side
+ * `GEMINI_API_KEY` via the `@google/genai` Interactions API.
+ */
 export class GeminiAdapter implements ProviderAdapter {
   readonly provider = 'gemini' as const
-  /** Some newer models reject `temperature`; remembered per model after the first refusal. */
-  private static noTemperature = new Set<string>()
 
   constructor(
-    private readonly apiKey: string,
-    readonly model: string,
+    readonly model: string = GEMINI_DEFAULT_MODEL,
     private readonly fetchImpl: Fetch = (...a) => fetch(...a),
-  ) {
-    registerSecret(apiKey)
-  }
+  ) {}
 
-  private headers(): HeadersInit {
-    return { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey }
-  }
-
-  private body(req: GenerateRequest, withTemperature: boolean): string {
-    return JSON.stringify({
-      systemInstruction: { parts: [{ text: req.system }] },
-      contents: [{ role: 'user', parts: [{ text: req.prompt }] }],
-      generationConfig: {
-        responseMimeType: 'application/json',
-        responseJsonSchema: req.jsonSchema,
-        ...(withTemperature ? { temperature: 0.2 } : {}),
-        ...(req.maxOutputTokens ? { maxOutputTokens: req.maxOutputTokens } : {}),
-      },
-    })
-  }
-
-  private async post(req: GenerateRequest, withTemperature: boolean): Promise<Response> {
+  async generate(req: GenerateRequest): Promise<GenerateResult> {
+    let res: Response
     try {
-      return await this.fetchImpl(
-        `${GEMINI_BASE}/models/${encodeURIComponent(this.model)}:generateContent`,
-        {
-          method: 'POST',
-          headers: this.headers(),
-          body: this.body(req, withTemperature),
-          signal: req.signal,
-        },
-      )
+      res = await this.fetchImpl('/api/gemini/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: this.model,
+          system: req.system,
+          prompt: req.prompt,
+          jsonSchema: req.jsonSchema,
+          ...(req.maxOutputTokens !== undefined ? { maxOutputTokens: req.maxOutputTokens } : {}),
+        }),
+        signal: req.signal,
+      })
     } catch (e) {
       if (isAbortError(e)) throw e
       throw new AiError('network', 'Could not reach Gemini.')
     }
-  }
 
-  async generate(req: GenerateRequest): Promise<GenerateResult> {
-    const useTemp = !GeminiAdapter.noTemperature.has(this.model)
-    let res = await this.post(req, useTemp)
-    if (!res.ok && res.status === 400 && useTemp) {
-      const err = await toAiError(res.clone())
-      if (/temperature/i.test(err.message)) {
-        GeminiAdapter.noTemperature.add(this.model)
-        res = await this.post(req, false)
-      } else {
-        throw err
-      }
-    }
     if (!res.ok) throw await toAiError(res)
 
-    const data = (await res.json()) as GeminiResponse
-    if (data.promptFeedback?.blockReason) {
-      throw new AiError(
-        'blocked',
-        `Gemini blocked the request (${data.promptFeedback.blockReason}).`,
-      )
-    }
-    const candidate = data.candidates?.[0]
-    const text = (candidate?.content?.parts ?? [])
-      .filter((p) => !p.thought && typeof p.text === 'string')
-      .map((p) => p.text)
-      .join('')
-    const finish = candidate?.finishReason
-    if (
-      finish === 'SAFETY' ||
-      finish === 'RECITATION' ||
-      finish === 'BLOCKLIST' ||
-      finish === 'PROHIBITED_CONTENT'
-    ) {
-      throw new AiError('blocked', `Gemini stopped the reply (${finish}).`)
-    }
-    if (finish === 'MAX_TOKENS')
-      throw new AiError('truncated', 'The reply was cut off because it was too long.')
-    if (!text) throw new AiError('invalid_output', 'Gemini returned an empty reply.')
+    const data = (await res.json()) as ServerGenerateResponse
+    if (!data.text) throw new AiError('invalid_output', 'Gemini returned an empty reply.')
 
-    const usage = data.usageMetadata
     return {
-      text,
-      tokensIn: usage?.promptTokenCount,
-      tokensOut: (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0) || undefined,
+      text: data.text,
+      tokensIn: data.tokensIn,
+      tokensOut: data.tokensOut,
     }
   }
-}
-
-interface GeminiModelList {
-  models?: Array<{
-    name?: string
-    displayName?: string
-    supportedGenerationMethods?: string[]
-    inputTokenLimit?: number
-    outputTokenLimit?: number
-  }>
-  nextPageToken?: string
 }
 
 /** Orders models: preferred defaults first, then other Flash models, then the rest. */
 export function rankGeminiModels(models: ModelInfo[]): ModelInfo[] {
   const score = (m: ModelInfo) => {
-    const i = GEMINI_PREFERRED.indexOf(m.id)
+    const i = (GEMINI_PREFERRED as readonly string[]).indexOf(m.id)
     if (i >= 0) return i
     if (/flash/.test(m.id) && !/preview|exp|image|tts|live|audio/.test(m.id)) return 10
     if (/preview|exp|image|tts|live|audio|embedding/.test(m.id)) return 100
@@ -198,37 +144,20 @@ export function rankGeminiModels(models: ModelInfo[]): ModelInfo[] {
   return [...models].sort((a, b) => score(a) - score(b) || a.id.localeCompare(b.id))
 }
 
-/**
- * "Test key": lists the models this key can call with generateContent. Cheap (no generation)
- * and proves the key is valid. Throws AiError('invalid_key') for a bad key.
- */
-export async function testGeminiKey(
-  apiKey: string,
+/** Fetches the Gemini models supported by the server proxy. */
+export async function listGeminiModels(
   fetchImpl: Fetch = (...a) => fetch(...a),
   signal?: AbortSignal,
 ): Promise<KeyTestResult> {
-  registerSecret(apiKey)
   let res: Response
   try {
-    res = await fetchImpl(`${GEMINI_BASE}/models?pageSize=200`, {
-      headers: { 'x-goog-api-key': apiKey },
-      signal,
-    })
+    res = await fetchImpl('/api/gemini/models', { signal })
   } catch (e) {
     if (isAbortError(e)) throw e
     throw new AiError('network', 'Could not reach Gemini.')
   }
   if (!res.ok) throw await toAiError(res)
-  const body = (await res.json()) as GeminiModelList
-  const models: ModelInfo[] = (body.models ?? [])
-    .filter((m) => m.name && m.supportedGenerationMethods?.includes('generateContent'))
-    .map((m) => ({
-      id: (m.name ?? '').replace(/^models\//, ''),
-      label: m.displayName ?? (m.name ?? '').replace(/^models\//, ''),
-      inputTokenLimit: m.inputTokenLimit,
-      outputTokenLimit: m.outputTokenLimit,
-    }))
-  if (models.length === 0)
-    throw new AiError('invalid_key', 'This key cannot use any Gemini text model.')
+  const body = (await res.json()) as ServerModelsResponse
+  const models = body.models?.length ? body.models : [...GEMINI_BUILTIN_MODELS]
   return { models: rankGeminiModels(models) }
 }

@@ -91,7 +91,9 @@ export function MakeCardsDialog({
       }
     >
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-ink-muted">{t('deck.make.body')}</p>
+        <p className="text-sm text-ink-muted">
+          {key?.provider === 'gemini' ? t('deck.make.bodyServer') : t('deck.make.body')}
+        </p>
         {!key && (
           <Alert tone="warning">
             <Link to="/settings" className="font-semibold underline">

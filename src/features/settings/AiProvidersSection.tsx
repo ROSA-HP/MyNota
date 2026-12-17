@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { testedFor } from '@/ai/recommended'
 import type { ParseKeys } from 'i18next'
-import { CircleCheck, ExternalLink, KeyRound, Link2, Trash } from 'lucide-react'
+import { CircleCheck, ExternalLink, KeyRound, Link2, Sparkles, Trash } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { AiError } from '@/ai/errors'
 import { KEY_URLS, PROVIDERS, testProvider } from '@/ai/providers'
+import { GEMINI_BUILTIN_MODELS } from '@/ai/providers/gemini'
 import { normalizeBaseUrl } from '@/ai/providers/openaiCompatible'
 import type { ModelInfo } from '@/ai/types'
 import { Alert, Badge, Button, PasswordField, SelectField, TextField, toast } from '@/components/ui'
@@ -47,6 +48,7 @@ function ProviderCard({ provider }: { provider: AiProvider }) {
   const key = useAiKey((s) => s.keys[provider])
   const isDefault = useAiKey((s) => s.key?.provider === provider)
   const { save, setModel, setDefault, remove } = useAiKey()
+  const isGemini = provider === 'gemini'
   const isCustom = provider === 'openai_compatible'
 
   const [editing, setEditing] = useState(false)
@@ -57,20 +59,21 @@ function ProviderCard({ provider }: { provider: AiProvider }) {
   const [testing, setTesting] = useState(false)
   const [error, setError] = useState<ParseKeys | null>(null)
   const [urlError, setUrlError] = useState(false)
-  const [models, setModels] = useState<ModelInfo[]>([])
+  const [models, setModels] = useState<ModelInfo[]>(() =>
+    isGemini ? [...GEMINI_BUILTIN_MODELS] : [],
+  )
 
-  // Refresh the model list for a remembered key so the picker is accurate. Listing models
-  // costs no tokens.
+  // Refresh the model list so the picker is accurate. Listing models costs no tokens.
   useEffect(() => {
-    if (!key || models.length) return
+    if (!key || (!isGemini && models.length > 0)) return
     const ctrl = new AbortController()
     testProvider(key, ctrl.signal)
       .then((r) => setModels(r.models))
       .catch(() => undefined)
     return () => ctrl.abort()
-  }, [key, models.length])
+  }, [key, isGemini, models.length])
 
-  const showForm = !key || editing
+  const showForm = !isGemini && (!key || editing)
   const canSubmit = isCustom ? Boolean(baseUrl.trim()) : Boolean(draftKey.trim())
 
   async function onTest(e: FormEvent) {
@@ -134,7 +137,13 @@ function ProviderCard({ provider }: { provider: AiProvider }) {
             CHIP[provider],
           )}
         >
-          {isCustom ? <Link2 size={20} aria-hidden /> : <KeyRound size={20} aria-hidden />}
+          {isGemini ? (
+            <Sparkles size={20} aria-hidden />
+          ) : isCustom ? (
+            <Link2 size={20} aria-hidden />
+          ) : (
+            <KeyRound size={20} aria-hidden />
+          )}
         </span>
         <span className="flex min-w-0 flex-col">
           <span id={`prov-${provider}`} className="font-bold">
@@ -180,18 +189,21 @@ function ProviderCard({ provider }: { provider: AiProvider }) {
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="inline-flex items-center gap-1.5 font-bold text-success">
-              <CircleCheck size={18} aria-hidden /> {t('settings.works')}
+              <CircleCheck size={18} aria-hidden />{' '}
+              {isGemini ? t('settings.geminiReady') : t('settings.works')}
             </span>
-            <span className="text-sm text-ink-muted">
-              {t('settings.testedOn', {
-                date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(
-                  new Date(key.testedAt),
-                ),
-              })}
-              {' · '}
-              {key.remembered ? t('settings.storedHere') : t('settings.memoryOnly')}
-            </span>
-            {masked && (
+            {!isGemini && (
+              <span className="text-sm text-ink-muted">
+                {t('settings.testedOn', {
+                  date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(
+                    new Date(key.testedAt),
+                  ),
+                })}
+                {' · '}
+                {key.remembered ? t('settings.storedHere') : t('settings.memoryOnly')}
+              </span>
+            )}
+            {!isGemini && masked && (
               <span className="font-mono text-sm text-ink-muted" dir="ltr">
                 {masked}
               </span>
@@ -209,28 +221,30 @@ function ProviderCard({ provider }: { provider: AiProvider }) {
             options={modelOptions}
             className="max-w-md"
           />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setBaseUrl(key.baseUrl ?? '')
-                setEditing(true)
-              }}
-            >
-              {t('settings.replace')}
-            </Button>
-            <Button
-              variant="ghost"
-              icon={<Trash size={17} aria-hidden />}
-              onClick={async () => {
-                await remove(provider)
-                setModels([])
-                toast(t('settings.removed'))
-              }}
-            >
-              {t('settings.remove')}
-            </Button>
-          </div>
+          {!isGemini && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setBaseUrl(key.baseUrl ?? '')
+                  setEditing(true)
+                }}
+              >
+                {t('settings.replace')}
+              </Button>
+              <Button
+                variant="ghost"
+                icon={<Trash size={17} aria-hidden />}
+                onClick={async () => {
+                  await remove(provider)
+                  setModels([])
+                  toast(t('settings.removed'))
+                }}
+              >
+                {t('settings.remove')}
+              </Button>
+            </div>
+          )}
         </div>
       )}
 

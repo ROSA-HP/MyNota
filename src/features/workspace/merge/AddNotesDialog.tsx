@@ -573,7 +573,9 @@ export function AddNotesDialog({ open, onClose }: { open: boolean; onClose: () =
         <p className="me-auto text-sm text-ink-muted">
           {step === 'review' || step === 'applying'
             ? t('ws.merge.footnote', { last: lastNote })
-            : t('ws.merge.privacy')}
+            : key?.provider === 'gemini'
+              ? t('ws.merge.privacyServer')
+              : t('ws.merge.privacy')}
         </p>
         {step === 'review' || step === 'applying' ? (
           <>

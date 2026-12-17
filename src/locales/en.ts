@@ -55,9 +55,9 @@ export const en = {
       languagesTitle: 'English, Arabic, German',
       languagesBody:
         'Full right-to-left support. Arabic stays Arabic, German nouns keep their articles.',
-      keyTitle: 'Your key stays with you',
+      keyTitle: 'Ready out of the box',
       keyBody:
-        'Bring your own AI key. It is stored on your device and sent only to your AI provider.',
+        'Google Gemini is built in so you can build maps right away, or bring your own Claude or OpenAI-compatible key.',
     },
     preview: {
       root: 'Cell Biology',
@@ -220,7 +220,7 @@ export const en = {
     empty: {
       title: 'Your library is empty',
       body: 'Maps you create or that others share with you will show up here.',
-      step1: 'Add your AI key',
+      step1: 'Start a new map',
       step2: 'Paste a chapter or notes',
       step3: 'Study your map',
     },
@@ -304,7 +304,7 @@ export const en = {
     signedInAs: 'Signed in as {{email}}',
     aiTitle: 'AI providers',
     aiHint:
-      "MyNota uses your own AI key. It is stored only on this device and sent only to the provider, never to MyNota's servers. Choose which one new maps use by default.",
+      'Google Gemini is built in and ready to use without an API key. Optional keys for other providers are stored only on this device. Choose which provider new maps use by default.',
     recommended: 'Recommended',
     testedModels: 'Tested with MyNota:',
     keyLabel: 'API key',
@@ -315,6 +315,7 @@ export const en = {
     test: 'Test and save',
     testing: 'Testing…',
     works: 'Key works',
+    geminiReady: 'Built in · ready to use',
     testedOn: 'Tested {{date}}',
     storedHere: 'Stored on this device',
     memoryOnly: 'Only for this tab',
@@ -333,7 +334,7 @@ export const en = {
     providers: {
       gemini: {
         name: 'Google Gemini',
-        note: 'Free key from Google AI Studio',
+        note: 'Built in — works automatically with no API key needed',
         getKey: 'Get a free key from Google AI Studio',
       },
       anthropic: {
@@ -434,6 +435,7 @@ export const en = {
       estimateFor_one: 'Estimate for {{count}} chapter',
       estimateFor_other: 'Estimate for {{count}} chapters',
       freeKeyNote: 'Free keys pause for short breaks. You can leave the page and come back.',
+      serverNote: 'You can leave the page and come back while chapters build.',
       build_one: 'Build {{count}} chapter',
       build_other: 'Build {{count}} chapters',
       later_one: '{{count}} more chapter waits on the map, ready to build later.',
@@ -462,9 +464,12 @@ export const en = {
     words_other: '{{count}} words',
     keyReady: 'Gemini key ready.',
     keyReadyHint: 'Stored on this device only.',
+    geminiReady: 'Gemini AI ready.',
+    geminiReadyHint: 'Included with MyNota — no key needed.',
     keyMissing: 'You need an AI key to build a map from text.',
     addKey: 'Add key in Settings',
     changeKey: 'Change in Settings',
+    changeProvider: 'AI settings',
     continue: 'Continue',
     back: 'Back',
     cancel: 'Cancel',
@@ -495,13 +500,14 @@ export const en = {
     estRequests: 'AI requests',
     estModel: 'model',
     estCost: 'cost',
-    costFree: 'Free with your Gemini key',
+    costFree: 'Included (Google Gemini)',
     costPaid: '≈ {{usd}} (estimate)',
     costUnknown: 'Depends on your provider',
     aiModel: 'AI model',
     aiModelHint: 'Add more providers in Settings to choose per map.',
     privacy:
       "Your text goes from this browser straight to {{provider}} with your key. MyNota's servers never see the key.",
+    privacyServer: 'Your text is sent securely via MyNota to Google Gemini to build your map.',
     build: 'Build my map',
     creating: 'Creating your map…',
     errNothingKept: 'Keep at least one paragraph.',
@@ -759,6 +765,7 @@ export const en = {
       moreNotes: 'More notes',
       footnote: 'New blocks cite N1–N{{last}} and are saved with this map’s source.',
       privacy: 'Your notes are sent only to your AI provider, with your key.',
+      privacyServer: 'Your notes are sent securely via MyNota to Google Gemini.',
       apply_one: 'Apply {{count}} change',
       apply_other: 'Apply {{count}} changes',
       applied_one: 'Added {{count}} change to your map.',
@@ -1082,6 +1089,7 @@ export const en = {
       open: 'Make cards with AI',
       title: 'Make cards with AI',
       body: 'Your AI reads the blocks and writes new cards that the deck does not have yet. Your key goes only to your AI provider.',
+      bodyServer: 'AI reads the blocks and writes new cards that the deck does not have yet.',
       whole: 'Whole map',
       count: 'How many',
       run_one: 'Make {{count}} card',
@@ -1552,8 +1560,8 @@ export const en = {
           body: 'Your account (email, username, name, picture, language, theme), your subjects and maps (titles, blocks, links, and the text taken from your sources with page numbers), your flashcards, study progress and review history, sharing settings, invites and reports.',
         },
         keys: {
-          title: 'Your AI key stays on your device',
-          body: 'Your AI provider key is stored only in this browser (or only in memory, if you choose). It is never sent to our servers, logs or error reports.',
+          title: 'Optional AI keys stay on your device',
+          body: 'Google Gemini works out of the box through our server proxy without needing your own key. If you add an optional key for Anthropic Claude or another provider, it is stored only in this browser (or memory) and never sent to our logs or error reports.',
         },
         files: {
           title: 'Your files stay on your device',
@@ -1561,7 +1569,7 @@ export const en = {
         },
         ai: {
           title: 'AI providers',
-          body: 'When you build a map or make cards, your browser sends the source text directly to the AI provider you chose (for example Google Gemini or Anthropic Claude), using your own key and under that provider’s terms. We do not see these requests.',
+          body: 'When you build a map or make cards with the built-in Google Gemini option, the source text is processed through MyNota’s server integration with Google Gemini. If you choose an optional provider with your own key, your browser sends requests directly to that provider under its terms.',
         },
         admins: {
           title: 'Admins can see map content',
@@ -1615,7 +1623,7 @@ export const en = {
         },
         keys: {
           title: 'Your AI provider',
-          body: 'You use your own AI key. Your provider’s terms, limits and any costs apply to those requests; MyNota is not responsible for them.',
+          body: 'Google Gemini is built in for convenience. If you choose an optional external provider with your own AI key, that provider’s terms, limits and any costs apply to those requests.',
         },
         moderation: {
           title: 'Reports and moderation',
