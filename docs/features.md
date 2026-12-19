@@ -58,6 +58,13 @@ One deck per map, scheduled with FSRS (`ts-fsrs`). Every card links back to its 
   to it are not followed. Opened without a connection, all documents with a device copy are used.
 - A snapshot job keeps `nodes` and `relations` in Postgres up to date.
 
+## Pages (notebook view)
+
+- Every map has a second view (**Map | Pages** toggle in the top bar) at `/maps/:mapId/pages` and `/maps/:mapId/pages/:pageId` (lazy-loaded so landing/sign-in/library bundles stay unaffected).
+- **Page tree**: nested pages and folders (depth up to 6), drag-and-drop reordering and moving between folders (cycle and depth checked), context menu (rename, new page inside folder, duplicate, confirm delete).
+- **Minimal Tiptap 3 editor**: paragraphs, headings 1–3, bullet and ordered lists (with Tab/Shift+Tab nesting), bold/italic/underline/strike, links, markdown shortcuts, `dir="auto"` per block, and per-user Yjs collaboration undo (`Ctrl/Cmd+Z`).
+- **Live co-editing per page**: one Yjs document per page (`doc_key = pageId`) synced over the isolated `map:<id>:pages` broadcast channel with Postgres snapshot fallback (`content_json`, `outline`, `body_text`, `word_count` debounced 2 s), safety-net recovery if Yjs loads empty while `content_json` has content, active page avatars in presence, live viewer/editor lock switching, and read-only rendering on `/s/:token` share links.
+
 ## Search
 
 - Covers map titles, node titles/summaries/details, flashcards, and source text.

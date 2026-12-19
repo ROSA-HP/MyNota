@@ -64,3 +64,17 @@ export const usePresence = create<PresenceState>((set, get) => ({
 export function editorOf(here: Here[], nodeId: string): Here | undefined {
   return here.find((h) => h.editing === nodeId)
 }
+
+/** Distinct other users currently viewing a given page. */
+export function pagePeople(here: Here[], pageId: string | null | undefined): Here[] {
+  if (!pageId) return []
+  const seen = new Set<string>()
+  const out: Here[] = []
+  for (const h of here) {
+    if (h.page !== pageId || seen.has(h.userId)) continue
+    seen.add(h.userId)
+    out.push(h)
+  }
+  return out
+}
+

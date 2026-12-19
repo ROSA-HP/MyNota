@@ -19,6 +19,8 @@ export interface Here {
   userId: string
   /** The block this person has selected for editing, if any. */
   editing: string | null
+  /** The page this person currently has open, if any. */
+  page?: string | null
 }
 
 export interface CursorMove {
@@ -48,7 +50,11 @@ export function personColor(userId: string): ChapterColor {
 const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
 const session = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/)
 
-const metaSchema = z.object({ u: uuid, e: uuid.nullable().catch(null) })
+const metaSchema = z.object({
+  u: uuid,
+  e: uuid.nullable().catch(null),
+  p: uuid.nullable().optional().catch(null),
+})
 
 const cursorSchema = z.object({
   s: session,
@@ -66,7 +72,14 @@ export function peopleFromPresence(state: Record<string, unknown[]>, mySession: 
     if (key === mySession || !session.safeParse(key).success) continue
     // Supabase keeps one meta per track() call; the last is the newest.
     const meta = metaSchema.safeParse(metas.at(-1))
-    if (meta.success) out.push({ session: key, userId: meta.data.u, editing: meta.data.e })
+    if (meta.success) {
+      out.push({
+        session: key,
+        userId: meta.data.u,
+        editing: meta.data.e,
+        ...(meta.data.p ? { page: meta.data.p } : {}),
+      })
+    }
   }
   return out.sort((a, b) => a.session.localeCompare(b.session))
 }
@@ -93,6 +106,7 @@ export interface PresenceHandlers {
 export interface PresenceLink {
   readonly session: string
   setEditing(nodeId: string | null): void
+  setPage(pageId: string | null): void
   /** Map coordinates of the pointer, or null when it left the map. */
   moveCursor(point: { x: number; y: number } | null): void
   close(): void
@@ -103,6 +117,7 @@ export function openPresence(mapId: string, userId: string, h: PresenceHandlers)
   let joined = false
   let closed = false
   let editing: string | null = null
+  let page: string | null = null
   let lastSent = 0
   let pending: { x: number; y: number } | null | undefined
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -119,7 +134,7 @@ export function openPresence(mapId: string, userId: string, h: PresenceHandlers)
   })
 
   const track = () => {
-    if (joined && !closed) void channel.track({ u: userId, e: editing })
+    if (joined && !closed) void channel.track({ u: userId, e: editing, p: page })
   }
 
   const sendCursor = () => {
@@ -148,6 +163,11 @@ export function openPresence(mapId: string, userId: string, h: PresenceHandlers)
     setEditing(nodeId) {
       if (nodeId === editing) return
       editing = nodeId
+      track()
+    },
+    setPage(pageId) {
+      if (pageId === page) return
+      page = pageId
       track()
     },
     moveCursor(point) {

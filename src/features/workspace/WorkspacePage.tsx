@@ -47,6 +47,7 @@ import { LinkPicker, LinkSearch } from './LinkPopovers'
 import { NodePanel, RelationPanel } from './panels/NodePanel'
 import { OutlinePanel } from './panels/OutlinePanel'
 import { Toolbar } from './Toolbar'
+import { ViewSwitch } from '@/features/pages/ViewSwitch'
 import { useWorkspace } from './workspaceStore'
 
 /** The map's subject for the breadcrumb (only the owner can read their subjects). */
@@ -440,6 +441,7 @@ function Workspace() {
             {map.title}
           </h1>
         </nav>
+        <ViewSwitch mode="map" mapId={mapId} />
         <SaveIndicator />
         {(role === 'viewer' || fromCache) && (
           <Badge tone="neutral" className="shrink-0">

@@ -151,6 +151,12 @@ export default defineConfig(({ mode }) => ({
             // Loaded only when a student uploads a PDF or photos.
             { name: 'pdfjs', test: /node_modules[\\/]pdfjs-dist[\\/]/ },
             { name: 'ocr', test: /node_modules[\\/]tesseract\.js[\\/]/ },
+            // Loaded only when a student opens the Pages view.
+            {
+              name: 'tiptap',
+              test: /node_modules[\\/](@tiptap|prosemirror-[^\\/]+|orderedmap|rope-sequence|w3c-keyname|linkifyjs)[\\/]/,
+              includeDependenciesRecursively: false,
+            },
             { name: 'vendor', test: /node_modules[\\/]/ },
           ],
         },

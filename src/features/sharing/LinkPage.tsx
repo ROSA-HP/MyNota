@@ -1,11 +1,12 @@
 import { ReactFlowProvider } from '@xyflow/react'
 import { Copy, Download, Flag, LogIn, Network, PanelLeft, PencilLine } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Badge, Button, IconButton, Logo, Spinner, buttonClasses, toast } from '@/components/ui'
 import { useAuth } from '@/features/auth/authStore'
 import { ExportDialog } from '@/features/export/ExportDialog'
+import { ViewSwitch } from '@/features/pages/ViewSwitch'
 import { MapCanvas } from '@/features/workspace/canvas/MapCanvas'
 import { FocusFromUrl } from '@/features/workspace/FocusFromUrl'
 import { StudyViewBanner } from '@/features/workspace/Overlays'
@@ -19,6 +20,10 @@ import { supabase } from '@/lib/supabase'
 import { ThemeButton } from '@/features/settings/ThemeToggle'
 import { ReportDialog } from './ReportDialog'
 import { shareError } from './shareApi'
+
+const LazyLinkPagesPanel = lazy(() =>
+  import('@/features/pages/LinkPagesPanel').then((m) => ({ default: m.LinkPagesPanel })),
+)
 
 type State =
   | { status: 'loading' }
@@ -91,10 +96,19 @@ function LinkMap({ token, view }: { token: string; view: LinkView }) {
   const selectedId = useWorkspace((s) => s.selectedId)
   const selectedRelationId = useWorkspace((s) => s.selectedRelationId)
   const [outlineOpen, setOutlineOpen] = useState(false)
+  const [pagesDrawerOpen, setPagesDrawerOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [busy, setBusy] = useState<Pending | null>(null)
   const done = useRef(false)
+
+  const mode: 'map' | 'pages' = params.get('view') === 'pages' ? 'pages' : 'map'
+  const setMode = (nextMode: 'map' | 'pages') => {
+    const next = new URLSearchParams(params)
+    if (nextMode === 'pages') next.set('view', 'pages')
+    else next.delete('view')
+    setParams(next, { replace: true })
+  }
 
   const onMap = view.role !== null
   const here = `/s/${token}`
@@ -145,10 +159,12 @@ function LinkMap({ token, view }: { token: string; view: LinkView }) {
     <div className="flex h-dvh flex-col bg-paper text-ink">
       <header className="z-20 flex min-h-[60px] shrink-0 flex-wrap items-center gap-2.5 border-b-2 border-line bg-surface px-3 py-2 sm:px-4">
         <IconButton
-          label={t('ws.outline')}
-          className="xl:hidden"
-          aria-expanded={outlineOpen}
-          onClick={() => setOutlineOpen((o) => !o)}
+          label={mode === 'pages' ? t('pages.tree.title') : t('ws.outline')}
+          className={mode === 'pages' ? 'lg:hidden' : 'xl:hidden'}
+          aria-expanded={mode === 'pages' ? pagesDrawerOpen : outlineOpen}
+          onClick={() =>
+            mode === 'pages' ? setPagesDrawerOpen((o) => !o) : setOutlineOpen((o) => !o)
+          }
         >
           <PanelLeft size={19} className="rtl:-scale-x-100" />
         </IconButton>
@@ -168,6 +184,7 @@ function LinkMap({ token, view }: { token: string; view: LinkView }) {
             </Badge>
           </p>
         </div>
+        <ViewSwitch mode={mode} onChange={setMode} />
         <div className="ms-auto flex flex-wrap items-center gap-2">
           <ThemeButton />
           <IconButton label={t('export.open')} onClick={() => setExportOpen(true)}>
@@ -224,47 +241,71 @@ function LinkMap({ token, view }: { token: string; view: LinkView }) {
         </p>
       )}
 
-      <div className="relative flex min-h-0 flex-1">
-        <aside
-          aria-label={t('ws.outline')}
-          className={cn(
-            'z-30 w-[264px] shrink-0 border-e-2 border-line bg-surface-muted',
-            'max-xl:absolute max-xl:inset-y-0 max-xl:start-0 max-xl:neo-shadow-lg max-xl:transition-transform',
-            outlineOpen
-              ? ''
-              : 'max-xl:pointer-events-none max-xl:invisible max-xl:ltr:-translate-x-full max-xl:rtl:translate-x-full',
-          )}
+      {mode === 'pages' ? (
+        <Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center bg-paper">
+              <Spinner size={28} />
+            </div>
+          }
         >
-          <OutlinePanel onNavigate={() => setOutlineOpen(false)} />
-        </aside>
-        <main id="main" className="relative min-w-0 flex-1">
-          <MapCanvas />
-          <FocusFromUrl />
-          <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center gap-2 px-3 [&>*]:pointer-events-auto">
-            <StudyViewBanner />
-          </div>
-          <div
+          <LazyLinkPagesPanel
+            mapId={view.map.id}
+            rows={view.pages ?? []}
+            drawerOpen={pagesDrawerOpen}
+            onDrawerOpenChange={setPagesDrawerOpen}
+            initialPageId={params.get('page')}
+            onActivePageChange={(pageId) => {
+              const next = new URLSearchParams(params)
+              if (pageId) next.set('page', pageId)
+              else next.delete('page')
+              setParams(next, { replace: true })
+            }}
+          />
+        </Suspense>
+      ) : (
+        <div className="relative flex min-h-0 flex-1">
+          <aside
+            aria-label={t('ws.outline')}
             className={cn(
-              'pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-2.5 px-3 [&>*]:pointer-events-auto',
-              panelOpen && 'max-xl:pe-[min(372px,92vw)]',
+              'z-30 w-[264px] shrink-0 border-e-2 border-line bg-surface-muted',
+              'max-xl:absolute max-xl:inset-y-0 max-xl:start-0 max-xl:neo-shadow-lg max-xl:transition-transform',
+              outlineOpen
+                ? ''
+                : 'max-xl:pointer-events-none max-xl:invisible max-xl:ltr:-translate-x-full max-xl:rtl:translate-x-full',
             )}
           >
-            <Toolbar />
-          </div>
-        </main>
-        {panelOpen && (
-          <aside
-            aria-label={t('ws.panel.label')}
-            className="z-30 w-[360px] max-w-[92vw] shrink-0 border-s-2 border-line bg-surface max-xl:absolute max-xl:inset-y-0 max-xl:end-0 max-xl:neo-shadow-lg"
-          >
-            {selectedNode ? (
-              <NodePanel key={selectedNode.id} node={selectedNode} onClose={close} />
-            ) : selectedRelation ? (
-              <RelationPanel relation={selectedRelation} onClose={close} />
-            ) : null}
+            <OutlinePanel onNavigate={() => setOutlineOpen(false)} />
           </aside>
-        )}
-      </div>
+          <main id="main" className="relative min-w-0 flex-1">
+            <MapCanvas />
+            <FocusFromUrl />
+            <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center gap-2 px-3 [&>*]:pointer-events-auto">
+              <StudyViewBanner />
+            </div>
+            <div
+              className={cn(
+                'pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-2.5 px-3 [&>*]:pointer-events-auto',
+                panelOpen && 'max-xl:pe-[min(372px,92vw)]',
+              )}
+            >
+              <Toolbar />
+            </div>
+          </main>
+          {panelOpen && (
+            <aside
+              aria-label={t('ws.panel.label')}
+              className="z-30 w-[360px] max-w-[92vw] shrink-0 border-s-2 border-line bg-surface max-xl:absolute max-xl:inset-y-0 max-xl:end-0 max-xl:neo-shadow-lg"
+            >
+              {selectedNode ? (
+                <NodePanel key={selectedNode.id} node={selectedNode} onClose={close} />
+              ) : selectedRelation ? (
+                <RelationPanel relation={selectedRelation} onClose={close} />
+              ) : null}
+            </aside>
+          )}
+        </div>
+      )}
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
       <ReportDialog open={reportOpen} onClose={() => setReportOpen(false)} target={{ token }} />
     </div>

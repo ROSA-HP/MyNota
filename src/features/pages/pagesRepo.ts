@@ -1,0 +1,164 @@
+import type { PageOutlineItem, PageRow, PageSettings } from '@/lib/database.types'
+import { localDb } from '@/lib/localdb'
+import { supabase } from '@/lib/supabase'
+import type { PageSnapshotPayload } from './types'
+
+export const PAGE_COLUMNS =
+  'id, map_id, parent_id, sort_order, kind, title, icon, settings, outline, body_text, content_json, word_count, created_by, updated_by, created_at, updated_at'
+
+export async function fetchPages(mapId: string, userId?: string | null): Promise<PageRow[]> {
+  const { data, error } = await supabase
+    .from('pages')
+    .select(PAGE_COLUMNS)
+    .eq('map_id', mapId)
+    .order('sort_order')
+    .order('created_at')
+  if (error) throw error
+  const rows = (data ?? []) as PageRow[]
+  if (userId) void cachePages(mapId, userId, rows)
+  return rows
+}
+
+export async function cachePages(mapId: string, userId: string, rows: PageRow[]): Promise<void> {
+  try {
+    const cachedAt = new Date().toISOString()
+    await localDb.transaction('rw', localDb.pages, async () => {
+      await localDb.pages.where('[userId+mapId]').equals([userId, mapId]).delete()
+      if (rows.length) {
+        await localDb.pages.bulkPut(
+          rows.map((row) => ({
+            id: row.id,
+            userId,
+            mapId,
+            row,
+            cachedAt,
+          })),
+        )
+      }
+    })
+  } catch {
+    /* IndexedDB cache is optional */
+  }
+}
+
+export async function cachePage(userId: string, row: PageRow): Promise<void> {
+  try {
+    await localDb.pages.put({
+      id: row.id,
+      userId,
+      mapId: row.map_id,
+      row,
+      cachedAt: new Date().toISOString(),
+    })
+  } catch {
+    /* IndexedDB cache is optional */
+  }
+}
+
+export async function removeCachedPages(ids: string[]): Promise<void> {
+  if (!ids.length) return
+  try {
+    await localDb.pages.bulkDelete(ids)
+  } catch {
+    /* IndexedDB cache is optional */
+  }
+}
+
+export async function readCachedPages(mapId: string, userId: string): Promise<PageRow[]> {
+  try {
+    const cached = await localDb.pages.where('[userId+mapId]').equals([userId, mapId]).toArray()
+    return cached
+      .map((c) => c.row)
+      .sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at))
+  } catch {
+    return []
+  }
+}
+
+export async function insertPageRow(
+  row: Pick<PageRow, 'id' | 'map_id' | 'parent_id' | 'sort_order' | 'kind' | 'title'> &
+    Partial<
+      Pick<PageRow, 'icon' | 'settings' | 'outline' | 'body_text' | 'content_json' | 'word_count'>
+    >,
+): Promise<PageRow> {
+  const { data, error } = await supabase
+    .from('pages')
+    .insert({
+      id: row.id,
+      map_id: row.map_id,
+      parent_id: row.parent_id,
+      sort_order: row.sort_order,
+      kind: row.kind,
+      title: row.title,
+      icon: row.icon ?? null,
+      settings: (row.settings ?? {}) as PageSettings,
+      outline: (row.outline ?? []) as PageOutlineItem[],
+      body_text: row.body_text ?? '',
+      content_json: row.content_json ?? null,
+      word_count: row.word_count ?? 0,
+    })
+    .select(PAGE_COLUMNS)
+    .single()
+  if (error) throw error
+  return data as PageRow
+}
+
+export async function insertPageRows(rows: PageRow[]): Promise<void> {
+  if (!rows.length) return
+  const payload = rows.map((r) => ({
+    id: r.id,
+    map_id: r.map_id,
+    parent_id: r.parent_id,
+    sort_order: r.sort_order,
+    kind: r.kind,
+    title: r.title,
+    icon: r.icon,
+    settings: r.settings,
+    outline: r.outline,
+    body_text: r.body_text,
+    content_json: r.content_json,
+    word_count: r.word_count,
+  }))
+  const { error } = await supabase.from('pages').insert(payload)
+  if (error) throw error
+}
+
+export async function updatePageRow(
+  id: string,
+  patch: Partial<Pick<PageRow, 'parent_id' | 'sort_order' | 'title' | 'icon' | 'settings'>>,
+): Promise<void> {
+  const { error } = await supabase.from('pages').update(patch).eq('id', id)
+  if (error) throw error
+}
+
+export async function updatePageOrders(
+  updates: Array<{ id: string; parent_id: string | null; sort_order: number }>,
+): Promise<void> {
+  for (const u of updates) {
+    const { error } = await supabase
+      .from('pages')
+      .update({ parent_id: u.parent_id, sort_order: u.sort_order })
+      .eq('id', u.id)
+    if (error) throw error
+  }
+}
+
+export async function savePageSnapshotRow(snapshot: PageSnapshotPayload): Promise<void> {
+  const { error } = await supabase
+    .from('pages')
+    .update({
+      title: snapshot.title,
+      outline: snapshot.outline,
+      body_text: snapshot.body_text,
+      content_json: snapshot.content_json,
+      word_count: snapshot.word_count,
+    })
+    .eq('id', snapshot.id)
+  if (error) throw error
+}
+
+export async function deletePageRows(ids: string[]): Promise<void> {
+  if (!ids.length) return
+  const { error } = await supabase.from('pages').delete().in('id', ids)
+  if (error) throw error
+}

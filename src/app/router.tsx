@@ -1,4 +1,6 @@
+import { lazy, Suspense } from 'react'
 import { createBrowserRouter } from 'react-router'
+import { Spinner } from '@/components/ui'
 import { AdminLayout } from '@/features/admin/AdminLayout'
 import { LoginsPage, MapsPage, ReportsPage, SharingPage } from '@/features/admin/ModerationPages'
 import {
@@ -31,6 +33,18 @@ import { AppShell } from './AppShell'
 import { RedirectIfAuthed, RequireAuth } from './guards'
 import { NotFoundPage } from './NotFoundPage'
 import { RouteError } from './RouteError'
+
+const LazyPagesRoute = lazy(() =>
+  import('@/features/pages/PagesRoute').then((m) => ({ default: m.PagesRoute })),
+)
+
+function PagesFallback() {
+  return (
+    <div className="flex h-dvh items-center justify-center bg-paper">
+      <Spinner size={28} />
+    </div>
+  )
+}
 
 export const router = createBrowserRouter([
   {
@@ -114,6 +128,26 @@ export const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <WorkspacePage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: '/maps/:mapId/pages',
+        element: (
+          <RequireAuth>
+            <Suspense fallback={<PagesFallback />}>
+              <LazyPagesRoute />
+            </Suspense>
+          </RequireAuth>
+        ),
+      },
+      {
+        path: '/maps/:mapId/pages/:pageId',
+        element: (
+          <RequireAuth>
+            <Suspense fallback={<PagesFallback />}>
+              <LazyPagesRoute />
+            </Suspense>
           </RequireAuth>
         ),
       },

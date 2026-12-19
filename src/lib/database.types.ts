@@ -256,6 +256,48 @@ export type MyInviteRow = {
   created_at: string
 }
 
+export type PageKind = 'page' | 'folder' | 'sketch'
+
+export type PageOutlineItem = {
+  uid: string
+  level: 1 | 2 | 3
+  text: string
+}
+
+export type PageSettings = {
+  paper?: string
+  cover?: string
+  font?: string
+  [key: string]: unknown
+}
+
+export type PageJsonContent = {
+  type?: string
+  attrs?: Record<string, unknown>
+  content?: PageJsonContent[]
+  marks?: Array<{ type: string; attrs?: Record<string, unknown> }>
+  text?: string
+}
+
+export type PageRow = {
+  id: string
+  map_id: string
+  parent_id: string | null
+  sort_order: number
+  kind: PageKind
+  title: string
+  icon: string | null
+  settings: PageSettings
+  outline: PageOutlineItem[]
+  body_text: string
+  content_json: PageJsonContent | null
+  word_count: number
+  created_by: string | null
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+}
+
 /** link_open(): a map seen through its share link (read only). */
 export type LinkView = {
   map: Pick<
@@ -268,6 +310,7 @@ export type LinkView = {
   nodes: NodeRow[]
   relations: RelationRow[]
   sources: SourceRow[]
+  pages?: PageRow[]
 }
 
 export type ReportReason = 'spam' | 'inappropriate' | 'copyright' | 'harmful' | 'other'
@@ -378,6 +421,16 @@ export type Database = {
             Omit<NodeRow, 'map_id' | 'level' | 'title' | 'created_by' | 'created_at' | 'updated_at'>
           >,
         Partial<Omit<NodeRow, 'id' | 'map_id' | 'created_by' | 'created_at' | 'updated_at'>>
+      >
+      pages: Table<
+        PageRow,
+        Pick<PageRow, 'map_id'> &
+          Partial<
+            Omit<PageRow, 'map_id' | 'created_by' | 'updated_by' | 'created_at' | 'updated_at'>
+          >,
+        Partial<
+          Omit<PageRow, 'id' | 'map_id' | 'created_by' | 'updated_by' | 'created_at' | 'updated_at'>
+        >
       >
       relations: Table<
         RelationRow,

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useReactFlow, useStore, useViewport } from '@xyflow/react'
 import { useTranslation } from 'react-i18next'
 import { supabase } from '@/lib/supabase'
@@ -12,8 +12,20 @@ import { CURSOR_IDLE_MS, editorOf, usePresence, type PersonInfo } from './presen
  * others which block this person is editing, and keeps the list of who is here.
  * Link visitors who have not joined, and maps shown from the device copy, stay out.
  */
-export function useLivePresence(mapId: string, userId: string | undefined) {
+export function useLivePresence(
+  mapId: string,
+  userId: string | undefined,
+  pageId: string | null = null,
+) {
   const live = useWorkspace((s) => s.mapId === mapId && s.liveStatus !== 'off' && !s.fromCache)
+  const link = usePresence((s) => s.link)
+  const pageIdRef = useRef(pageId)
+
+  useEffect(() => {
+    pageIdRef.current = pageId
+    if (!link) return
+    link.setPage(pageId ?? null)
+  }, [link, pageId])
 
   useEffect(() => {
     if (!live || !userId) return
@@ -46,6 +58,7 @@ export function useLivePresence(mapId: string, userId: string | undefined) {
       onCursor: (move) => usePresence.getState().moveCursor(move),
     })
     store.setLink(link)
+    link.setPage(pageIdRef.current ?? null)
 
     const sendEditing = () => {
       const ws = useWorkspace.getState()

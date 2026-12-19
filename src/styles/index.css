@@ -227,6 +227,31 @@
   --highlight: transparent;
 }
 
+/* Writing Pages stay crisp dark ink on plain white paper in both light and dark themes. */
+[data-theme='dark'] .mynota-page-sheet {
+  background-color: #ffffff;
+  color: #121c1b;
+  color-scheme: light;
+}
+[data-theme='dark'] .mynota-page-sheet > * {
+  --paper: #ffffff;
+  --paper-sunken: #f2ecdf;
+  --surface: #ffffff;
+  --surface-overlay: #ffffff;
+  --surface-muted: #f7f3ea;
+  --input-bg: #ffffff;
+  --ink: #121c1b;
+  --ink-muted: #46524f;
+  --ink-faint: #5c6865;
+  --line: #121c1b;
+  --line-soft: #121c1b33;
+  --line-subtle: #121c1b18;
+  --shadow: #121c1b;
+  --selected: #121c1b;
+  --selected-ink: #ffffff;
+  --highlight: transparent;
+}
+
 @theme inline {
   --color-paper: var(--paper);
   --color-paper-sunken: var(--paper-sunken);
@@ -1134,3 +1159,59 @@ label,
 [dir='rtl'] .mynota-sheet {
   --sheet-from: -28px;
 }
+
+/* Pages rich-text writing sheet (Tiptap 3 ProseMirror). */
+.mynota-editor .mynota-prosemirror {
+  font-size: 16px;
+  line-height: 1.7;
+  color: #121c1b;
+  overflow-wrap: break-word;
+}
+.mynota-editor .mynota-prosemirror > * + * {
+  margin-block-start: 0.65em;
+}
+.mynota-editor .mynota-prosemirror h1 {
+  font-size: 1.75em;
+  line-height: 1.25;
+  font-weight: 700;
+  margin-block-start: 1.2em;
+}
+.mynota-editor .mynota-prosemirror h2 {
+  font-size: 1.375em;
+  line-height: 1.3;
+  font-weight: 700;
+  margin-block-start: 1.05em;
+}
+.mynota-editor .mynota-prosemirror h3 {
+  font-size: 1.15em;
+  line-height: 1.35;
+  font-weight: 700;
+  margin-block-start: 0.9em;
+}
+.mynota-editor .mynota-prosemirror ul {
+  list-style-type: disc;
+  padding-inline-start: 1.5em;
+}
+.mynota-editor .mynota-prosemirror ol {
+  list-style-type: decimal;
+  padding-inline-start: 1.5em;
+}
+.mynota-editor .mynota-prosemirror li > p {
+  margin-block: 0.2em;
+  direction: inherit;
+  text-align: start;
+  unicode-bidi: isolate;
+}
+.mynota-editor .mynota-prosemirror a {
+  color: #0f766e;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.mynota-editor .mynota-prosemirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: inline-start;
+  color: #8c9693;
+  pointer-events: none;
+  height: 0;
+}
+

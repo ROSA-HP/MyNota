@@ -61,12 +61,22 @@ export interface CachedDoc {
   savedAt: string
 }
 
+/** A map's pages metadata + readable snapshot cached per user and map on this device. */
+export interface CachedPage {
+  id: string
+  userId: string
+  mapId: string
+  row: import('./database.types').PageRow
+  cachedAt: string
+}
+
 class LocalDb extends Dexie {
   keys!: EntityTable<StoredKey, 'id'>
   maps!: EntityTable<CachedMap, 'mapId'>
   settings!: EntityTable<DeviceSetting, 'id'>
   files!: EntityTable<StoredFile, 'id'>
   docs!: EntityTable<CachedDoc, 'id'>
+  pages!: EntityTable<CachedPage, 'id'>
 
   constructor() {
     super('mynota')
@@ -92,6 +102,14 @@ class LocalDb extends Dexie {
       files: 'id, userId, mapId',
       docs: 'id, [userId+mapId]',
     })
+    this.version(5).stores({
+      keys: 'id',
+      maps: 'mapId, userId',
+      settings: 'id',
+      files: 'id, userId, mapId',
+      docs: 'id, [userId+mapId]',
+      pages: 'id, mapId, [userId+mapId]',
+    })
   }
 }
 
@@ -99,19 +117,20 @@ export const localDb = new LocalDb()
 
 /**
  * Removes everything this device keeps for one account: AI keys, cached maps and live
- * documents, uploaded files and device settings (after deleting the account, Phase 7.5).
+ * documents, pages, uploaded files and device settings (after deleting the account, Phase 7.5).
  */
 export async function forgetAccountOnDevice(userId: string): Promise<void> {
   const mine = (id: string) => id.startsWith(`${userId}:`)
   await localDb.transaction(
     'rw',
-    [localDb.keys, localDb.maps, localDb.settings, localDb.files, localDb.docs],
+    [localDb.keys, localDb.maps, localDb.settings, localDb.files, localDb.docs, localDb.pages],
     async () => {
       await localDb.keys.filter((k) => mine(k.id)).delete()
       await localDb.settings.filter((s) => mine(s.id)).delete()
       await localDb.maps.where('userId').equals(userId).delete()
       await localDb.files.where('userId').equals(userId).delete()
       await localDb.docs.filter((d) => d.userId === userId).delete()
+      await localDb.pages.filter((p) => p.userId === userId).delete()
     },
   )
 }

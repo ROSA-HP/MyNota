@@ -14,6 +14,7 @@ import type {
   MapRow,
   MapStatsRow,
   NodeRow,
+  PageRow,
   ProfileRow,
   RelationRow,
   ReviewLogRow,
@@ -47,6 +48,7 @@ interface LocalStore {
   subjects: SubjectRow[]
   maps: MapRow[]
   nodes: NodeRow[]
+  pages: PageRow[]
   relations: RelationRow[]
   sources: SourceRow[]
   cards: CardRow[]
@@ -69,6 +71,7 @@ function emptyStore(): LocalStore {
     subjects: [],
     maps: [],
     nodes: [],
+    pages: [],
     relations: [],
     sources: [],
     cards: [],
@@ -332,6 +335,20 @@ class LocalQueryBuilder<Row extends Record<string, unknown>> {
         if (this.table === 'nodes' || this.table === 'relations' || this.table === 'sources' || this.table === 'cards' || this.table === 'ai_jobs') {
           defaults.created_by = item.created_by ?? uid
         }
+        if (this.table === 'pages') {
+          defaults.parent_id = item.parent_id ?? null
+          defaults.sort_order = item.sort_order ?? 0
+          defaults.kind = item.kind ?? 'page'
+          defaults.title = item.title ?? ''
+          defaults.icon = item.icon ?? null
+          defaults.settings = item.settings ?? {}
+          defaults.outline = item.outline ?? []
+          defaults.body_text = item.body_text ?? ''
+          defaults.content_json = item.content_json ?? null
+          defaults.word_count = item.word_count ?? 0
+          defaults.created_by = item.created_by ?? uid
+          defaults.updated_by = item.updated_by ?? uid
+        }
         if (this.table === 'card_progress' || this.table === 'review_logs') {
           defaults.user_id = item.user_id ?? uid ?? ''
         }
@@ -408,6 +425,7 @@ class LocalQueryBuilder<Row extends Record<string, unknown>> {
       if (this.table === 'maps' && deleted.length > 0) {
         const deletedIds = new Set(deleted.map((r) => String(r.id)))
         store.nodes = store.nodes.filter((n) => !deletedIds.has(n.map_id))
+        store.pages = store.pages.filter((p) => !deletedIds.has(p.map_id))
         store.relations = store.relations.filter((r) => !deletedIds.has(r.map_id))
         store.sources = store.sources.filter((s) => !deletedIds.has(s.map_id))
         store.cards = store.cards.filter((c) => !deletedIds.has(c.map_id))
@@ -416,6 +434,20 @@ class LocalQueryBuilder<Row extends Record<string, unknown>> {
         store.ai_jobs = store.ai_jobs.filter((j) => !deletedIds.has(j.map_id))
         store.map_members = store.map_members.filter((m) => !deletedIds.has(m.map_id))
         store.docs = store.docs.filter((d) => !deletedIds.has(d.map_id))
+      } else if (this.table === 'pages' && deleted.length > 0) {
+        // Cascade delete descendants of deleted folders locally just like Postgres ON DELETE CASCADE.
+        const removed = new Set(deleted.map((r) => String(r.id)))
+        let added = true
+        while (added) {
+          added = false
+          for (const p of store.pages) {
+            if (p.parent_id && removed.has(p.parent_id) && !removed.has(p.id)) {
+              removed.add(p.id)
+              added = true
+            }
+          }
+        }
+        store.pages = store.pages.filter((p) => !removed.has(p.id))
       } else if (this.table === 'subjects' && deleted.length > 0) {
         const deletedIds = new Set(deleted.map((r) => String(r.id)))
         store.maps = store.maps.map((m) =>

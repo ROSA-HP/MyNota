@@ -147,6 +147,7 @@ export async function deleteMapById(mapId: string): Promise<void> {
     await Promise.all([
       localDb.maps.delete(mapId),
       localDb.docs.where('mapId').equals(mapId).delete(),
+      localDb.pages.where('mapId').equals(mapId).delete(),
     ])
   } catch {
     /* IndexedDB cleanup is best-effort */

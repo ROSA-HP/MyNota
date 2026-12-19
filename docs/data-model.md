@@ -6,12 +6,12 @@ Canvas content lives in two forms:
 1. **Live Yjs documents** for editing (one per chapter + one book-level document for chapter positions and cross-chapter relations). Opening a book loads only the chapters in view.
 2. **Readable Postgres snapshot** (`nodes`, `relations`) kept in sync from Yjs, used by search, flashcards, admin, and export.
 
-**Live documents** (`20261031190000_live_docs.sql`, Phase 6): `doc_key` is `book` (the book and chapter nodes, links between chapters) or a chapter node id (its sections, blocks and the links inside it).
+- **Live documents** (`20261031190000_live_docs.sql`, Phase 6): `doc_key` is `book` (the book and chapter nodes, links between chapters), a chapter node id (its sections, blocks and the links inside it), or a page id (`pages.id`, storing `Y.XmlFragment('content')` and `Y.Map('meta')` for writing pages).
 - **map_docs**: map_id, doc_key, state (merged Yjs update), upto (last saved change merged into it), updated_by, updated_at. Read by everyone on the map; written only by `doc_compact()`.
 - **map_doc_updates**: id (increasing), map_id, doc_key, data (one Yjs update, ≤ 4 MB), created_by (always the caller), created_at. Read by everyone on the map; inserted by owner and editors; never changed; deleted only by `doc_compact()`.
 - Functions (base64 in and out): `doc_load(map, keys[])` (state + changes after it + upto, `SECURITY INVOKER`), `doc_push(map, key, update)` (`SECURITY INVOKER`), `doc_compact(map, key, state, upto)` (`SECURITY DEFINER`, owner/editor, one at a time per document; an older merge never replaces a newer one).
-- Inside a document (`src/features/workspace/live/mapDoc.ts`): every node and link is its own top-level Y.Map `n:<id>` / `r:<id>` with one entry per field, so edits merge field by field and two devices writing the same node never replace each other's copy. Deleting clears the map (deleting wins over a concurrent edit); nodes whose parent was deleted, and links whose block is gone, are removed by the first device that notices. Rows read from a document are validated (`live/rows.ts`): bad identity → ignored, bad field → safe default. Existing maps are converted on first open from `nodes` / `relations`, under a client id derived from the rows, so two devices converting at once produce one copy.
-- Realtime topics `map:<id>` (changes) and `map:<id>:people` (presence, cursors), checked by policies on `realtime.messages` using `live_topic_map()` and `map_role()`.
+- Inside a canvas document (`src/features/workspace/live/mapDoc.ts`): every node and link is its own top-level Y.Map `n:<id>` / `r:<id>` with one entry per field, so edits merge field by field and two devices writing the same node never replace each other's copy. Deleting clears the map (deleting wins over a concurrent edit); nodes whose parent was deleted, and links whose block is gone, are removed by the first device that notices. Rows read from a document are validated (`live/rows.ts`): bad identity → ignored, bad field → safe default. Existing maps are converted on first open from `nodes` / `relations`, under a client id derived from the rows, so two devices converting at once produce one copy.
+- Realtime topics `map:<id>` (canvas changes), `map:<id>:pages` (writing page Yjs changes and tree signals), and `map:<id>:people` (presence, cursors, active page), checked by policies on `realtime.messages` using `live_topic_map()` and `map_role()`.
 
 Every table has RLS enabled in the migration that creates it.
 
@@ -72,6 +72,18 @@ Until flashcards ship in Phase 4, flashcard candidates from the details pass are
 
 Outline subsections are orientation for the details pass only; they are not stored as nodes. A section's blocks hang directly under it (with nesting where the model groups them).
 
+## Pages
+
+**pages** (`20261105090000_pages.sql`)
+- id, map_id, parent_id (nullable, cascades on delete; must reference a folder in the same map), sort_order, kind (`page` | `folder` | `sketch`)
+- title (≤ 200 chars), icon (≤ 40 chars, nullable), settings (jsonb)
+- Readable snapshot kept in sync from Tiptap 3 + Yjs (debounced 2 s): `outline` (H1–H3 headings with `uid`), `body_text` (≤ 300,000 chars), `content_json` (≤ 3 MiB), `word_count`
+- `search_text` and `search_fts` (generated columns using `search_normalize()`, indexed with pg_trgm and GIN)
+- Guard trigger `pages_guard`: enforces same-map parent, folder-only parents, no cycles, tree depth ≤ 6 (including moved subtrees), and immutable `map_id`
+- `created_by`, `updated_by`, `created_at`, `updated_at` (server triggers maintain `updated_by`, `updated_at`, and `touch_map`)
+- Live Yjs document per page (`doc_key = pages.id` in `map_docs` / `map_doc_updates`): `Y.XmlFragment('content')` and `Y.Map('meta')`, deterministically seeded from `content_json` if opened without prior Yjs state (with snapshot recovery safety net if Yjs state is empty/corrupt).
+- IndexedDB cache (`localDb.pages`, Dexie v5) stores offline page tree snapshots; `localDb.docs` caches per-page Yjs bytes.
+
 ## Sources and AI
 
 **sources**
@@ -125,7 +137,7 @@ Outline subsections are orientation for the details pass only; they are not stor
 **share_events**: map_id, actor_id, action (`link_created` | `link_changed` | `link_reset` | `link_joined` | `invite_sent` | `invite_cancelled` | `invite_accepted` | `invite_declined` | `member_removed` | `member_left` | `role_changed` | `map_copied` | `map_reported`), target_user_id, at. Read by the map owner and the actor; also the rate-limit counter for sharing.
 **reports**: map_id, reporter_id, reason (`spam` | `inappropriate` | `copyright` | `harmful` | `other`), details, status (`open` | `resolved`), outcome, handled_by; one open report per person and map; read only by the reporter (admins in Phase 7).
 
-**Sharing functions** (`20261031170000_sharing.sql`, `SECURITY DEFINER`): `share_settings`, `share_link_set(map, access, expires_at)`, `share_link_reset`, `invite_member(map, username_or_email, role)`, `invite_cancel`, `invite_respond(invite, accept)`, `member_set_role`, `member_remove` (owner removes, or a member leaves), `map_people`, `my_invites`, `link_open(token)` (also for anon: map, nodes, accepted relations, sources), `link_join(token)` (edit links: become editor), `copy_map(map | token)`, `report_map`. `map_members` has no client write grants any more. Errors: `MN400` invalid, `MN404` not found, `MN409` already done, `MN410` link off/expired, `MN429` too many, `42501` not allowed.
+**Sharing functions** (`20261031170000_sharing.sql`, `SECURITY DEFINER`, extended in `20261105090000_pages.sql`): `share_settings`, `share_link_set(map, access, expires_at)`, `share_link_reset`, `invite_member(map, username_or_email, role)`, `invite_cancel`, `invite_respond(invite, accept)`, `member_set_role`, `member_remove` (owner removes, or a member leaves), `map_people`, `my_invites`, `link_open(token)` (also for anon: map, nodes, accepted relations, sources, pages), `link_join(token)` (edit links: become editor), `copy_map(map | token)` (copies map, nodes, relations, sources, and page hierarchy with snapshots), `report_map`. `map_members` has no client write grants any more. Errors: `MN400` invalid, `MN404` not found, `MN409` already done, `MN410` link off/expired, `MN429` too many, `42501` not allowed.
 **audit_log**: actor_id, action, target_type, target_id, reason, at — includes every admin view of map content
 
 As built in Phase 7.1 (`20261101090000_admin.sql`): `audit_log` (also `details` jsonb with before/after), `login_events` (also `method`; users read their own; written only by the auth-events Edge Function), `user_flags` (accounts marked from Login activity), `app_settings` (`limits.*` numbers and `features.*` switches; everyone signed in reads). Profile status gains `banned`. Admins work only through `admin_*` functions that require `admin_ok()`: an active admin whose JWT has `aal = 'aal2'` (signed in with a second factor); reading all profiles needs it too. Actions on other people need a reason (≥ 3 characters), and viewing map content (`admin_map_content`) is always audited.
@@ -134,7 +146,7 @@ As built in Phase 7.1 (`20261101090000_admin.sql`): `audit_log` (also `details` 
 
 ## RLS summary
 
-- Read a map and its nodes/relations/cards/sources: owner, member, or valid link token (read only, through `link_open()`).
+- Read a map and its nodes/relations/cards/sources/pages: owner, member, or valid link token (read only, through `link_open()`).
 - Write: owner or editor.
 - `cards`: read by everyone on the map, written by owner and editors.
 - `card_progress`, `review_logs`: only the user themself (and only for maps they can open); review logs are never changed, and only deleted by undo within an hour (`20261031130000_review_undo.sql`).
