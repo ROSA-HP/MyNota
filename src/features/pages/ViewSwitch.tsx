@@ -1,6 +1,7 @@
 import { FileText, Network } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { useAppSettings } from '@/lib/appSettings'
 import { cn } from '@/lib/cn'
 
 interface ViewSwitchProps {
@@ -13,6 +14,8 @@ interface ViewSwitchProps {
 /** Top-bar segmented switch between the visual Map view and the Pages notebook view. */
 export function ViewSwitch({ mode, mapId, onChange, className }: ViewSwitchProps) {
   const { t } = useTranslation()
+  const pagesEnabled = useAppSettings((s) => s.pagesEnabled)
+  if (!pagesEnabled) return null
 
   const base =
     'inline-flex min-h-8 items-center gap-1 rounded-[7px] px-2 text-xs font-bold transition-colors whitespace-nowrap sm:gap-1.5 sm:px-2.5'

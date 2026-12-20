@@ -1,7 +1,31 @@
 import { create } from 'zustand'
-import type { PageKind, PageRow } from '@/lib/database.types'
-import { fetchPages, insertPageRow, insertPageRows, readCachedPages, deletePageRows, savePageSnapshotRow, updatePageOrders, updatePageRow, cachePage, removeCachedPages } from './pagesRepo'
-import { buildPageSnapshot, snapshotFingerprint } from './snapshot'
+import type { NotebookLookSettings, PageKind, PageRow, PageSettings } from '@/lib/database.types'
+import { getStoredNotesPreferences } from '@/lib/preferences'
+import { NOTEBOOK_LOOKS, findMapDefaultHolderId, resolveMapDefaultLook } from './notebook/looks'
+import { sanitizeLookPatch } from './notebook/settings'
+import {
+  cachePage,
+  deletePageRows,
+  fetchPages,
+  insertPageRow,
+  insertPageRows,
+  readCachedPages,
+  removeCachedPages,
+  savePageSnapshotRow,
+  syncPageRefsDiff,
+  updatePageOrders,
+  updatePageRow,
+} from './pagesRepo'
+import {
+  buildPageSnapshot,
+  countWords,
+  diffPageRefs,
+  extractBodyText,
+  extractOutline,
+  extractPageRefs,
+  snapshotFingerprint,
+  type ExtractedRef,
+} from './snapshot'
 import { MAX_PAGE_DEPTH, MAX_PAGE_TITLE, type PageSaveState, type PageSnapshotPayload, type PageTreeNode } from './types'
 
 export type PagesLoadStatus = 'idle' | 'loading' | 'ready' | 'error'
@@ -174,11 +198,19 @@ interface PagesStoreState {
   clearDeletedNotice: () => void
 
   createEntry: (opts: {
+    id?: string
     kind: PageKind
     parentId?: string | null
     title: string
+    icon?: string | null
+    settings?: Partial<PageSettings>
+    contentJson?: PageRow['content_json']
   }) => Promise<PageRow | null>
   renameEntry: (id: string, title: string) => Promise<boolean>
+  updateIcon: (id: string, icon: string | null) => Promise<boolean>
+  updateSettings: (id: string, patch: Partial<PageSettings>) => Promise<boolean>
+  applyLookToAllPages: (look: NotebookLookSettings) => Promise<boolean>
+  setMapDefaultLook: (look: NotebookLookSettings) => Promise<boolean>
   moveEntry: (
     id: string,
     targetParentId: string | null,
@@ -200,6 +232,7 @@ let snapshotTimer: ReturnType<typeof setTimeout> | null = null
 let pendingSnapshot: PageSnapshotPayload | null = null
 let pendingFingerprint = ''
 const lastSavedFingerprints = new Map<string, string>()
+const lastSavedRefs = new Map<string, ExtractedRef[]>()
 let treeBroadcastHook: (() => void) | null = null
 
 export function registerTreeBroadcast(fn: (() => void) | null): void {
@@ -244,6 +277,7 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
       const rows = await fetchPages(mapId, userId)
       if (get().mapId !== mapId) return
       lastSavedFingerprints.clear()
+      lastSavedRefs.clear()
       for (const r of rows) {
         lastSavedFingerprints.set(
           r.id,
@@ -255,6 +289,7 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
             word_count: r.word_count,
           }),
         )
+        lastSavedRefs.set(r.id, extractPageRefs(r.content_json))
       }
       set({ status: 'ready', fromCache: false, pages: byId(rows) })
     } catch {
@@ -307,6 +342,7 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
     pendingSnapshot = null
     pendingFingerprint = ''
     lastSavedFingerprints.clear()
+    lastSavedRefs.clear()
     set({
       mapId: null,
       userId: null,
@@ -321,7 +357,7 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
 
   clearDeletedNotice: () => set({ deletedPageNotice: null }),
 
-  createEntry: async ({ kind, parentId = null, title }) => {
+  createEntry: async ({ id: forcedId, kind, parentId = null, title, icon = null, settings, contentJson = null }) => {
     const { mapId, userId, canEdit, pages } = get()
     if (!mapId || !canEdit) return null
     const resolvedParent = parentId && pages[parentId]?.kind === 'folder' ? parentId : null
@@ -331,8 +367,25 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
     const last = siblings.at(-1)
     const sort_order = last ? last.sort_order + 1 : 0
     const now = new Date().toISOString()
-    const id = crypto.randomUUID()
+    const id = forcedId ?? crypto.randomUUID()
     const cleanTitle = title.trim().slice(0, MAX_PAGE_TITLE)
+
+    const notesPrefs = getStoredNotesPreferences()
+    const userLook =
+      notesPrefs.defaultLook
+        ? NOTEBOOK_LOOKS.find((l) => l.id === notesPrefs.defaultLook)?.settings ?? null
+        : null
+    const defaultLook = kind === 'folder' ? null : resolveMapDefaultLook(pages) ?? userLook
+    const baseSettings: PageSettings = defaultLook ? { ...defaultLook } : {}
+    if (kind !== 'folder' && notesPrefs.spellcheckLang && !settings?.lang) {
+      baseSettings.lang = notesPrefs.spellcheckLang
+    }
+    const initialSettings: PageSettings = settings ? { ...baseSettings, ...settings } : baseSettings
+
+    const body_text = contentJson ? extractBodyText(contentJson) : ''
+    const outline = contentJson ? extractOutline(contentJson) : []
+    const word_count = body_text ? countWords(body_text) : 0
+
     const optimistic: PageRow = {
       id,
       map_id: mapId,
@@ -340,12 +393,12 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
       sort_order,
       kind,
       title: cleanTitle,
-      icon: null,
-      settings: {},
-      outline: [],
-      body_text: '',
-      content_json: null,
-      word_count: 0,
+      icon,
+      settings: initialSettings,
+      outline,
+      body_text,
+      content_json: contentJson,
+      word_count,
       created_by: userId,
       updated_by: userId,
       created_at: now,
@@ -385,6 +438,109 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
       return true
     } catch {
       set((s) => ({ pages: { ...s.pages, [id]: existing } }))
+      return false
+    }
+  },
+
+  updateIcon: async (id, icon) => {
+    const { mapId, userId, canEdit, pages } = get()
+    const existing = pages[id]
+    if (!mapId || !canEdit || !existing) return false
+    const clean = icon ? icon.slice(0, 40) : null
+    if (clean === existing.icon) return true
+    const updated: PageRow = { ...existing, icon: clean, updated_at: new Date().toISOString() }
+    set({ pages: { ...pages, [id]: updated } })
+    try {
+      await updatePageRow(id, { icon: clean })
+      if (userId) void cachePage(userId, updated)
+      treeBroadcastHook?.()
+      return true
+    } catch {
+      set((s) => ({ pages: { ...s.pages, [id]: existing } }))
+      return false
+    }
+  },
+
+  updateSettings: async (id, patch) => {
+    const { mapId, userId, canEdit, pages } = get()
+    const existing = pages[id]
+    if (!mapId || !canEdit || !existing) return false
+    const nextSettings = { ...existing.settings, ...patch }
+    const updated: PageRow = {
+      ...existing,
+      settings: nextSettings,
+      updated_at: new Date().toISOString(),
+    }
+    set({ pages: { ...pages, [id]: updated } })
+    try {
+      await updatePageRow(id, { settings: nextSettings })
+      if (userId) void cachePage(userId, updated)
+      treeBroadcastHook?.()
+      return true
+    } catch {
+      set((s) => ({ pages: { ...s.pages, [id]: existing } }))
+      return false
+    }
+  },
+
+  applyLookToAllPages: async (look) => {
+    const { mapId, userId, canEdit, pages } = get()
+    if (!mapId || !canEdit) return false
+    const cleanLook = sanitizeLookPatch(look)
+    const leafPages = Object.values(pages).filter((p) => p.kind !== 'folder')
+    if (!leafPages.length) return true
+
+    const prevPages = { ...pages }
+    const nextPages = { ...pages }
+    const now = new Date().toISOString()
+    const changed: PageRow[] = []
+    for (const p of leafPages) {
+      const updated: PageRow = {
+        ...p,
+        settings: { ...p.settings, ...cleanLook },
+        updated_at: now,
+      }
+      nextPages[p.id] = updated
+      changed.push(updated)
+    }
+    set({ pages: nextPages })
+
+    try {
+      for (const row of changed) {
+        await updatePageRow(row.id, { settings: row.settings })
+        if (userId) void cachePage(userId, row)
+      }
+      treeBroadcastHook?.()
+      return true
+    } catch {
+      set({ pages: prevPages })
+      return false
+    }
+  },
+
+  setMapDefaultLook: async (look) => {
+    const { mapId, userId, canEdit, pages } = get()
+    if (!mapId || !canEdit) return false
+    const holderId = findMapDefaultHolderId(pages)
+    if (!holderId) return false
+    const cleanLook = sanitizeLookPatch(look)
+    const holder = pages[holderId]
+    if (!holder) return false
+
+    const nextSettings: PageSettings = { ...holder.settings, mapDefaultLook: cleanLook }
+    const updated: PageRow = {
+      ...holder,
+      settings: nextSettings,
+      updated_at: new Date().toISOString(),
+    }
+    set({ pages: { ...pages, [holderId]: updated } })
+    try {
+      await updatePageRow(holderId, { settings: nextSettings })
+      if (userId) void cachePage(userId, updated)
+      treeBroadcastHook?.()
+      return true
+    } catch {
+      set((s) => ({ pages: { ...s.pages, [holderId]: holder } }))
       return false
     }
   },
@@ -529,6 +685,21 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
     try {
       await savePageSnapshotRow(snap)
       lastSavedFingerprints.set(snap.id, fp)
+      const mapId = get().mapId
+      if (mapId) {
+        const nextRefs = extractPageRefs(snap.content_json)
+        const prevRefs = lastSavedRefs.get(snap.id) ?? []
+        const { toAdd, toRemove } = diffPageRefs(prevRefs, nextRefs)
+        if (toAdd.length > 0 || toRemove.length > 0) {
+          void syncPageRefsDiff(mapId, snap.id, toAdd, toRemove)
+            .then(() => {
+              lastSavedRefs.set(snap.id, nextRefs)
+            })
+            .catch(() => {
+              /* retry on next save */
+            })
+        }
+      }
       const cur = get().pages[snap.id]
       if (cur) {
         const updated: PageRow = {
@@ -567,6 +738,7 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
         word_count: row.word_count,
       }),
     )
+    lastSavedRefs.set(row.id, extractPageRefs(row.content_json))
   },
 
   setSaveState: (saveState) => set({ saveState }),

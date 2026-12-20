@@ -175,13 +175,15 @@ export type CardRow = {
   id: string
   map_id: string
   node_id: string | null
+  page_id: string | null
+  anchor: string | null
   type: CardType
   front: string
   back: string
   languages: string[]
   /** auto: from a block's type · ai: the AI's card ideas · manual: written by hand */
   origin: 'auto' | 'ai' | 'manual'
-  /** Made cards: the rule that made it ('type', 'q:<n>'), so syncing never adds it twice. */
+  /** Made cards: the rule that made it ('type', 'q:<n>', 'pg:<uid>:<kind>'), so syncing never adds it twice. */
   source_key: string | null
   /** A made card the student removed (hidden, so syncing never makes it again). */
   suspended: boolean
@@ -260,15 +262,67 @@ export type PageKind = 'page' | 'folder' | 'sketch'
 
 export type PageOutlineItem = {
   uid: string
-  level: 1 | 2 | 3
+  level: 1 | 2 | 3 | 4
   text: string
 }
 
-export type PageSettings = {
-  paper?: string
+export type PagePaper = 'blank' | 'ruled' | 'margin' | 'grid' | 'dot' | 'cornell'
+export type PagePalette =
+  | 'mint-teal'
+  | 'cherry'
+  | 'golden'
+  | 'lavender'
+  | 'rose'
+  | 'navy-ink'
+  | 'graphite'
+export type PageFontPair = 'pencil' | 'pen' | 'script' | 'clean'
+export type PageRings = 'none' | 'binder' | 'spiral'
+export type PageWidth = 'a4' | 'wide' | 'fluid'
+export type PageTitleStyle = 'brush' | 'ribbon' | 'tape' | 'outline' | 'plain'
+export type PageBulletStyle = 'dot' | 'dash' | 'arrow' | 'star' | 'heart' | 'check'
+export type PageBorder = 'none' | 'line' | 'double' | 'dashed' | 'corners'
+
+export type PageArrowFlip = 'auto' | 'off'
+
+export type NotebookLookSettings = {
+  paper?: PagePaper
+  palette?: PagePalette
+  fontPair?: PageFontPair
+  rings?: PageRings
+  width?: PageWidth
+  titleStyle?: PageTitleStyle
+  bulletStyle?: PageBulletStyle
+  border?: PageBorder
+  sketchy?: boolean
+  smartSymbols?: boolean
+  arrowFlip?: PageArrowFlip
+}
+
+export type PageSettings = NotebookLookSettings & {
   cover?: string
   font?: string
+  lang?: 'en' | 'ar' | 'de'
+  moveDoneToBottom?: boolean
+  /** Map-wide default look stored on the earliest page so no Postgres migration is needed. */
+  mapDefaultLook?: NotebookLookSettings
   [key: string]: unknown
+}
+
+export type PageRefKind = 'page' | 'heading' | 'node' | 'equation'
+
+export type PageRefRow = {
+  map_id: string
+  page_id: string
+  target_kind: PageRefKind
+  target_id: string
+  target_uid: string
+}
+
+export type PageBacklinkRow = {
+  page_id: string
+  page_title: string
+  page_icon: string | null
+  snippet: string
 }
 
 export type PageJsonContent = {
@@ -315,17 +369,37 @@ export type LinkView = {
 
 export type ReportReason = 'spam' | 'inappropriate' | 'copyright' | 'harmful' | 'other'
 
-/** One search_all() result (Phase 4.5). source: title is the paragraph number, node_id its chapter. */
+/** One search_all() result (Phase 4.5 + Pages). source: title is the paragraph number, node_id its chapter. */
 export type SearchResultRow = {
-  kind: 'map' | 'node' | 'card' | 'source'
+  kind: 'map' | 'node' | 'card' | 'source' | 'page'
   map_id: string
   map_title: string
   map_type: MapRow['type']
   node_id: string | null
   card_id: string | null
+  page_id: string | null
   title: string
   snippet: string
   rank: number
+}
+
+export type PageNodeLinkRow = {
+  map_id: string
+  page_id: string
+  page_uid: string
+  node_id: string
+  created_at: string
+}
+
+export type PageTemplateRow = {
+  id: string
+  owner_id: string
+  title: string
+  category: string
+  settings: PageSettings
+  content_json: PageJsonContent
+  created_at: string
+  updated_at: string
 }
 
 export type DeckStatsRow = {
@@ -480,6 +554,8 @@ export type Database = {
               CardRow,
               | 'id'
               | 'node_id'
+              | 'page_id'
+              | 'anchor'
               | 'type'
               | 'back'
               | 'languages'
@@ -488,7 +564,12 @@ export type Database = {
               | 'suspended'
             >
           >,
-        Partial<Pick<CardRow, 'type' | 'front' | 'back' | 'languages' | 'node_id' | 'suspended'>>
+        Partial<
+          Pick<
+            CardRow,
+            'type' | 'front' | 'back' | 'languages' | 'node_id' | 'page_id' | 'anchor' | 'suspended'
+          >
+        >
       >
       card_progress: Table<
         CardProgressRow,
@@ -505,6 +586,19 @@ export type Database = {
         MapMemberRow,
         Pick<MapMemberRow, 'map_id' | 'user_id' | 'role'>,
         Partial<Pick<MapMemberRow, 'role'>>
+      >
+      page_refs: Table<PageRefRow, PageRefRow, Partial<PageRefRow>>
+      page_node_links: Table<
+        PageNodeLinkRow,
+        Pick<PageNodeLinkRow, 'map_id' | 'page_id' | 'node_id'> &
+          Partial<Pick<PageNodeLinkRow, 'page_uid'>>,
+        Partial<Pick<PageNodeLinkRow, 'page_uid' | 'node_id'>>
+      >
+      page_templates: Table<
+        PageTemplateRow,
+        Pick<PageTemplateRow, 'title' | 'settings' | 'content_json'> &
+          Partial<Pick<PageTemplateRow, 'id' | 'owner_id' | 'category'>>,
+        Partial<Pick<PageTemplateRow, 'title' | 'category' | 'settings' | 'content_json'>>
       >
       // Read only from the app (Phase 7): written by Edge Functions and admin functions.
       login_events: Table<LoginEventRow, never, never>
@@ -574,6 +668,10 @@ export type Database = {
       doc_compact: {
         Args: { p_map: string; p_key: string; p_state: string; p_upto: number }
         Returns: boolean
+      }
+      page_backlinks: {
+        Args: { p_map: string; p_kind: PageRefKind; p_id: string; p_uid?: string }
+        Returns: PageBacklinkRow[]
       }
     }
     Enums: { [_ in never]: never }

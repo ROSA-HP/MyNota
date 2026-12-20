@@ -90,6 +90,15 @@
   --mastery-mid: #f5a524;
   --mastery-high: #2fa85a;
 
+  /* Writing page text inks (light paper >= 4.5:1 contrast on #ffffff and #fbf7ee). */
+  --ink-red: #b91c1c;
+  --ink-blue: #1d4ed8;
+  --ink-green: #15803d;
+  --ink-purple: #6d28d9;
+  --ink-teal: #0f766e;
+  --ink-orange: #b45309;
+  --ink-grey: #525c5a;
+
   color-scheme: light;
 }
 
@@ -165,6 +174,15 @@
   --mastery-mid: #ffd166;
   --mastery-high: #6ee7a0;
 
+  /* Writing page text inks (dark surfaces >= 4.5:1 contrast on #1a1d25 and #222631). */
+  --ink-red: #ff8f86;
+  --ink-blue: #7cc4ff;
+  --ink-green: #6ee7a0;
+  --ink-purple: #c9b8ff;
+  --ink-teal: #5eead4;
+  --ink-orange: #ffb46b;
+  --ink-grey: #a8b0bf;
+
   color-scheme: dark;
 }
 
@@ -227,13 +245,13 @@
   --highlight: transparent;
 }
 
-/* Writing Pages stay crisp dark ink on plain white paper in both light and dark themes. */
-[data-theme='dark'] .mynota-page-sheet {
+/* Fallback Pages sheet stays white only when notebook palette styles are not applied. */
+[data-theme='dark'] .mynota-page-sheet:not([data-nb-palette]) {
   background-color: #ffffff;
   color: #121c1b;
   color-scheme: light;
 }
-[data-theme='dark'] .mynota-page-sheet > * {
+[data-theme='dark'] .mynota-page-sheet:not([data-nb-palette]) > * {
   --paper: #ffffff;
   --paper-sunken: #f2ecdf;
   --surface: #ffffff;
@@ -250,6 +268,13 @@
   --selected: #121c1b;
   --selected-ink: #ffffff;
   --highlight: transparent;
+  --ink-red: #b91c1c;
+  --ink-blue: #1d4ed8;
+  --ink-green: #15803d;
+  --ink-purple: #6d28d9;
+  --ink-teal: #0f766e;
+  --ink-orange: #b45309;
+  --ink-grey: #525c5a;
 }
 
 @theme inline {
@@ -1188,6 +1213,12 @@ label,
   font-weight: 700;
   margin-block-start: 0.9em;
 }
+.mynota-editor .mynota-prosemirror h4 {
+  font-size: 1em;
+  line-height: 1.4;
+  font-weight: 700;
+  margin-block-start: 0.75em;
+}
 .mynota-editor .mynota-prosemirror ul {
   list-style-type: disc;
   padding-inline-start: 1.5em;
@@ -1196,11 +1227,35 @@ label,
   list-style-type: decimal;
   padding-inline-start: 1.5em;
 }
+.mynota-editor .mynota-prosemirror ol ol {
+  list-style-type: lower-alpha;
+}
+.mynota-editor .mynota-prosemirror ol ol ol {
+  list-style-type: lower-roman;
+}
 .mynota-editor .mynota-prosemirror li > p {
   margin-block: 0.2em;
   direction: inherit;
   text-align: start;
   unicode-bidi: isolate;
+}
+.mynota-editor .mynota-prosemirror blockquote {
+  border-inline-start: 3px solid var(--ch-sky-strong);
+  padding-inline-start: 1em;
+  margin-block: 0.75em;
+  color: #46524f;
+}
+.mynota-editor .mynota-prosemirror hr {
+  border: 0;
+  border-top: 2px solid #121c1b1f;
+  margin-block: 1.25em;
+}
+.mynota-editor .mynota-prosemirror code {
+  font-family: 'Space Mono', ui-monospace, monospace;
+  font-size: 0.875em;
+  background-color: #f2ecdf;
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
 }
 .mynota-editor .mynota-prosemirror a {
   color: #0f766e;
@@ -1214,4 +1269,241 @@ label,
   pointer-events: none;
   height: 0;
 }
+
+/* Task lists (to-do items) */
+.mynota-editor .mynota-prosemirror ul[data-type='taskList'] {
+  list-style: none;
+  padding-inline-start: 0.25em;
+}
+.mynota-editor .mynota-prosemirror ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55em;
+}
+.mynota-editor .mynota-prosemirror ul[data-type='taskList'] li > label {
+  flex: 0 0 auto;
+  margin-top: 0.28em;
+  user-select: none;
+}
+.mynota-editor .mynota-prosemirror ul[data-type='taskList'] li > label input[type='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  cursor: pointer;
+  accent-color: #0f766e;
+}
+.mynota-editor .mynota-prosemirror ul[data-type='taskList'] li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mynota-editor .mynota-prosemirror ul[data-type='taskList'] li[data-checked='true'] > div > p {
+  text-decoration: line-through;
+  color: #6f7a77;
+}
+
+/* Toggle lists (@tiptap/extension-details) */
+.mynota-editor .mynota-prosemirror .mynota-toggle {
+  display: flex;
+  gap: 0.35em;
+  margin-block: 0.45em;
+  border-radius: 8px;
+}
+.mynota-editor .mynota-prosemirror .mynota-toggle > button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0.15em;
+  cursor: pointer;
+  border-radius: 4px;
+  background: transparent;
+  color: #46524f;
+}
+.mynota-editor .mynota-prosemirror .mynota-toggle > button:hover {
+  background: #f2ecdf;
+}
+.mynota-editor .mynota-prosemirror .mynota-toggle > button::before {
+  content: '▸';
+  display: inline-block;
+  font-size: 0.85em;
+  transition: transform 150ms ease;
+}
+.mynota-editor .mynota-prosemirror .mynota-toggle.is-open > button::before {
+  transform: rotate(90deg);
+}
+[dir='rtl'] .mynota-editor .mynota-prosemirror .mynota-toggle > button::before {
+  transform: scaleX(-1);
+}
+[dir='rtl'] .mynota-editor .mynota-prosemirror .mynota-toggle.is-open > button::before {
+  transform: rotate(90deg);
+}
+.mynota-editor .mynota-prosemirror .mynota-toggle > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mynota-editor .mynota-prosemirror .mynota-toggle > div > summary {
+  list-style: none;
+  font-weight: 600;
+  cursor: text;
+}
+.mynota-editor .mynota-prosemirror .mynota-toggle > div > [data-type='detailsContent'] {
+  margin-top: 0.25em;
+  padding-inline-start: 0.25em;
+}
+
+/* Code blocks with lowlight highlighting */
+.mynota-codeblock {
+  margin-block: 0.75em;
+  border-radius: 10px;
+  border: 2px solid #121c1b24;
+  background-color: #f7f3ea;
+  overflow: hidden;
+}
+.mynota-codeblock pre {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  font-family: 'Space Mono', ui-monospace, monospace;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: #121c1b;
+}
+.mynota-editor .mynota-prosemirror .mynota-codeblock pre code,
+.mynota-editor .mynota-prosemirror .mynota-codeblock .mynota-codeblock-content {
+  display: block;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  font-size: inherit;
+  white-space: pre-wrap;
+  outline: none;
+}
+.mynota-codeblock .hljs-comment,
+.mynota-codeblock .hljs-quote { color: #5c6865; font-style: italic; }
+.mynota-codeblock .hljs-keyword,
+.mynota-codeblock .hljs-selector-tag { color: #6d28d9; font-weight: 600; }
+.mynota-codeblock .hljs-string,
+.mynota-codeblock .hljs-attr { color: #15803d; }
+.mynota-codeblock .hljs-number,
+.mynota-codeblock .hljs-literal { color: #b45309; }
+.mynota-codeblock .hljs-title,
+.mynota-codeblock .hljs-function { color: #1d4ed8; }
+.mynota-codeblock .hljs-built_in { color: #0f766e; }
+
+/* Token-backed highlights */
+.mynota-hl[data-hl-color='yellow'] { background-color: var(--ch-yellow); }
+.mynota-hl[data-hl-color='coral'] { background-color: var(--ch-coral); }
+.mynota-hl[data-hl-color='sky'] { background-color: var(--ch-sky); }
+.mynota-hl[data-hl-color='mint'] { background-color: var(--ch-mint); }
+.mynota-hl[data-hl-color='lavender'] { background-color: var(--ch-lavender); }
+.mynota-hl[data-hl-color='pink'] { background-color: var(--ch-pink); }
+.mynota-hl[data-hl-color='orange'] { background-color: var(--ch-orange); }
+.mynota-hl[data-hl-color='lime'] { background-color: var(--ch-lime); }
+.mynota-hl {
+  border-radius: 3px;
+  padding: 0 2px;
+  color: var(--on-color);
+}
+
+/* Token-backed text inks */
+[data-text-ink='ink-red'] { color: var(--ink-red); }
+[data-text-ink='ink-blue'] { color: var(--ink-blue); }
+[data-text-ink='ink-green'] { color: var(--ink-green); }
+[data-text-ink='ink-purple'] { color: var(--ink-purple); }
+[data-text-ink='ink-teal'] { color: var(--ink-teal); }
+[data-text-ink='ink-orange'] { color: var(--ink-orange); }
+[data-text-ink='ink-grey'] { color: var(--ink-grey); }
+
+/* Inline ref, tag, and date atom chips */
+.mynota-ref-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28em;
+  max-width: 100%;
+  cursor: pointer;
+  border-radius: 6px;
+  border: 1px solid #121c1b29;
+  background-color: #f2ecdf;
+  padding: 0.05em 0.45em;
+  font-size: 0.9em;
+  font-weight: 600;
+  color: #0f766e;
+  line-height: 1.45;
+  vertical-align: baseline;
+}
+.mynota-ref-chip:hover {
+  border-color: #0f766e;
+  background-color: #ccf3ee;
+}
+.mynota-ref-missing {
+  text-decoration: line-through;
+  color: #b91c1c;
+  background-color: #fde2df;
+  border-color: #b91c1c44;
+  cursor: default;
+}
+.mynota-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.05em;
+  cursor: pointer;
+  border-radius: 9999px;
+  padding: 0.05em 0.55em;
+  font-size: 0.85em;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #121c1b;
+  background-color: var(--ch-yellow);
+}
+.mynota-tag-chip[data-tag-color='coral'] { background-color: var(--ch-coral); }
+.mynota-tag-chip[data-tag-color='sky'] { background-color: var(--ch-sky); }
+.mynota-tag-chip[data-tag-color='mint'] { background-color: var(--ch-mint); }
+.mynota-tag-chip[data-tag-color='lavender'] { background-color: var(--ch-lavender); }
+.mynota-tag-chip[data-tag-color='pink'] { background-color: var(--ch-pink); }
+.mynota-tag-chip[data-tag-color='orange'] { background-color: var(--ch-orange); }
+.mynota-tag-chip[data-tag-color='lime'] { background-color: var(--ch-lime); }
+
+.mynota-date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  border-radius: 6px;
+  background-color: #f2ecdf;
+  border: 1px solid #121c1b22;
+  padding: 0.05em 0.45em;
+  font-size: 0.87em;
+  font-weight: 600;
+  color: #46524f;
+}
+
+/* Find in page decorations */
+.mynota-find-match {
+  background-color: color-mix(in srgb, var(--ch-yellow) 65%, transparent);
+  border-radius: 2px;
+}
+.mynota-find-active {
+  background-color: var(--ch-orange);
+  outline: 2px solid var(--ch-orange-strong);
+  border-radius: 2px;
+}
+
+/* Deep-link jump flash animation */
+@keyframes mynota-flash {
+  0% { background-color: var(--ch-yellow); }
+  100% { background-color: transparent; }
+}
+.mynota-block-flash {
+  border-radius: 6px;
+  animation: mynota-flash 1.6s ease-out;
+}
+
+/* Focus on this block */
+.mynota-focus-mode > * {
+  display: none !important;
+}
+.mynota-focus-mode > .mynota-focused-block {
+  display: block !important;
+}
+
 

@@ -14,8 +14,9 @@ import { UsernameStatus } from '@/features/auth/UsernameStatus'
 import { useUsernameAvailability } from '@/features/auth/useUsernameAvailability'
 import { cn } from '@/lib/cn'
 import { LANGUAGE_NAMES } from '@/lib/i18n'
-import { LANGUAGES, LanguageSchema } from '@/lib/preferences'
+import { LANGUAGES, LanguageSchema, type SpellcheckLangPref } from '@/lib/preferences'
 import { PROFILE_COLUMNS, supabase } from '@/lib/supabase'
+import { NOTEBOOK_LOOKS } from '@/features/pages/notebook/looks'
 import { z } from 'zod'
 import { usePreferences } from './preferencesStore'
 import { AiProvidersSection } from './AiProvidersSection'
@@ -141,7 +142,20 @@ export function SettingsPage() {
   const { t } = useTranslation()
   const session = useAuth((s) => s.session)
   const signOut = useAuth((s) => s.signOut)
-  const { language, setLanguage } = usePreferences()
+  const {
+    language,
+    setLanguage,
+    smartSymbols,
+    arrowFlip,
+    stylusOnly,
+    snapShapes,
+    defaultPenSize,
+    autoPenToolbar,
+    cardSyntax,
+    defaultLook,
+    spellcheckLang,
+    setNotesPreferences,
+  } = usePreferences()
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8 sm:px-8">
@@ -162,6 +176,213 @@ export function SettingsPage() {
         tone="bg-ch-pink"
       >
         <StudySection />
+      </Section>
+
+      <Section
+        id="notes"
+        title={t('settings.notes.title')}
+        hint={t('settings.notes.hint')}
+        tone="bg-ch-sky"
+      >
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className="flex items-center justify-between gap-4 rounded-neo border-2 border-line-soft bg-paper px-3.5 py-3">
+            <div>
+              <div className="text-sm font-bold">{t('settings.notes.smartSymbolsLabel')}</div>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {t('settings.notes.smartSymbolsHint')}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={smartSymbols}
+              aria-label={t('settings.notes.smartSymbolsLabel')}
+              onClick={() => setNotesPreferences({ smartSymbols: !smartSymbols })}
+              className={cn(
+                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-line transition-colors',
+                smartSymbols ? 'bg-brand' : 'bg-paper-sunken',
+              )}
+            >
+              <span
+                className={cn(
+                  'inline-block size-4 rounded-full bg-surface transition-transform',
+                  smartSymbols
+                    ? 'translate-x-5 rtl:-translate-x-5'
+                    : 'translate-x-0.5 rtl:-translate-x-0.5',
+                )}
+              />
+            </button>
+          </div>
+          <SelectField
+            label={t('settings.notes.arrowFlipLabel')}
+            hint={t('settings.notes.arrowFlipHint')}
+            value={arrowFlip}
+            disabled={!smartSymbols}
+            onChange={(e) => {
+              const v = e.target.value === 'off' ? 'off' : 'auto'
+              setNotesPreferences({ arrowFlip: v })
+            }}
+            options={[
+              { value: 'auto', label: t('settings.notes.arrowFlipOptions.auto') },
+              { value: 'off', label: t('settings.notes.arrowFlipOptions.off') },
+            ]}
+          />
+
+          <div className="flex items-center justify-between gap-4 rounded-neo border-2 border-line-soft bg-paper px-3.5 py-3">
+            <div>
+              <div className="text-sm font-bold">{t('settings.notes.stylusOnlyLabel')}</div>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {t('settings.notes.stylusOnlyHint')}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={stylusOnly}
+              aria-label={t('settings.notes.stylusOnlyLabel')}
+              onClick={() => setNotesPreferences({ stylusOnly: !stylusOnly })}
+              className={cn(
+                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-line transition-colors',
+                stylusOnly ? 'bg-brand' : 'bg-paper-sunken',
+              )}
+            >
+              <span
+                className={cn(
+                  'inline-block size-4 rounded-full bg-surface transition-transform',
+                  stylusOnly
+                    ? 'translate-x-5 rtl:-translate-x-5'
+                    : 'translate-x-0.5 rtl:-translate-x-0.5',
+                )}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-neo border-2 border-line-soft bg-paper px-3.5 py-3">
+            <div>
+              <div className="text-sm font-bold">{t('settings.notes.snapShapesLabel')}</div>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {t('settings.notes.snapShapesHint')}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={snapShapes}
+              aria-label={t('settings.notes.snapShapesLabel')}
+              onClick={() => setNotesPreferences({ snapShapes: !snapShapes })}
+              className={cn(
+                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-line transition-colors',
+                snapShapes ? 'bg-brand' : 'bg-paper-sunken',
+              )}
+            >
+              <span
+                className={cn(
+                  'inline-block size-4 rounded-full bg-surface transition-transform',
+                  snapShapes
+                    ? 'translate-x-5 rtl:-translate-x-5'
+                    : 'translate-x-0.5 rtl:-translate-x-0.5',
+                )}
+              />
+            </button>
+          </div>
+
+          <SelectField
+            label={t('settings.notes.defaultPenSizeLabel')}
+            hint={t('settings.notes.defaultPenSizeHint')}
+            value={String(defaultPenSize)}
+            onChange={(e) => {
+              const num = Number(e.target.value)
+              setNotesPreferences({ defaultPenSize: num === 2 || num === 7 ? num : 4 })
+            }}
+            options={[
+              { value: '2', label: t('settings.notes.penSizeOptions.fine') },
+              { value: '4', label: t('settings.notes.penSizeOptions.medium') },
+              { value: '7', label: t('settings.notes.penSizeOptions.bold') },
+            ]}
+          />
+
+          <div className="flex items-center justify-between gap-4 rounded-neo border-2 border-line-soft bg-paper px-3.5 py-3">
+            <div>
+              <div className="text-sm font-bold">{t('settings.notes.autoPenToolbarLabel')}</div>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {t('settings.notes.autoPenToolbarHint')}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={autoPenToolbar}
+              aria-label={t('settings.notes.autoPenToolbarLabel')}
+              onClick={() => setNotesPreferences({ autoPenToolbar: !autoPenToolbar })}
+              className={cn(
+                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-line transition-colors',
+                autoPenToolbar ? 'bg-brand' : 'bg-paper-sunken',
+              )}
+            >
+              <span
+                className={cn(
+                  'inline-block size-4 rounded-full bg-surface transition-transform',
+                  autoPenToolbar
+                    ? 'translate-x-5 rtl:-translate-x-5'
+                    : 'translate-x-0.5 rtl:-translate-x-0.5',
+                )}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-neo border-2 border-line-soft bg-paper px-3.5 py-3 md:col-span-2">
+            <div>
+              <div className="text-sm font-bold">{t('settings.notes.cardSyntaxLabel')}</div>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {t('settings.notes.cardSyntaxHint')}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={cardSyntax}
+              aria-label={t('settings.notes.cardSyntaxLabel')}
+              onClick={() => setNotesPreferences({ cardSyntax: !cardSyntax })}
+              className={cn(
+                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-line transition-colors',
+                cardSyntax ? 'bg-brand' : 'bg-paper-sunken',
+              )}
+            >
+              <span
+                className={cn(
+                  'inline-block size-4 rounded-full bg-surface transition-transform',
+                  cardSyntax
+                    ? 'translate-x-5 rtl:-translate-x-5'
+                    : 'translate-x-0.5 rtl:-translate-x-0.5',
+                )}
+              />
+            </button>
+          </div>
+
+          <SelectField
+            label={t('settings.notes.defaultLookLabel')}
+            hint={t('settings.notes.defaultLookHint')}
+            value={defaultLook}
+            onChange={(e) => setNotesPreferences({ defaultLook: e.target.value })}
+            options={[
+              { value: '', label: t('settings.notes.defaultLookOptions.map') },
+              ...NOTEBOOK_LOOKS.map((l) => ({ value: l.id, label: t(l.labelKey) })),
+            ]}
+          />
+
+          <SelectField
+            label={t('settings.notes.spellcheckLangLabel')}
+            hint={t('settings.notes.spellcheckLangHint')}
+            value={spellcheckLang}
+            onChange={(e) =>
+              setNotesPreferences({ spellcheckLang: (e.target.value as SpellcheckLangPref) || '' })
+            }
+            options={[
+              { value: '', label: t('settings.notes.spellcheckLangOptions.auto') },
+              ...LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_NAMES[l], lang: l })),
+            ]}
+          />
+        </div>
       </Section>
 
       <Section

@@ -1,7 +1,11 @@
 import { useEffect, useRef } from 'react'
-import { Link2, Plus, SquarePen, Trash, X } from 'lucide-react'
+import { FileText, Link2, Plus, SquarePen, Trash, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button, Dialog } from '@/components/ui'
+import { useNavigate } from 'react-router'
+import { Button, Dialog, toast } from '@/components/ui'
+import { useAuth } from '@/features/auth/authStore'
+import { openOrCreatePageFromNode } from '@/features/pages/bridge/mapToPage'
+import { useAppSettings } from '@/lib/appSettings'
 import { useCanvasUi } from './canvas/canvasUi'
 import { anchorBeside } from './canvas/linking'
 import { useAddChild } from './canvas/MapCanvas'
@@ -9,9 +13,14 @@ import { useWorkspace } from './workspaceStore'
 
 /** Right-click / long-press menu on a node. */
 export function NodeMenu() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const userId = useAuth((s) => s.session?.user.id)
+  const pagesEnabled = useAppSettings((s) => s.pagesEnabled)
   const { menu, closeMenu, openSearch, askDelete } = useCanvasUi()
-  const node = useWorkspace((s) => (menu ? s.nodes[menu.nodeId] : undefined))
+  const map = useWorkspace((s) => s.map)
+  const nodes = useWorkspace((s) => s.nodes)
+  const node = menu ? nodes[menu.nodeId] : undefined
   const canEdit = useWorkspace((s) => s.role === 'owner' || s.role === 'editor')
   const select = useWorkspace((s) => s.select)
   const addChild = useAddChild()
@@ -34,9 +43,30 @@ export function NodeMenu() {
 
   if (!menu || !node) return null
   const x = Math.min(menu.x, window.innerWidth - 220)
-  const y = Math.min(menu.y, window.innerHeight - 240)
+  const y = Math.min(menu.y, window.innerHeight - 280)
   const item =
     'flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-start text-[15px] font-semibold hover:bg-paper-sunken'
+
+  const handleOpenAsPage = async () => {
+    if (!map || !userId) return
+    closeMenu()
+    const lang = (i18n.language?.slice(0, 2) || 'en') as 'en' | 'ar' | 'de'
+    try {
+      const res = await openOrCreatePageFromNode({
+        mapId: map.id,
+        userId,
+        node,
+        allNodes: nodes,
+        lang: lang === 'ar' || lang === 'de' ? lang : 'en',
+        fromMapFolderTitle: t('pages.bridge.fromMapFolder'),
+        staticCopyNotice: t('pages.bridge.staticCopyNotice'),
+      })
+      navigate(`/maps/${map.id}/pages/${res.page.id}`)
+    } catch {
+      toast(t('pages.tree.actionFailed'), 'danger')
+    }
+  }
+
   return (
     <div
       ref={ref}
@@ -78,17 +108,27 @@ export function NodeMenu() {
             <Link2 size={17} aria-hidden /> {t('ws.link.linkTo')}
             <kbd className="ms-auto font-mono text-[11px] text-ink-muted">L</kbd>
           </button>
-          {node.parent_id && (
-            <button
-              type="button"
-              role="menuitem"
-              className={`${item} text-danger`}
-              onClick={() => askDelete(node.id)}
-            >
-              <Trash size={17} aria-hidden /> {t('ws.delete')}
-            </button>
-          )}
         </>
+      )}
+      {canEdit && pagesEnabled && map && userId && (
+        <button
+          type="button"
+          role="menuitem"
+          className={item}
+          onClick={() => void handleOpenAsPage()}
+        >
+          <FileText size={17} aria-hidden /> {t('pages.bridge.openAsPage')}
+        </button>
+      )}
+      {canEdit && node.parent_id && (
+        <button
+          type="button"
+          role="menuitem"
+          className={`${item} text-danger`}
+          onClick={() => askDelete(node.id)}
+        >
+          <Trash size={17} aria-hidden /> {t('ws.delete')}
+        </button>
       )}
     </div>
   )

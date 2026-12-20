@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  Calendar,
   ChevronRight,
   Copy,
   FilePlus2,
@@ -7,12 +8,20 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
+  LayoutTemplate,
+  Layers,
   MoreHorizontal,
+  PenTool,
   Pencil,
   Trash2,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { Button, Dialog, toast } from '@/components/ui'
+import { chapterColor } from '@/features/workspace/canvas/visuals'
+import { personName } from '@/features/workspace/live/LivePresence'
+import { personColor, type Here } from '@/features/workspace/live/presence'
+import { pagePeople, usePresence, type PersonInfo } from '@/features/workspace/live/presenceStore'
 import { cn } from '@/lib/cn'
 import type { PageRow } from '@/lib/database.types'
 import {
@@ -23,9 +32,33 @@ import {
   orderedSiblings,
   usePagesStore,
 } from './pagesStore'
+import { getPageLucideIcon } from './editor/icons'
+import { extractPageRefs } from './snapshot'
+import { TemplateGalleryDialog, type TemplateApplyPayload } from './templates/TemplateGalleryDialog'
 import { MAX_PAGE_DEPTH, MAX_PAGE_TITLE, type PageTreeNode } from './types'
 
 const DEPTH_PAD = ['ps-2', 'ps-5', 'ps-8', 'ps-11', 'ps-14', 'ps-[68px]']
+const TREE_WINDOW_THRESHOLD = 60
+const TREE_ROW_HEIGHT = 36
+const TREE_OVERSCAN = 8
+
+/** Flattens a hierarchical `PageTreeNode[]` in depth-first visible order, respecting collapsed folders. */
+export function flattenVisibleTree(
+  nodes: PageTreeNode[],
+  collapsed: Set<string>,
+): PageTreeNode[] {
+  const out: PageTreeNode[] = []
+  const walk = (list: PageTreeNode[]) => {
+    for (const n of list) {
+      out.push(n)
+      if (n.row.kind === 'folder' && !collapsed.has(n.row.id) && n.children.length > 0) {
+        walk(n.children)
+      }
+    }
+  }
+  walk(nodes)
+  return out
+}
 
 type DropSpot = 'before' | 'inside' | 'after'
 
@@ -33,17 +66,23 @@ interface PageTreeProps {
   activePageId: string | null
   canEdit: boolean
   onSelectPage: (pageId: string) => void
+  onOpenToday?: () => void
   onNavigate?: () => void
 }
 
-export function PageTree({ activePageId, canEdit, onSelectPage, onNavigate }: PageTreeProps) {
+export function PageTree({ activePageId, canEdit, onSelectPage, onOpenToday, onNavigate }: PageTreeProps) {
   const { t } = useTranslation()
   const pages = usePagesStore((s) => s.pages)
+  const mapId = usePagesStore((s) => s.mapId)
   const createEntry = usePagesStore((s) => s.createEntry)
   const renameEntry = usePagesStore((s) => s.renameEntry)
   const moveEntry = usePagesStore((s) => s.moveEntry)
   const duplicateEntry = usePagesStore((s) => s.duplicateEntry)
   const deleteEntry = usePagesStore((s) => s.deleteEntry)
+
+  const here = usePresence((s) => s.here)
+  const people = usePresence((s) => s.people)
+  const navRef = useRef<HTMLElement>(null)
 
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
   const [expandedForId, setExpandedForId] = useState<string | null>(null)
@@ -51,11 +90,48 @@ export function PageTree({ activePageId, canEdit, onSelectPage, onNavigate }: Pa
   const [renameValue, setRenameValue] = useState('')
   const [menuId, setMenuId] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<PageRow | null>(null)
+  const [templateOpen, setTemplateOpen] = useState(false)
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<{ id: string; spot: DropSpot } | null>(null)
   const [rootDrop, setRootDrop] = useState(false)
+  const [scrollTop, setScrollTop] = useState(0)
+  const [viewportH, setViewportH] = useState(480)
 
   const tree = useMemo(() => buildPageTree(Object.values(pages)), [pages])
+  const visibleFlat = useMemo(() => flattenVisibleTree(tree, collapsed), [tree, collapsed])
+  const useWindowing = visibleFlat.length > TREE_WINDOW_THRESHOLD && !menuId && !renamingId
+
+  useEffect(() => {
+    const el = navRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    setViewportH(el.clientHeight || 480)
+    const ro = new ResizeObserver(() => {
+      setViewportH(el.clientHeight || 480)
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  // Count how many distinct pages reference each target page (for subtle tree badge).
+  const backlinkCounts = useMemo(() => {
+    const counts = new Map<string, Set<string>>()
+    for (const p of Object.values(pages)) {
+      if (p.kind === 'folder') continue
+      for (const ref of extractPageRefs(p.content_json)) {
+        if ((ref.target_kind === 'page' || ref.target_kind === 'heading') && ref.target_id !== p.id) {
+          let set = counts.get(ref.target_id)
+          if (!set) {
+            set = new Set()
+            counts.set(ref.target_id, set)
+          }
+          set.add(p.id)
+        }
+      }
+    }
+    const out: Record<string, number> = {}
+    for (const [id, set] of counts) out[id] = set.size
+    return out
+  }, [pages])
 
   // Auto-expand ancestor folders of the active page so deep links always show the current row.
   if (activePageId && pages[activePageId] && expandedForId !== activePageId) {
@@ -81,7 +157,7 @@ export function PageTree({ activePageId, canEdit, onSelectPage, onNavigate }: Pa
     })
   }, [])
 
-  const handleNew = async (kind: 'page' | 'folder', parentId: string | null = null) => {
+  const handleNew = async (kind: 'page' | 'folder' | 'sketch', parentId: string | null = null) => {
     if (!canEdit) return
     if (depthUnderParent(pages, parentId) > MAX_PAGE_DEPTH) {
       toast(t('pages.tree.depthLimit', { max: MAX_PAGE_DEPTH }), 'info')
@@ -110,6 +186,23 @@ export function PageTree({ activePageId, canEdit, onSelectPage, onNavigate }: Pa
       onSelectPage(created.id)
       onNavigate?.()
     }
+  }
+
+  const handleCreateFromTemplate = async (payload: TemplateApplyPayload) => {
+    if (!canEdit) return
+    const created = await createEntry({
+      kind: 'page',
+      parentId: null,
+      title: payload.title,
+      settings: payload.settings,
+      contentJson: payload.contentJson,
+    })
+    if (!created) {
+      toast(t('pages.tree.actionFailed'), 'danger')
+      return
+    }
+    onSelectPage(created.id)
+    onNavigate?.()
   }
 
   const commitRename = async (id: string) => {
@@ -228,6 +321,38 @@ export function PageTree({ activePageId, canEdit, onSelectPage, onNavigate }: Pa
             </button>
             <button
               type="button"
+              onClick={() => setTemplateOpen(true)}
+              aria-label={t('pages.templates.fromTemplate')}
+              title={t('pages.templates.fromTemplate')}
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-neo border-2 border-line bg-surface text-ink neo-btn neo-shadow-sm hover:bg-paper-sunken"
+            >
+              <LayoutTemplate size={14} aria-hidden />
+            </button>
+            {onOpenToday && (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenToday()
+                  onNavigate?.()
+                }}
+                aria-label={t('pages.daily.todayButton')}
+                title={t('pages.daily.todayButton')}
+                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-neo border-2 border-line bg-surface text-ink neo-btn neo-shadow-sm hover:bg-paper-sunken"
+              >
+                <Calendar size={14} aria-hidden />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleNew('sketch')}
+              aria-label={t('pages.tree.newSketch')}
+              title={t('pages.tree.newSketch')}
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-neo border-2 border-line bg-surface text-ink neo-btn neo-shadow-sm hover:bg-paper-sunken"
+            >
+              <PenTool size={14} aria-hidden />
+            </button>
+            <button
+              type="button"
               onClick={() => void handleNew('folder')}
               aria-label={t('pages.tree.newFolder')}
               title={t('pages.tree.newFolder')}
@@ -250,18 +375,92 @@ export function PageTree({ activePageId, canEdit, onSelectPage, onNavigate }: Pa
       )}
 
       <nav
+        ref={navRef}
+        onScroll={(e) => {
+          if (visibleFlat.length > TREE_WINDOW_THRESHOLD) {
+            setScrollTop(e.currentTarget.scrollTop)
+          }
+        }}
         aria-label={t('pages.tree.title')}
         className="flex-1 overflow-y-auto px-2 py-2"
       >
         {tree.length === 0 ? (
           <p className="px-2 py-4 text-xs text-ink-muted">{t('pages.tree.empty')}</p>
-        ) : (
+        ) : useWindowing ? (() => {
+          const start = Math.max(0, Math.floor(scrollTop / TREE_ROW_HEIGHT) - TREE_OVERSCAN)
+          const visibleCount = Math.ceil(viewportH / TREE_ROW_HEIGHT) + TREE_OVERSCAN * 2
+          const end = Math.min(visibleFlat.length, start + visibleCount)
+          const slice = visibleFlat.slice(start, end)
+          const topPad = start * TREE_ROW_HEIGHT
+          const bottomPad = Math.max(0, (visibleFlat.length - end) * TREE_ROW_HEIGHT)
+          return (
+            <ul role="tree" className="space-y-0.5">
+              {topPad > 0 && <li aria-hidden style={{ height: topPad }} />}
+              {slice.map((node) => (
+                <TreeItem
+                  key={node.row.id}
+                  node={node}
+                  flatMode
+                  mapId={mapId}
+                  pages={pages}
+                  backlinkCounts={backlinkCounts}
+                  here={here}
+                  people={people}
+                  activePageId={activePageId}
+                  canEdit={canEdit}
+                  collapsed={collapsed}
+                  renamingId={renamingId}
+                  renameValue={renameValue}
+                  menuId={menuId}
+                  draggingId={draggingId}
+                  dropTarget={dropTarget}
+                  onToggleFolder={toggleFolder}
+                  onSelectPage={(id) => {
+                    onSelectPage(id)
+                    onNavigate?.()
+                  }}
+                  onStartRename={(row) => {
+                    setMenuId(null)
+                    setRenamingId(row.id)
+                    setRenameValue(row.title)
+                  }}
+                  onRenameChange={setRenameValue}
+                  onCommitRename={(id) => void commitRename(id)}
+                  onCancelRename={() => setRenamingId(null)}
+                  onMenuToggle={(id) => setMenuId((cur) => (cur === id ? null : id))}
+                  onNewPageIn={(folderId) => {
+                    setMenuId(null)
+                    void handleNew('page', folderId)
+                  }}
+                  onDuplicate={(id) => void handleDuplicate(id)}
+                  onDelete={(row) => {
+                    setMenuId(null)
+                    setConfirmDelete(row)
+                  }}
+                  onDragStart={setDraggingId}
+                  onDragEnd={() => {
+                    setDraggingId(null)
+                    setDropTarget(null)
+                    setRootDrop(false)
+                  }}
+                  onDragSpot={setDropTarget}
+                  onDrop={(row, spot) => void handleDropOnNode(row, spot)}
+                />
+              ))}
+              {bottomPad > 0 && <li aria-hidden style={{ height: bottomPad }} />}
+            </ul>
+          )
+        })() : (
           <ul role="tree" className="space-y-0.5">
             {tree.map((node) => (
               <TreeItem
                 key={node.row.id}
                 node={node}
+                mapId={mapId}
                 pages={pages}
+                backlinkCounts={backlinkCounts}
+                here={here}
+                people={people}
                 activePageId={activePageId}
                 canEdit={canEdit}
                 collapsed={collapsed}
@@ -352,13 +551,25 @@ export function PageTree({ activePageId, canEdit, onSelectPage, onNavigate }: Pa
           </Button>
         </div>
       </Dialog>
+
+      <TemplateGalleryDialog
+        open={templateOpen}
+        mode="create"
+        onClose={() => setTemplateOpen(false)}
+        onApply={(payload) => void handleCreateFromTemplate(payload)}
+      />
     </div>
   )
 }
 
 interface TreeItemProps {
   node: PageTreeNode
+  flatMode?: boolean
+  mapId: string | null
   pages: Record<string, PageRow>
+  backlinkCounts: Record<string, number>
+  here: Here[]
+  people: Record<string, PersonInfo>
   activePageId: string | null
   canEdit: boolean
   collapsed: Set<string>
@@ -386,7 +597,12 @@ interface TreeItemProps {
 const TreeItem = memo(function TreeItem(props: TreeItemProps) {
   const {
     node,
+    flatMode = false,
+    mapId,
     pages,
+    backlinkCounts,
+    here,
+    people,
     activePageId,
     canEdit,
     collapsed,
@@ -538,16 +754,70 @@ const TreeItem = memo(function TreeItem(props: TreeItemProps) {
               ) : (
                 <FolderOpen size={15} className="shrink-0 text-ink-muted" aria-hidden />
               )
-            ) : (
-              <FileText
-                size={15}
-                className={cn('shrink-0', isActive ? 'text-selected-ink' : 'text-ink-muted')}
-                aria-hidden
-              />
-            )}
+            ) : (() => {
+              const CustomIcon = getPageLucideIcon(row.icon)
+              if (CustomIcon) {
+                return (
+                  <CustomIcon
+                    size={15}
+                    className={cn('shrink-0', isActive ? 'text-selected-ink' : 'text-ink-muted')}
+                    aria-hidden
+                  />
+                )
+              }
+              if (row.icon) {
+                return <span className="shrink-0 text-sm leading-none">{row.icon}</span>
+              }
+              if (row.kind === 'sketch') {
+                return (
+                  <PenTool
+                    size={15}
+                    className={cn('shrink-0', isActive ? 'text-selected-ink' : 'text-ink-muted')}
+                    aria-hidden
+                  />
+                )
+              }
+              return (
+                <FileText
+                  size={15}
+                  className={cn('shrink-0', isActive ? 'text-selected-ink' : 'text-ink-muted')}
+                  aria-hidden
+                />
+              )
+            })()}
             <span dir="auto" className="truncate font-semibold">
               {row.title.trim() || t('pages.untitled')}
             </span>
+            {!isFolder && (() => {
+              const viewers = pagePeople(here, row.id)
+              if (viewers.length === 0) return null
+              return (
+                <span className="flex shrink-0 items-center -space-x-1 rtl:space-x-reverse">
+                  {viewers.slice(0, 3).map((v) => {
+                    const color = chapterColor(personColor(v.userId)).strong
+                    return (
+                      <span
+                        key={v.session}
+                        title={personName(people[v.userId])}
+                        className="size-2.5 rounded-full border border-surface"
+                        style={{ backgroundColor: color }}
+                      />
+                    )
+                  })}
+                </span>
+              )
+            })()}
+            {!isFolder && (backlinkCounts[row.id] ?? 0) > 0 && (
+              <span
+                title={t('pages.backlinks.title')}
+                className={cn(
+                  'ms-auto shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums',
+                  isActive ? 'bg-white/20 text-selected-ink' : 'bg-paper-sunken text-ink-faint',
+                )}
+              >
+                {backlinkCounts[row.id]}
+              </span>
+            )}
           </button>
         )}
 
@@ -589,6 +859,17 @@ const TreeItem = memo(function TreeItem(props: TreeItemProps) {
                 <span>{t('pages.tree.newPageInside')}</span>
               </button>
             )}
+            {isFolder && mapId && (
+              <Link
+                role="menuitem"
+                to={`/maps/${mapId}/study?folder=${encodeURIComponent(row.id)}`}
+                onClick={() => onMenuToggle(row.id)}
+                className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+              >
+                <Layers size={14} aria-hidden />
+                <span>{t('pages.tree.studyFolder')}</span>
+              </Link>
+            )}
             <button
               type="button"
               role="menuitem"
@@ -620,7 +901,7 @@ const TreeItem = memo(function TreeItem(props: TreeItemProps) {
         )}
       </div>
 
-      {isFolder && !isCollapsed && children.length > 0 && (
+      {!flatMode && isFolder && !isCollapsed && children.length > 0 && (
         <ul role="group" className="space-y-0.5">
           {children.map((child) => (
             <TreeItem

@@ -142,3 +142,6 @@ export function resultsTable(model: string, results: SampleResult[]): string {
     ...rows,
   ].join('\n')
 }
+
+export { runPageAiEval, type PageAiEvalResult, type PageAiEvalSample } from './pageAi.eval'
+

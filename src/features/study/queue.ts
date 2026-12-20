@@ -10,6 +10,8 @@ export interface QueueInput {
   now: Date
   /** Blocks in scope (a chapter); null for the whole map. Cards without a block count as whole-map. */
   scope: Set<string> | null
+  /** Pages in scope (a page or folder); null for the whole map. */
+  pageIds?: Set<string> | null
   /** New cards and reviews still allowed today. */
   newLeft: number
   reviewLeft: number
@@ -29,7 +31,7 @@ export interface Queue {
  * spread evenly among them, within the daily limits.
  */
 export function buildQueue(input: QueueInput): Queue {
-  const { progress, now, scope } = input
+  const { progress, now, scope, pageIds } = input
   const due = now.getTime()
   const learning: CardRow[] = []
   const reviews: CardRow[] = []
@@ -37,6 +39,7 @@ export function buildQueue(input: QueueInput): Queue {
   for (const c of input.cards) {
     if (c.suspended) continue
     if (scope && (!c.node_id || !scope.has(c.node_id))) continue
+    if (pageIds && (!c.page_id || !pageIds.has(c.page_id))) continue
     const p = progress[c.id]
     if (!p || p.state === 0) fresh.push(c)
     else if (new Date(p.due).getTime() > due) continue

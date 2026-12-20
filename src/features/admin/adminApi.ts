@@ -97,6 +97,15 @@ export interface MapContent {
     type: string | null
   }>
   relations: Array<{ from_node: string; to_node: string; type: string; label: string }>
+  pages?: Array<{
+    id: string
+    parent_id: string | null
+    kind: 'page' | 'folder' | 'sketch'
+    sort_order: number
+    title: string
+    word_count: number
+    body_text: string
+  }>
 }
 
 export interface AdminReport {

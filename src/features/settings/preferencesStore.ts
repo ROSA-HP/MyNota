@@ -3,10 +3,15 @@ import i18n, { currentLanguage, setLanguage as applyI18nLanguage } from '@/lib/i
 import type { ProfileRow } from '@/lib/database.types'
 import {
   applyTheme,
+  getStoredNotesPreferences,
   getStoredTheme,
   resolveTheme,
+  saveStoredNotesPreferences,
   watchSystemTheme,
+  type ArrowFlipPref,
   type Language,
+  type NotesPreferences,
+  type SpellcheckLangPref,
   type Theme,
 } from '@/lib/preferences'
 import { supabase } from '@/lib/supabase'
@@ -14,10 +19,20 @@ import { supabase } from '@/lib/supabase'
 interface PreferencesState {
   theme: Theme
   language: Language
+  smartSymbols: boolean
+  arrowFlip: ArrowFlipPref
+  stylusOnly: boolean
+  snapShapes: boolean
+  defaultPenSize: number
+  autoPenToolbar: boolean
+  cardSyntax: boolean
+  defaultLook: string
+  spellcheckLang: SpellcheckLangPref
   setTheme: (theme: Theme) => void
   /** Light ↔ dark from whatever is showing now (also leaves "system"). */
   toggleTheme: () => 'light' | 'dark'
   setLanguage: (language: Language) => void
+  setNotesPreferences: (patch: Partial<NotesPreferences>) => void
   /** On sign-in the account's saved preferences win over this device's. */
   adoptFromProfile: (profile: Pick<ProfileRow, 'theme' | 'ui_language'>) => void
 }
@@ -31,9 +46,20 @@ async function syncToProfile(patch: { theme?: Theme; ui_language?: Language }): 
   if (error) console.warn('Could not save preference to profile', error.code)
 }
 
+const initialNotes = getStoredNotesPreferences()
+
 export const usePreferences = create<PreferencesState>((set, get) => ({
   theme: getStoredTheme(),
   language: currentLanguage(),
+  smartSymbols: initialNotes.smartSymbols,
+  arrowFlip: initialNotes.arrowFlip,
+  stylusOnly: initialNotes.stylusOnly,
+  snapShapes: initialNotes.snapShapes,
+  defaultPenSize: initialNotes.defaultPenSize,
+  autoPenToolbar: initialNotes.autoPenToolbar,
+  cardSyntax: initialNotes.cardSyntax,
+  defaultLook: initialNotes.defaultLook,
+  spellcheckLang: initialNotes.spellcheckLang,
 
   setTheme: (theme) => {
     applyTheme(theme)
@@ -51,6 +77,21 @@ export const usePreferences = create<PreferencesState>((set, get) => ({
     void applyI18nLanguage(language)
     set({ language })
     void syncToProfile({ ui_language: language })
+  },
+
+  setNotesPreferences: (patch) => {
+    const saved = saveStoredNotesPreferences(patch)
+    set({
+      smartSymbols: saved.smartSymbols,
+      arrowFlip: saved.arrowFlip,
+      stylusOnly: saved.stylusOnly,
+      snapShapes: saved.snapShapes,
+      defaultPenSize: saved.defaultPenSize,
+      autoPenToolbar: saved.autoPenToolbar,
+      cardSyntax: saved.cardSyntax,
+      defaultLook: saved.defaultLook,
+      spellcheckLang: saved.spellcheckLang,
+    })
   },
 
   adoptFromProfile: (profile) => {

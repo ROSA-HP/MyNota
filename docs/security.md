@@ -15,6 +15,7 @@ Permissions are enforced in the database, not the UI, and the user's API key nev
 - Read only what you own or what is shared with you; write only as owner or editor.
 - Admin role checked in the database and Edge Functions, never only by hiding UI.
 - Share-link access resolved by a `SECURITY DEFINER` Postgres function (`link_open`, `share_link_map`) that validates token, access level, expiry and that the owner is active (decided 2026-10-31, instead of an Edge Function). The token column is never readable through the table API; only the owner gets it from `share_settings()`.
+- Pages tables (`pages`, `page_node_links`, `page_templates`) enforce RLS in their creating migrations: `page_node_links` matches map ownership/edit membership without altering `public.nodes`; `page_templates` restricts read/write to `owner_id = auth.uid()`. System switch `features.pages` is enforced in SQL (`pages_enabled()`, `search_all()`, `pages` write/read policies) as well as the UI.
 - Live editing (Phase 6): Realtime channels are private and checked by RLS policies on `realtime.messages` — only people on the map join, only owner and editors send changes; "Allow public access" is turned off in the Realtime settings. Every change is saved through `doc_push` under the normal write rules. Realtime checks access when someone joins and keeps that answer for the connection, so a removed member can keep *receiving* live changes until their access token renews (keep the token lifetime short, e.g. 15 minutes); they can never save changes after removal.
 - Write tests for RLS policies.
 
@@ -22,6 +23,7 @@ Permissions are enforced in the database, not the UI, and the user's API key nev
 
 - Stored only on the device (IndexedDB), never in Supabase, logs, analytics, or error reports.
 - "Don't remember my key" option: keep it in memory only, cleared when the tab closes.
+- Pages AI tools (`PageAiPanel`) use only the user's client-side key, send only the selected text or current page excerpt after displaying a clear provider consent notice, and validate responses strictly with Zod (`PageAiResponseSchema`). AI controls remain hidden when no key is configured.
 - Strict Content Security Policy; no third-party scripts on app pages. `connect-src` allows any `https:` origin plus `http://localhost` / `127.0.0.1`, because students can point MyNota at their own OpenAI-compatible endpoint; `script-src` stays `'self'`.
 - Error tracking must scrub keys and map content. As built in Phase 7.6: MyNota's own
   `client_errors` table (no third-party service). `src/lib/errors/scrub.ts` runs in the browser
@@ -34,6 +36,7 @@ Permissions are enforced in the database, not the UI, and the user's API key nev
 ## Untrusted content
 
 - AI output: validated with Zod, sanitized, rendered as a safe Markdown subset. Never `dangerouslySetInnerHTML` with model output.
+- Imported HTML/Markdown/JSON files (`pageImport.ts`) are parsed strictly into typed Tiptap JSON nodes in the browser via `DOMParser`: dangerous `<script>`, `<style>`, `<iframe>` elements and unsafe URL schemes are stripped, external remote images are skipped (never auto-fetched) and reported to the user.
 - Links in content are checked before rendering.
 - Prompts tell the model to ignore instructions inside source text.
 

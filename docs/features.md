@@ -62,12 +62,19 @@ One deck per map, scheduled with FSRS (`ts-fsrs`). Every card links back to its 
 
 - Every map has a second view (**Map | Pages** toggle in the top bar) at `/maps/:mapId/pages` and `/maps/:mapId/pages/:pageId` (lazy-loaded so landing/sign-in/library bundles stay unaffected).
 - **Page tree**: nested pages and folders (depth up to 6), drag-and-drop reordering and moving between folders (cycle and depth checked), context menu (rename, new page inside folder, duplicate, confirm delete).
-- **Minimal Tiptap 3 editor**: paragraphs, headings 1–3, bullet and ordered lists (with Tab/Shift+Tab nesting), bold/italic/underline/strike, links, markdown shortcuts, `dir="auto"` per block, and per-user Yjs collaboration undo (`Ctrl/Cmd+Z`).
-- **Live co-editing per page**: one Yjs document per page (`doc_key = pageId`) synced over the isolated `map:<id>:pages` broadcast channel with Postgres snapshot fallback (`content_json`, `outline`, `body_text`, `word_count` debounced 2 s), safety-net recovery if Yjs loads empty while `content_json` has content, active page avatars in presence, live viewer/editor lock switching, and read-only rendering on `/s/:token` share links.
+- **Tiptap 3 editor**: paragraphs, headings 1–4 (with optional `pill`, `number`, `brush`, `tab`, `bar`, `flag` decorations), bullet/ordered lists (with custom bullet glyphs & Tab nesting), task lists ("Move done to bottom"), collapsible toggles, code blocks, dates, inline emoji `:`, `[[` references to pages/headings/map blocks, `##` tags, linked references & backlinks, outline rail, in-page find (`Ctrl/Cmd+F`), and per-user Yjs undo.
+- **Handwritten study-notes look (`StylePanel`)**: 7 curated Looks (`Mint Binder`, `Cherry Spiral`, `Golden Ledger`, `Lavender Math`, `Rose Biology`, `Navy Cornell`, `Clean Study`), 6 papers (`blank`, `ruled`, `margin`, `grid`, `dot`, `cornell`), 7 palettes (light & dark), 4 handwriting/sans font pairs (`pencil`, `pen`, `script`, `clean`), binder/spiral bindings, A4/Wide/Full widths, 80–140% zoom, Focus mode, print stylesheet, title banners (including Washi tape), borders with optional sketch filter, and `"Apply to all pages"` / `"Use for new pages"` map defaults.
+- **Rich study blocks**: 4 highlighter styles (`marker` with subtle random skew, `underline`, `wavy`, `box`), 6 styled horizontal dividers (`line`, `dashed`, `wavy`, `dots`, `stitch`, `stars`), 10 callout variants + tilted sticky notes with editable labels, shape borders, optional Washi tape & paperclip, and a searchable library of 44 inline vector SVG stickers (`/sticker`).
+- **Live co-editing per page**: one Yjs document per page (`doc_key = pageId`) synced over the isolated `map:<id>:pages` broadcast channel with Postgres snapshot fallback (`content_json`, `outline`, `body_text`, `word_count` debounced 2 s), per-page settings synced via `Y.Map('meta')` and mirrored to `pages.settings`, safety-net recovery if Yjs loads empty while `content_json` has content, active page avatars in presence, live viewer/editor lock switching, and read-only rendering on `/s/:token` share links.
+- **Flow chains & annotation layer**: `/flow` inserts editable horizontal, vertical, or cycle step chains with RTL-aware arrows and optional numbering. Annotations (`arrow`, `note`, `sticker`, `brace`, `circle`, `underline`, `label`) live in the page's `Y.Map('ann')` as per-item nested maps so concurrent field edits merge cleanly across collaborators. Text anchors use Yjs relative positions so arrows follow edits above and inside a span; missing anchors are flagged as `"Not attached"` in the Annotations panel for one-click re-attach or delete. Hand-drawn wobble uses a small deterministic FNV-1a seeded generator (≤ 3 px) instead of `roughjs` for speed and zero extra bundle weight. **Dual-stack undo** (`PageUndoCoordinator`): text edits stay in Tiptap's collaboration undo stack while annotation edits use a dedicated `Y.UndoManager` scoped to `doc.getMap('ann')` with origin `mynota:ann:local`; chronological `undoOrder`/`redoOrder` stacks interleave `Ctrl/Cmd+Z` and `Ctrl/Cmd+Shift+Z` / `Ctrl/Cmd+Y` in exact action order without undoing other people's work.
+- **Map ↔ Page bridge**: Turn any page into a new map section (`SendToMapDialog`) or turn any map chapter/section/block into a structured page (`mapToPage`), linked via `page_node_links` so canvas cards show page chips and pages can embed live map sections (`MapEmbedNode`, card or live mini-canvas mode).
+- **Templates & Daily pages**: 13 curated study templates (`Cornell`, `Lecture Notes`, `Summary Sheet`, `Exam Revision`, `Problem Solving`, `Formula Sheet`, `Lab / Experiment`, `Literature Review`, `Comparison Table`, `Essay Outline`, `Vocabulary Sheet`, `Weekly Study Plan`, `Blank Sketch`) localized across EN/AR/DE, plus user-saved custom templates (`page_templates`). Clicking **Today** creates or opens a dated daily note under a `Daily` folder with quick previous/next day navigation. New accounts seed a localized Welcome starter page on their first map during week one.
+- **AI note tools (`PageAiPanel`)**: When an AI key is configured in Settings, editors can summarize, expand, simplify, translate (EN/AR/DE), turn notes into a study table, generate comprehension Q&A toggles, or extract formula cards (`aiBlocksToDoc`) directly from the current selection or full page, with an explicit provider consent notice.
+- **Live page cursors & scale**: Collaborators on the same page stream lightweight `pcursor` position/selection offsets over `map:<id>:people` (auto-expiring after 10 s idle) rendered with `PageCursorsExtension`; `PageTree` virtualizes trees above 60 visible rows and caches at most 50 offline page Yjs documents via LRU eviction.
 
 ## Search
 
-- Covers map titles, node titles/summaries/details, flashcards, and source text.
+- Covers map titles, node titles/summaries/details, flashcards, source text, and **pages** (`pages` title and body text, hidden when `features.pages` is off).
 - Only maps the user owns or can access (RLS).
 - Postgres full-text search (English and German stemming).
 - **Arabic normalization** before indexing and querying:
@@ -75,16 +82,16 @@ One deck per map, scheduled with FSRS (`ts-fsrs`). Every card links back to its 
   - strip diacritics (tashkeel)
   - unify ة / ه and ى / ي
   - remove tatweel (ـ)
-- UI: search bar + keyboard shortcut (command palette, based on MindLex). Results grouped by map. Click opens the map, flies to the node, highlights it. Inside a map, typing filters the canvas live.
-- Built in Phase 4.5: `search_all()` (see `docs/data-model.md`); the palette opens with Ctrl/Cmd+K or the search button in the top bar, has tabs All / Blocks / Cards / Source text, highlights matches with the same normalization, and Enter opens `/maps/:id?node=…` (cards open in the deck's card browser). The outline filter in a map dims everything on the canvas that does not match (matches and the path above them stay bright).
+- UI: search bar + keyboard shortcut (`Ctrl/Cmd+K` command palette). Results show tabs `All` / `Blocks` / `Cards` / `Source text` / `Pages`, highlight matches with the same normalization, and jump straight to `/maps/:id?node=…`, the deck's card browser, or `/maps/:id/pages/:pageId`. Inside a map, typing filters the canvas live.
 - Later: search by meaning with embeddings created using the user's own key.
 
-## Export (Phase 4.6)
+## Export (Phase 4.6 & Pages Export/Import)
 
-- From the map's top bar (download icon). Everything is made in the browser; nothing is uploaded.
-- **Study PDF** (`src/features/export/studypdf/`): Perfusense neo-brutalist design (Mint Frost `#F1FCF9` or ink-saving White paper, Surgical Teal `#1D635D` accents, Ink `#121C1B` borders and hard offset shadows, MyNota chapter highlights). Four presets: **Study notes** (cover with stats and chapter tabs, clickable table of contents with PDF bookmarks, map pages, paginated flow with KaTeX formulas, links, sources, AI tags and inline flashcards), **Summary** (core ideas and formulas only), **Flashcards** (printable two-column grid, optional answers-at-end), and **Map only**. Six paper layouts (`a4-mixed` default — upright notes, wide maps — plus `a4-portrait`, `a4-landscape`, `letter-mixed`, `letter-portrait`, `letter-landscape`). Pages are rendered as React components off-screen, captured via `html-to-image` at 2×, and assembled with `jsPDF` (not selectable text). Works in English, Arabic (RTL per document and per block), and German.
+- From the map's top bar (download icon) or Pages `⋯` menu. Everything is made in the browser; nothing is uploaded.
+- **Study PDF** (`src/features/export/studypdf/`): Perfusense neo-brutalist design (Mint Frost `#F1FCF9` or ink-saving White paper, Surgical Teal `#1D635D` accents, Ink `#121C1B` borders and hard offset shadows, MyNota chapter highlights). Four presets: **Study notes**, **Summary**, **Flashcards**, and **Map only**. Six paper layouts rendered as React components off-screen, captured via `html-to-image` at 2×, and assembled with `jsPDF`. Works in English, Arabic (RTL per document and per block), and German.
 - **PNG**: the map (or one chapter/section, or what is on screen) at blocks level, 2× for print, light theme, optional light colors (white regions).
-- **Markdown**: the outline for notes apps (Obsidian): headings down to sections, blocks as lists, links as → / ←, cards as `front :: back`; model text is escaped.
+- **Markdown**: map outline for notes apps (`Obsidian` style).
+- **Pages Export / Print / Import** (`src/features/pages/export/`): Export current page or all pages as **Markdown** (including clean PNG/SVG drawing assets bundled in a zero-dependency **PKZIP** archive), **JSON backup** (preserving Tiptap doc, settings, and annotations), **PNG/SVG** snapshots (`ExportPagesDialog`), or formatted multi-page **Print / PDF** (`PrintPagesDialog`); import Markdown (`.md`), sanitized HTML (`.html`, blocking external image fetches and reporting skipped images), or MyNota `.json` backups (`pageImport`).
 - Pictures leave out the minimap, handles, build buttons, mastery dots and suggested (not yet accepted) links; selection, focus, filter and hidden details are switched off while the picture is taken and restored after.
 
 ## Admin dashboard
@@ -96,10 +103,10 @@ Separate area at `/admin` with its own layout. Admin role verified in the databa
 | Overview | Total and active users, signups over time, maps, reviews, storage | — |
 | Users | Search, status, last login, map count, 2FA | Suspend, ban, reactivate |
 | User detail | Maps, logins, shares, reports | Same |
-| Maps | All maps: owner, type, size, sharing status | Open content (writes `audit_log`), take down link |
+| Maps | All maps: owner, type, node/page counts, sharing status | Open content including pages moderation view (writes `audit_log`), take down link |
 | Login activity | Time, device, approximate country, failures | Flag accounts |
 | Sharing | All shares and public links | Revoke |
 | AI jobs | Success/failure by provider, model, prompt version (never keys) | — |
 | Reports | Moderation queue | Resolve, take down, suspend |
 | Audit log | Every admin action | — |
-| System | Rate-limit values, feature switches | Edit (logged) |
+| System | Rate-limit values, feature switches (`features.pages` etc.) | Edit (logged) |

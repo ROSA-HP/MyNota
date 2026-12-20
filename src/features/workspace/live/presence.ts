@@ -29,6 +29,14 @@ export interface CursorMove {
   point: { x: number; y: number } | null
 }
 
+export interface PageCursorMove {
+  session: string
+  pageId: string
+  /** Base64-encoded Yjs RelativePosition for selection anchor/head, or null when blurred. */
+  anchor: string | null
+  head: string | null
+}
+
 const PERSON_COLORS: ChapterColor[] = [
   'coral',
   'sky',
@@ -62,6 +70,14 @@ const cursorSchema = z.object({
   y: z.number().finite().min(-1e7).max(1e7).optional(),
 })
 
+const relPosB64 = z.string().max(512).regex(/^[A-Za-z0-9+/=_-]+$/)
+const pageCursorSchema = z.object({
+  s: session,
+  p: uuid,
+  a: relPosB64.nullable().optional(),
+  h: relPosB64.nullable().optional(),
+})
+
 /**
  * The people in a presence state (Supabase: key → list of metas), without this tab.
  * Entries that do not look right are ignored.
@@ -91,6 +107,13 @@ export function parseCursor(payload: unknown): CursorMove | null {
   return { session: s, point: x === undefined || y === undefined ? null : { x, y } }
 }
 
+export function parsePageCursor(payload: unknown): PageCursorMove | null {
+  const r = pageCursorSchema.safeParse(payload)
+  if (!r.success) return null
+  const { s, p, a, h } = r.data
+  return { session: s, pageId: p, anchor: a ?? null, head: h ?? null }
+}
+
 export function newSessionId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(12))
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
@@ -101,6 +124,7 @@ export const CURSOR_EVERY_MS = 80
 export interface PresenceHandlers {
   onPeople(people: Here[]): void
   onCursor(move: CursorMove): void
+  onPageCursor?(move: PageCursorMove): void
 }
 
 export interface PresenceLink {
@@ -109,6 +133,8 @@ export interface PresenceLink {
   setPage(pageId: string | null): void
   /** Map coordinates of the pointer, or null when it left the map. */
   moveCursor(point: { x: number; y: number } | null): void
+  /** Base64 Yjs RelativePosition caret/selection in a Page, or nulls when unfocused. */
+  movePageCursor(pageId: string, anchor: string | null, head: string | null): void
   close(): void
 }
 
@@ -122,6 +148,10 @@ export function openPresence(mapId: string, userId: string, h: PresenceHandlers)
   let pending: { x: number; y: number } | null | undefined
   let timer: ReturnType<typeof setTimeout> | null = null
 
+  let lastPageSent = 0
+  let pendingPage: { pageId: string; anchor: string | null; head: string | null } | undefined
+  let pageTimer: ReturnType<typeof setTimeout> | null = null
+
   const channel: RealtimeChannel = supabase.channel(`map:${mapId}:people`, {
     config: { private: true, presence: { key: me }, broadcast: { self: false, ack: false } },
   })
@@ -131,6 +161,10 @@ export function openPresence(mapId: string, userId: string, h: PresenceHandlers)
   channel.on('broadcast', { event: 'cursor' }, ({ payload }) => {
     const move = parseCursor(payload)
     if (move && move.session !== me) h.onCursor(move)
+  })
+  channel.on('broadcast', { event: 'pcursor' }, ({ payload }) => {
+    const move = parsePageCursor(payload)
+    if (move && move.session !== me) h.onPageCursor?.(move)
   })
 
   const track = () => {
@@ -147,6 +181,19 @@ export function openPresence(mapId: string, userId: string, h: PresenceHandlers)
       type: 'broadcast',
       event: 'cursor',
       payload: p ? { s: me, x: Math.round(p.x), y: Math.round(p.y) } : { s: me },
+    })
+  }
+
+  const sendPageCursor = () => {
+    pageTimer = null
+    if (!joined || closed || pendingPage === undefined) return
+    const pc = pendingPage
+    pendingPage = undefined
+    lastPageSent = Date.now()
+    void channel.send({
+      type: 'broadcast',
+      event: 'pcursor',
+      payload: { s: me, p: pc.pageId, a: pc.anchor, h: pc.head },
     })
   }
 
@@ -175,10 +222,16 @@ export function openPresence(mapId: string, userId: string, h: PresenceHandlers)
       if (timer) return
       timer = setTimeout(sendCursor, Math.max(0, CURSOR_EVERY_MS - (Date.now() - lastSent)))
     },
+    movePageCursor(pageId, anchor, head) {
+      pendingPage = { pageId, anchor, head }
+      if (pageTimer) return
+      pageTimer = setTimeout(sendPageCursor, Math.max(0, CURSOR_EVERY_MS - (Date.now() - lastPageSent)))
+    },
     close() {
       closed = true
       joined = false
       if (timer) clearTimeout(timer)
+      if (pageTimer) clearTimeout(pageTimer)
       void supabase.removeChannel(channel)
     },
   }

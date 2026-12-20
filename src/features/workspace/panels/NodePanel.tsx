@@ -1,11 +1,15 @@
+import { useState } from 'react'
 import { useNodeSource } from './useNodeSource'
 import { BlockReader } from './BlockReader'
 import { FormulaLegendView, MathFormula, RichMathText } from '@/components/ui/MathFormula'
-import { Plus, Trash, X } from 'lucide-react'
+import { FileText, Plus, Trash, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
+import { useAuth } from '@/features/auth/authStore'
 import { BlockCards } from '@/features/study/BlockCards'
 import { NODE_TYPES, RELATION_TYPES } from '@/ai/schemas/common'
-import { Badge, Button, IconButton, SelectField, TextField } from '@/components/ui'
+import { Badge, Button, IconButton, SelectField, TextField, toast } from '@/components/ui'
+import { useAppSettings } from '@/lib/appSettings'
 import { cn } from '@/lib/cn'
 import type {
   DetailBlock,
@@ -17,6 +21,8 @@ import type {
 } from '@/lib/database.types'
 import { resolveFormulaLegend } from '@/lib/formulaLegend'
 import { supabase } from '@/lib/supabase'
+import { openOrCreatePageFromNode } from '@/features/pages/bridge/mapToPage'
+import { MentionedInPages } from '@/features/pages/MentionedInPages'
 import { useCanvasUi } from '../canvas/canvasUi'
 import { TYPE_ICON } from '../canvas/visuals'
 import { PagePreview } from './PagePreview'
@@ -191,12 +197,17 @@ function RelationRowView({ r, self, canEdit }: { r: RelationRow; self: string; c
 
 /** Edits one node. Changes save automatically (debounced) through the workspace store. */
 export function NodePanel({ node, onClose }: { node: NodeRow; onClose: () => void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const userId = useAuth((s) => s.session?.user.id)
+  const pagesEnabled = useAppSettings((s) => s.pagesEnabled)
   const canEdit = useWorkspace((s) => s.role === 'owner' || s.role === 'editor')
+  const nodes = useWorkspace((s) => s.nodes)
   const update = useWorkspace((s) => s.updateNode)
   const relations = useWorkspace((s) => s.relations)
   const map = useWorkspace((s) => s.map)
   const askDelete = useCanvasUi((s) => s.askDelete)
+  const [openingPage, setOpeningPage] = useState(false)
   const isRoot = node.parent_id === null
   const isBlock = node.level === 'block'
   const links = Object.values(relations).filter(
@@ -207,6 +218,28 @@ export function NodePanel({ node, onClose }: { node: NodeRow; onClose: () => voi
 
   const setDetails = (details: DetailBlock[]) => update(node.id, { details })
   const mode = useCanvasUi((s) => s.panelMode)
+
+  const handleOpenAsPage = async () => {
+    if (!map || !userId || openingPage) return
+    setOpeningPage(true)
+    const lang = (i18n.language?.slice(0, 2) || 'en') as 'en' | 'ar' | 'de'
+    try {
+      const res = await openOrCreatePageFromNode({
+        mapId: map.id,
+        userId,
+        node,
+        allNodes: nodes,
+        lang: lang === 'ar' || lang === 'de' ? lang : 'en',
+        fromMapFolderTitle: t('pages.bridge.fromMapFolder'),
+        staticCopyNotice: t('pages.bridge.staticCopyNotice'),
+      })
+      navigate(`/maps/${map.id}/pages/${res.page.id}`)
+    } catch {
+      toast(t('pages.tree.actionFailed'), 'danger')
+    } finally {
+      setOpeningPage(false)
+    }
+  }
 
   // Blocks open as a study card; this form is their edit mode (canvas step 5).
   if (isBlock && mode === 'read') return <BlockReader node={node} onClose={onClose} />
@@ -368,6 +401,8 @@ export function NodePanel({ node, onClose }: { node: NodeRow; onClose: () => voi
           )}
         </div>
 
+        {map && pagesEnabled && <MentionedInPages mapId={map.id} nodeId={node.id} />}
+
         {isBlock && map && <BlockCards mapId={map.id} nodeId={node.id} canEdit={canEdit} />}
 
         <div className="flex flex-col gap-2">
@@ -404,21 +439,34 @@ export function NodePanel({ node, onClose }: { node: NodeRow; onClose: () => voi
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t-2 border-line px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-line px-3.5 py-2.5">
         <span className="text-xs text-ink-faint">
           {node.origin === 'ai' ? t('ws.panel.writtenByAi') : t('ws.panel.writtenByYou')}
         </span>
-        {canEdit && !isRoot && (
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<Trash size={15} aria-hidden />}
-            className="bg-danger-soft"
-            onClick={() => askDelete(node.id)}
-          >
-            {t('ws.delete')}
-          </Button>
-        )}
+        <div className="flex items-center gap-1.5">
+          {canEdit && pagesEnabled && map && userId && (
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={openingPage}
+              icon={<FileText size={14} aria-hidden />}
+              onClick={() => void handleOpenAsPage()}
+            >
+              {t('pages.bridge.openAsPage')}
+            </Button>
+          )}
+          {canEdit && !isRoot && (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Trash size={15} aria-hidden />}
+              className="bg-danger-soft"
+              onClick={() => askDelete(node.id)}
+            >
+              {t('ws.delete')}
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   )

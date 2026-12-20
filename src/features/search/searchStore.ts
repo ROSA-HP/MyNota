@@ -12,8 +12,9 @@ export const useSearch = create<SearchState>((set) => ({
   setOpen: (open) => set({ open }),
 }))
 
-/** Where a result opens: the map at its block, the card in the deck, or the map itself. */
+/** Where a result opens: the map at its block, a page, the card in the deck, or the map itself. */
 export function resultHref(r: SearchResultRow): string {
+  if (r.kind === 'page' && r.page_id) return `/maps/${r.map_id}/pages/${r.page_id}`
   if (r.kind === 'card' && r.card_id) return `/maps/${r.map_id}/deck?tab=cards&card=${r.card_id}`
   if (r.node_id) return `/maps/${r.map_id}?node=${r.node_id}`
   return `/maps/${r.map_id}`

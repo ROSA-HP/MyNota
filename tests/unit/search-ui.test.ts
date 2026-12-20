@@ -17,7 +17,7 @@ describe('search results', () => {
     expect(matchRanges('anything', ' ')).toEqual([])
   })
 
-  it('opens blocks on the map, cards in the deck, sources at their chapter', () => {
+  it('opens blocks on the map, pages in the notebook, cards in the deck, sources at their chapter', () => {
     const r = (p: Partial<SearchResultRow>): SearchResultRow => ({
       kind: 'node',
       map_id: 'm',
@@ -25,12 +25,14 @@ describe('search results', () => {
       map_type: 'book',
       node_id: null,
       card_id: null,
+      page_id: null,
       title: '',
       snippet: '',
       rank: 1,
       ...p,
     })
     expect(resultHref(r({ node_id: 'n' }))).toBe('/maps/m?node=n')
+    expect(resultHref(r({ kind: 'page', page_id: 'pg' }))).toBe('/maps/m/pages/pg')
     expect(resultHref(r({ kind: 'card', card_id: 'c', node_id: 'n' }))).toBe(
       '/maps/m/deck?tab=cards&card=c',
     )

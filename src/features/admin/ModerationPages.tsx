@@ -36,15 +36,46 @@ function ContentView({ content, onClose }: { content: MapContent; onClose: () =>
           nodes: content.nodes.length,
           links: content.relations.length,
         })}
+        {content.pages && content.pages.length > 0 && (
+          <span> · {t('admin.maps.pagesCount', { count: content.pages.length })}</span>
+        )}
       </p>
-      <ul className="flex max-h-[60vh] flex-col gap-1 overflow-y-auto text-sm">
-        {tree.map(({ depth, node }) => (
-          <li key={node.id} style={{ paddingInlineStart: depth * 16 }} dir="auto">
-            <span className={depth < 2 ? 'font-bold' : 'font-semibold'}>{node.title}</span>
-            {node.summary && <span className="text-ink-muted"> — {node.summary}</span>}
-          </li>
-        ))}
-      </ul>
+      <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto text-sm">
+        <ul className="flex flex-col gap-1">
+          {tree.map(({ depth, node }) => (
+            <li key={node.id} style={{ paddingInlineStart: depth * 16 }} dir="auto">
+              <span className={depth < 2 ? 'font-bold' : 'font-semibold'}>{node.title}</span>
+              {node.summary && <span className="text-ink-muted"> — {node.summary}</span>}
+            </li>
+          ))}
+        </ul>
+        {content.pages && content.pages.length > 0 && (
+          <div className="border-t border-line-soft pt-3">
+            <h3 className="mb-1.5 text-xs font-bold tracking-wide text-ink-muted uppercase">
+              {t('pages.tree.title')}
+            </h3>
+            <ul className="flex flex-col gap-2">
+              {content.pages.map((pg) => (
+                <li key={pg.id} className="rounded border border-line-soft bg-surface-muted/60 px-2.5 py-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span dir="auto" className="font-semibold">
+                      {pg.title || t('pages.untitled')}
+                    </span>
+                    <span className="font-mono text-[11px] text-ink-muted">
+                      {pg.kind} · {t('pages.words', { count: pg.word_count })}
+                    </span>
+                  </div>
+                  {pg.body_text && (
+                    <p dir="auto" className="mt-0.5 line-clamp-2 text-xs text-ink-muted">
+                      {pg.body_text}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
     </Dialog>
   )
 }

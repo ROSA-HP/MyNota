@@ -1,4 +1,4 @@
-import { Network, X } from 'lucide-react'
+import { FileText, Network, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -226,6 +226,22 @@ export function CardEditor({
               >
                 <Network size={14} aria-hidden />
                 <span dir="auto">{place.title}</span>
+              </Link>
+            </>
+          ) : null}
+          {card.page_id ? (
+            <>
+              <span className="text-xs font-semibold text-ink-muted">
+                {t('deck.editor.fromPage')}
+              </span>
+              <Link
+                to={`/maps/${mapId}/pages/${card.page_id}${card.anchor ? `#${encodeURIComponent(card.anchor)}` : ''}`}
+                className="inline-flex items-center gap-1.5 font-semibold text-brand hover:underline"
+              >
+                <FileText size={14} aria-hidden />
+                <span dir="auto">
+                  {data.pageMap.get(card.page_id)?.title.trim() || t('pages.untitled')}
+                </span>
               </Link>
             </>
           ) : null}

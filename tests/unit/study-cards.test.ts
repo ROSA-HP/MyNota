@@ -110,6 +110,8 @@ const card = (id: string, node: string | null, extra: Partial<CardRow> = {}): Ca
   id,
   map_id: 'm',
   node_id: node,
+  page_id: null,
+  anchor: null,
   type: 'basic',
   front: 'Q',
   back: 'A',

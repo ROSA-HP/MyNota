@@ -10,11 +10,12 @@ import { supabase } from '@/lib/supabase'
 import { Highlight } from './highlight'
 import { resultHref, useSearch } from './searchStore'
 
-type Tab = 'all' | 'blocks' | 'cards' | 'sources'
-const TABS: Tab[] = ['all', 'blocks', 'cards', 'sources']
+type Tab = 'all' | 'blocks' | 'pages' | 'cards' | 'sources'
+const TABS: Tab[] = ['all', 'blocks', 'pages', 'cards', 'sources']
 const inTab = (r: SearchResultRow, tab: Tab) =>
   tab === 'all' ||
   (tab === 'blocks' && (r.kind === 'node' || r.kind === 'map')) ||
+  (tab === 'pages' && r.kind === 'page') ||
   (tab === 'cards' && r.kind === 'card') ||
   (tab === 'sources' && r.kind === 'source')
 
@@ -89,7 +90,7 @@ export function SearchPalette() {
     [state, short],
   )
   const counts = useMemo(() => {
-    const c: Record<Tab, number> = { all: rows.length, blocks: 0, cards: 0, sources: 0 }
+    const c: Record<Tab, number> = { all: rows.length, blocks: 0, pages: 0, cards: 0, sources: 0 }
     for (const r of rows) for (const k of TABS) if (k !== 'all' && inTab(r, k)) c[k] += 1
     return c
   }, [rows])
@@ -234,7 +235,7 @@ export function SearchPalette() {
                       const index = flat.indexOf(r)
                       return (
                         <button
-                          key={`${r.kind}:${r.card_id ?? r.node_id ?? ''}:${r.title}`}
+                          key={`${r.kind}:${r.card_id ?? r.page_id ?? r.node_id ?? ''}:${r.title}`}
                           id={`search-r-${index}`}
                           data-index={index}
                           type="button"

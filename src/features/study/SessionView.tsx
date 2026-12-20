@@ -1,4 +1,4 @@
-import { Network, Undo2, X } from 'lucide-react'
+import { FileText, Network, Undo2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -10,7 +10,7 @@ import { CardText } from './CardText'
 import { useDeck } from './deckStore'
 import { GRADES, interval, previewDue, type Rating } from './fsrs'
 import { useSession } from './sessionStore'
-import type { BlockPlace } from './useStudyData'
+import type { BlockPlace, StudyPageMeta } from './useStudyData'
 
 const RATING_TONE: Record<Rating, string> = {
   1: 'bg-danger-soft',
@@ -84,7 +84,15 @@ export function SessionHeader({
 }
 
 /** One card at a time: question, then answer and the four ratings. Keys, taps and swipes. */
-export function SessionView({ mapId, places }: { mapId: string; places: Map<string, BlockPlace> }) {
+export function SessionView({
+  mapId,
+  places,
+  pageMap,
+}: {
+  mapId: string
+  places: Map<string, BlockPlace>
+  pageMap?: Map<string, StudyPageMeta>
+}) {
   const { t } = useTranslation()
   const current = useSession((s) => s.current)
   const flipped = useSession((s) => s.flipped)
@@ -151,9 +159,21 @@ export function SessionView({ mapId, places }: { mapId: string; places: Map<stri
 
   if (!card || !faces) return null
   const place = card.node_id ? places.get(card.node_id) : undefined
+  const pageMeta = card.page_id ? pageMap?.get(card.page_id) : undefined
+  const headingMatch =
+    pageMeta && card.anchor
+      ? pageMeta.outline?.find((o) => o.uid === card.anchor)?.text
+      : undefined
+  const pageTitle = pageMeta ? pageMeta.title.trim() || t('pages.untitled') : null
   const where = place?.chapter
     ? t('study.chapter', { n: place.chapter.n, name: place.chapter.title })
-    : (place?.section ?? null)
+    : place?.section
+      ? place.section
+      : pageTitle
+        ? headingMatch
+          ? `${pageTitle} › ${headingMatch}`
+          : pageTitle
+        : null
   const state = STATE_KEY[memory?.state ?? 0]
 
   return (
@@ -229,6 +249,18 @@ export function SessionView({ mapId, places }: { mapId: string; places: Map<stri
                 <Network size={15} aria-hidden />
                 <span dir="auto">
                   {t('study.showOnMap')} · {place.title}
+                </span>
+              </Link>
+            )}
+            {card.page_id && (
+              <Link
+                to={`/maps/${mapId}/pages/${card.page_id}${card.anchor ? `#${encodeURIComponent(card.anchor)}` : ''}`}
+                className="inline-flex min-h-9 items-center gap-1.5 self-start text-sm font-semibold text-brand underline-offset-4 hover:underline pointer-coarse:min-h-11"
+              >
+                <FileText size={15} aria-hidden />
+                <span dir="auto">
+                  {t('study.showInPage')}
+                  {pageTitle ? ` · ${pageTitle}` : ''}
                 </span>
               </Link>
             )}

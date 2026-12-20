@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronRight, Download, Eye, Layers, PanelLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams } from 'react-router'
-import { Badge, IconButton, Logo, Spinner, buttonClasses } from '@/components/ui'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { Badge, IconButton, Logo, Spinner, buttonClasses, toast } from '@/components/ui'
 import { useAuth } from '@/features/auth/authStore'
 import { ExportDialog } from '@/features/export/ExportDialog'
 import { SearchButton, SearchPalette } from '@/features/search/SearchPalette'
@@ -16,9 +16,14 @@ import type { ChannelStatus, LiveMessage } from '@/features/workspace/live/trans
 import { dexieDocCache } from '@/features/workspace/live/docCache'
 import { supabaseDocStore } from '@/features/workspace/live/transport'
 import { useWorkspace } from '@/features/workspace/workspaceStore'
+import { useAppSettings } from '@/lib/appSettings'
 import { cn } from '@/lib/cn'
-import type { PageJsonContent, SubjectRow } from '@/lib/database.types'
+import type { PageJsonContent, PageRefKind, PageSettings, SubjectRow } from '@/lib/database.types'
 import { supabase } from '@/lib/supabase'
+import { usePreferences } from '@/features/settings/preferencesStore'
+import { formatLocalDateIso, openOrCreateDailyPage } from './daily/dailyPage'
+import { maybeSeedWelcomePage } from './onboarding/welcomePage'
+import { usePageCardSync } from './cards/usePageCardSync'
 import { getPageSchema } from './editor/extensions'
 import { LivePage } from './live/livePage'
 import { pageDocToJson } from './live/pageDoc'
@@ -95,10 +100,16 @@ function StudyLinkButton({ mapId }: { mapId: string }) {
 }
 
 export function PagesRoute() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { mapId = '', pageId: urlPageId } = useParams()
+  const location = useLocation()
   const navigate = useNavigate()
+  const scrollUid = location.hash ? decodeURIComponent(location.hash.slice(1)) : null
   const userId = useAuth((s) => s.session?.user.id)
+  const profileCreatedAt = useAuth((s) => s.profile?.created_at)
+  const pagesEnabled = useAppSettings((s) => s.pagesEnabled)
+  const pagesSettingsLoaded = useAppSettings((s) => s.loaded)
+  const loadAppSettings = useAppSettings((s) => s.load)
 
   const wsStatus = useWorkspace((s) => s.status)
   const wsMap = useWorkspace((s) => s.map)
@@ -129,6 +140,8 @@ export function PagesRoute() {
   const [tooLargeNotice, setTooLargeNotice] = useState(false)
   const [seenOpenId, setSeenOpenId] = useState<string | null>(null)
   const [dismissedDeletedId, setDismissedDeletedId] = useState<string | null>(null)
+  const [syncJson, setSyncJson] = useState<PageJsonContent | null>(null)
+  const cardSyntaxEnabled = usePreferences((s) => s.cardSyntax)
 
   const channelRef = useRef<PagesChannel | null>(null)
   const channelStatusRef = useRef<ChannelStatus>('connecting')
@@ -136,8 +149,14 @@ export function PagesRoute() {
   const titleRef = useRef('')
   const lastJsonRef = useRef<PageJsonContent | null>(null)
 
+  const welcomeCheckedRef = useRef<string | null>(null)
+
   useDeckSync(mapId)
   useLivePresence(mapId, userId, urlPageId ?? null)
+
+  useEffect(() => {
+    void loadAppSettings()
+  }, [loadAppSettings])
 
   // Load workspace map + role metadata.
   useEffect(() => {
@@ -149,6 +168,35 @@ export function PagesRoute() {
     if (!userId || !mapId || wsStatus !== 'ready') return
     void loadPages(mapId, userId, canEdit)
   }, [mapId, userId, wsStatus, loadPages, canEdit])
+
+  useEffect(() => {
+    if (!mapId || pagesStatus !== 'ready' || wsStatus !== 'ready') return
+    if (welcomeCheckedRef.current === mapId) return
+    welcomeCheckedRef.current = mapId
+    const rawLang = i18n.language?.slice(0, 2)
+    const lang: 'en' | 'ar' | 'de' = rawLang === 'ar' || rawLang === 'de' ? rawLang : 'en'
+    void maybeSeedWelcomePage({
+      mapId,
+      canEdit,
+      pagesEnabled,
+      profileCreatedAt,
+      lang,
+    }).then((created) => {
+      if (created && !urlPageId) {
+        navigate(`/maps/${mapId}/pages/${created.id}`, { replace: true })
+      }
+    })
+  }, [
+    mapId,
+    pagesStatus,
+    wsStatus,
+    canEdit,
+    pagesEnabled,
+    profileCreatedAt,
+    i18n.language,
+    urlPageId,
+    navigate,
+  ])
 
   useEffect(() => {
     setStoreCanEdit(canEdit)
@@ -197,6 +245,14 @@ export function PagesRoute() {
     const row = pages[urlPageId]
     return row && row.kind !== 'folder' ? row : null
   }, [pages, urlPageId])
+
+  usePageCardSync({
+    pageId: activePage?.id ?? null,
+    contentJson: syncJson ?? activePage?.content_json ?? null,
+    canEdit,
+    enabled: cardSyntaxEnabled,
+    isSketch: activePage?.kind === 'sketch',
+  })
 
   useEffect(() => {
     if (pagesStatus !== 'ready') return
@@ -265,6 +321,23 @@ export function PagesRoute() {
                   }
                 })
               }
+            }
+          }
+          if (
+            meta.settings &&
+            typeof meta.settings === 'object' &&
+            origin !== 'mynota:page:cache'
+          ) {
+            const cur = usePagesStore.getState().pages[target.id]
+            const incoming = meta.settings
+            if (cur && JSON.stringify(cur.settings) !== JSON.stringify(incoming)) {
+              usePagesStore.setState((s) => {
+                const existing = s.pages[target.id]
+                if (!existing) return s
+                return {
+                  pages: { ...s.pages, [target.id]: { ...existing, settings: incoming } },
+                }
+              })
             }
           }
         },
@@ -338,11 +411,23 @@ export function PagesRoute() {
   }, [flushSnapshot, refreshPages])
 
   const handleSelectPage = useCallback(
-    (nextId: string) => {
+    (nextId: string, blockUid?: string) => {
       setDismissedDeletedId(null)
-      navigate(`/maps/${mapId}/pages/${nextId}`)
+      const hash = blockUid ? `#${encodeURIComponent(blockUid)}` : ''
+      navigate(`/maps/${mapId}/pages/${nextId}${hash}`)
     },
     [mapId, navigate],
+  )
+
+  const handleOpenRef = useCallback(
+    (kind: PageRefKind, id: string, uid?: string) => {
+      if (kind === 'node') {
+        navigate(`/maps/${mapId}?node=${encodeURIComponent(id)}`)
+      } else {
+        handleSelectPage(id, uid)
+      }
+    },
+    [mapId, navigate, handleSelectPage],
   )
 
   const handleTitleChange = useCallback(
@@ -368,6 +453,7 @@ export function PagesRoute() {
     (json: PageJsonContent) => {
       if (!activePage || !canEdit) return
       lastJsonRef.current = json
+      setSyncJson(json)
       setLiveWords(countWords(extractBodyText(json)))
       scheduleSnapshot({
         id: activePage.id,
@@ -376,6 +462,16 @@ export function PagesRoute() {
       })
     },
     [activePage, canEdit, scheduleSnapshot],
+  )
+
+  const handleUpdateSettings = useCallback(
+    (patch: Partial<PageSettings>) => {
+      if (!activePage || !canEdit) return
+      const nextSettings: PageSettings = { ...activePage.settings, ...patch }
+      livePageRef.current?.writeMeta({ settings: nextSettings })
+      void usePagesStore.getState().updateSettings(activePage.id, patch)
+    },
+    [activePage, canEdit],
   )
 
   const handleCreateFirstPage = useCallback(async () => {
@@ -389,6 +485,41 @@ export function PagesRoute() {
     if (firstLeaf) navigate(`/maps/${mapId}/pages/${firstLeaf}`, { replace: true })
     else navigate(`/maps/${mapId}/pages`, { replace: true })
   }, [firstLeaf, mapId, navigate, urlPageId])
+
+  const handleRestoreSnapshot = useCallback(() => {
+    if (!activePage || !canEdit || !livePageRef.current) return
+    const ok = livePageRef.current.restoreFromSnapshot(activePage)
+    if (ok) {
+      toast(t('pages.recovery.restored'), 'success')
+    } else {
+      toast(t('pages.recovery.nothingToRestore'), 'info')
+    }
+  }, [activePage, canEdit, t])
+
+  const handleOpenDate = useCallback(
+    async (dateIso?: string) => {
+      if (!mapId) return
+      const targetIso = dateIso && /^\d{4}-\d{2}-\d{2}$/.test(dateIso) ? dateIso : formatLocalDateIso()
+      const rawLang = i18n.language?.slice(0, 2)
+      const lang: 'en' | 'ar' | 'de' = rawLang === 'ar' || rawLang === 'de' ? rawLang : 'en'
+      const page = await openOrCreateDailyPage({
+        mapId,
+        dateIso: targetIso,
+        lang,
+        folderTitle: t('pages.daily.folder'),
+        noteHeading: t('pages.daily.notesHeading'),
+        tasksHeading: t('pages.daily.tasksHeading'),
+      })
+      if (page) {
+        handleSelectPage(page.id)
+      } else if (!canEdit) {
+        toast(t('pages.daily.notCreatedReadOnly'), 'info')
+      } else {
+        toast(t('pages.tree.actionFailed'), 'danger')
+      }
+    },
+    [mapId, i18n.language, t, handleSelectPage, canEdit],
+  )
 
   if (wsStatus === 'loading' || wsStatus === 'idle' || (pagesStatus === 'loading' && !pageList.length)) {
     return (
@@ -416,6 +547,22 @@ export function PagesRoute() {
     )
   }
 
+  if (pagesSettingsLoaded && !pagesEnabled) {
+    return (
+      <main
+        id="main"
+        className="paper-dots flex h-dvh flex-col items-center justify-center gap-5 p-6 text-center"
+      >
+        <Logo />
+        <h1 className="text-2xl font-bold">{t('pages.disabledTitle')}</h1>
+        <p className="max-w-md text-ink-muted">{t('pages.disabledBody')}</p>
+        <Link to={`/maps/${mapId}`} className={buttonClasses({})}>
+          {t('pages.backToMap')}
+        </Link>
+      </main>
+    )
+  }
+
   const fragment = liveInstance ? liveInstance.doc.getXmlFragment('content') : null
   const displayTitle = activePage
     ? liveInstance
@@ -426,7 +573,7 @@ export function PagesRoute() {
 
   return (
     <div className="flex h-dvh flex-col bg-paper text-ink">
-      <header className="z-20 flex h-[60px] shrink-0 items-center gap-1.5 border-b-2 border-line bg-surface px-2.5 sm:gap-2.5 sm:px-4 max-sm:overflow-x-auto max-sm:[scrollbar-width:none]">
+      <header className="mynota-print-hide z-20 flex h-[60px] shrink-0 items-center gap-1.5 border-b-2 border-line bg-surface px-2.5 sm:gap-2.5 sm:px-4 max-sm:overflow-x-auto max-sm:[scrollbar-width:none]">
         <IconButton
           label={t('pages.tree.title')}
           className="lg:hidden"
@@ -505,19 +652,26 @@ export function PagesRoute() {
         canEdit={canEdit}
         hasAnyPages={pageList.some((p) => p.kind !== 'folder')}
         fragment={fragment}
+        yDoc={liveInstance?.doc ?? null}
         staticContent={activePage?.content_json ?? null}
         drawerOpen={drawerOpen}
+        scrollUid={scrollUid}
         onDrawerOpenChange={setDrawerOpen}
         onSelectPage={handleSelectPage}
+        onOpenRef={handleOpenRef}
+        onOpenToday={() => void handleOpenDate()}
+        onOpenDate={(iso) => void handleOpenDate(iso)}
         onTitleChange={handleTitleChange}
         onTitleBlur={handleTitleBlur}
         onJsonChange={handleJsonChange}
+        onUpdateSettings={handleUpdateSettings}
         onCreateFirstPage={() => void handleCreateFirstPage()}
         onOpenFirstPage={handleOpenFirstPage}
         recoveredNotice={recoveredNotice}
         tooLargeNotice={tooLargeNotice}
         deletedNotice={deletedNotice}
         onDismissDeleted={() => setDismissedDeletedId(urlPageId ?? null)}
+        onRestoreSnapshot={handleRestoreSnapshot}
       />
 
       <SearchPalette />

@@ -44,7 +44,9 @@ export function getStoredLanguage(): Language | null {
 export const DEFAULT_LANGUAGE: Language = 'en'
 
 const darkQuery = (): MediaQueryList | null =>
-  typeof window === 'undefined' ? null : window.matchMedia('(prefers-color-scheme: dark)')
+  typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+    ? null
+    : window.matchMedia('(prefers-color-scheme: dark)')
 
 export function resolveTheme(theme: Theme): 'light' | 'dark' {
   if (theme !== 'system') return theme
@@ -83,4 +85,86 @@ export function applyLanguage(lang: Language): void {
   const root = document.documentElement
   root.lang = lang
   root.dir = isRtl(lang) ? 'rtl' : 'ltr'
+}
+
+const SMART_SYMBOLS_KEY = 'mynota.notes.smartSymbols'
+const ARROW_FLIP_KEY = 'mynota.notes.arrowFlip'
+const STYLUS_ONLY_KEY = 'mynota.notes.stylusOnly'
+const SNAP_SHAPES_KEY = 'mynota.notes.snapShapes'
+const DEFAULT_PEN_SIZE_KEY = 'mynota.notes.defaultPenSize'
+const AUTO_PEN_TOOLBAR_KEY = 'mynota.notes.autoPenToolbar'
+const CARD_SYNTAX_KEY = 'mynota.notes.cardSyntax'
+const DEFAULT_LOOK_KEY = 'mynota.notes.defaultLook'
+const SPELLCHECK_LANG_KEY = 'mynota.notes.spellcheckLang'
+
+export type ArrowFlipPref = 'auto' | 'off'
+export const ArrowFlipSchema = z.enum(['auto', 'off'])
+
+export type SpellcheckLangPref = '' | 'en' | 'ar' | 'de'
+export const SpellcheckLangSchema = z.enum(['', 'en', 'ar', 'de'])
+
+export interface NotesPreferences {
+  smartSymbols: boolean
+  arrowFlip: ArrowFlipPref
+  stylusOnly: boolean
+  snapShapes: boolean
+  defaultPenSize: number
+  autoPenToolbar: boolean
+  cardSyntax: boolean
+  defaultLook: string
+  spellcheckLang: SpellcheckLangPref
+}
+
+export function getStoredNotesPreferences(): NotesPreferences {
+  const rawSmart = read(SMART_SYMBOLS_KEY)
+  const rawFlip = read(ARROW_FLIP_KEY)
+  const flipParsed = ArrowFlipSchema.safeParse(rawFlip)
+  const rawSize = Number(read(DEFAULT_PEN_SIZE_KEY))
+  const defaultPenSize = rawSize === 2 || rawSize === 4 || rawSize === 7 ? rawSize : 4
+  const rawLook = read(DEFAULT_LOOK_KEY) ?? ''
+  const rawSpell = read(SPELLCHECK_LANG_KEY) ?? ''
+  const spellParsed = SpellcheckLangSchema.safeParse(rawSpell)
+  return {
+    smartSymbols: rawSmart === 'false' ? false : true,
+    arrowFlip: flipParsed.success ? flipParsed.data : 'auto',
+    stylusOnly: read(STYLUS_ONLY_KEY) === 'true',
+    snapShapes: read(SNAP_SHAPES_KEY) === 'false' ? false : true,
+    defaultPenSize,
+    autoPenToolbar: read(AUTO_PEN_TOOLBAR_KEY) === 'false' ? false : true,
+    cardSyntax: read(CARD_SYNTAX_KEY) === 'false' ? false : true,
+    defaultLook: rawLook.slice(0, 40),
+    spellcheckLang: spellParsed.success ? spellParsed.data : '',
+  }
+}
+
+export function saveStoredNotesPreferences(next: Partial<NotesPreferences>): NotesPreferences {
+  const cur = getStoredNotesPreferences()
+  const spellParsed =
+    next.spellcheckLang !== undefined ? SpellcheckLangSchema.safeParse(next.spellcheckLang) : null
+  const merged: NotesPreferences = {
+    smartSymbols: typeof next.smartSymbols === 'boolean' ? next.smartSymbols : cur.smartSymbols,
+    arrowFlip: next.arrowFlip === 'off' || next.arrowFlip === 'auto' ? next.arrowFlip : cur.arrowFlip,
+    stylusOnly: typeof next.stylusOnly === 'boolean' ? next.stylusOnly : cur.stylusOnly,
+    snapShapes: typeof next.snapShapes === 'boolean' ? next.snapShapes : cur.snapShapes,
+    defaultPenSize:
+      next.defaultPenSize === 2 || next.defaultPenSize === 4 || next.defaultPenSize === 7
+        ? next.defaultPenSize
+        : cur.defaultPenSize,
+    autoPenToolbar:
+      typeof next.autoPenToolbar === 'boolean' ? next.autoPenToolbar : cur.autoPenToolbar,
+    cardSyntax: typeof next.cardSyntax === 'boolean' ? next.cardSyntax : cur.cardSyntax,
+    defaultLook:
+      typeof next.defaultLook === 'string' ? next.defaultLook.slice(0, 40) : cur.defaultLook,
+    spellcheckLang: spellParsed?.success ? spellParsed.data : cur.spellcheckLang,
+  }
+  write(SMART_SYMBOLS_KEY, String(merged.smartSymbols))
+  write(ARROW_FLIP_KEY, merged.arrowFlip)
+  write(STYLUS_ONLY_KEY, String(merged.stylusOnly))
+  write(SNAP_SHAPES_KEY, String(merged.snapShapes))
+  write(DEFAULT_PEN_SIZE_KEY, String(merged.defaultPenSize))
+  write(AUTO_PEN_TOOLBAR_KEY, String(merged.autoPenToolbar))
+  write(CARD_SYNTAX_KEY, String(merged.cardSyntax))
+  write(DEFAULT_LOOK_KEY, merged.defaultLook)
+  write(SPELLCHECK_LANG_KEY, merged.spellcheckLang)
+  return merged
 }

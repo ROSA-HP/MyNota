@@ -3,9 +3,10 @@ import { newId } from '@/ai/pipeline/convert'
 import type { CardProgressRow, CardRow, NodeRow } from '@/lib/database.types'
 import { supabase } from '@/lib/supabase'
 import { missingCards, type CardDraft } from './autoCards'
+import { diffPageCards, type PageCardDraft } from '../pages/cards/pageCardDrafts'
 
 export const CARD_COLUMNS =
-  'id, map_id, node_id, type, front, back, languages, origin, source_key, suspended, created_by, created_at, updated_at'
+  'id, map_id, node_id, page_id, anchor, type, front, back, languages, origin, source_key, suspended, created_by, created_at, updated_at'
 export const PROGRESS_COLUMNS =
   'card_id, user_id, map_id, due, stability, difficulty, elapsed_days, scheduled_days, learning_steps, reps, lapses, state, last_review, updated_at'
 
@@ -21,6 +22,8 @@ interface DeckState {
   load: (mapId: string) => Promise<void>
   /** Makes the cards that the map's blocks call for and that do not exist yet. Editors only. */
   syncMade: (nodes: NodeRow[]) => Promise<number>
+  /** Syncs flashcards parsed from one page (editors/owners only). */
+  syncPageCards: (pageId: string, drafts: PageCardDraft[]) => Promise<number>
   /** Adds made cards (from the AI's "make cards"); returns how many were saved. */
   addDrafts: (drafts: CardDraft[]) => Promise<number>
   addCard: (card: Pick<CardRow, 'type' | 'front' | 'back'> & Partial<CardRow>) => Promise<CardRow>
@@ -50,6 +53,8 @@ async function insertDrafts(mapId: string, drafts: CardDraft[], get: Get, set: S
     ...d,
     id: newId(),
     map_id: mapId,
+    page_id: null,
+    anchor: null,
     suspended: false,
     created_by: null,
     created_at: now,
@@ -63,6 +68,8 @@ async function insertDrafts(mapId: string, drafts: CardDraft[], get: Get, set: S
         id: r.id,
         map_id: r.map_id,
         node_id: r.node_id,
+        page_id: r.page_id,
+        anchor: r.anchor,
         type: r.type,
         front: r.front,
         back: r.back,
@@ -121,6 +128,89 @@ export const useDeck = create<DeckState>((set, get) => ({
     }
   },
 
+  syncPageCards: async (pageId, drafts) => {
+    const { mapId, status } = get()
+    if (!mapId || status !== 'ready') return 0
+    const existing = Object.values(get().cards).filter((c) => c.page_id === pageId)
+    const diff = diffPageCards(drafts, existing)
+    let changed = 0
+    const now = new Date().toISOString()
+
+    if (diff.insert.length > 0) {
+      const rows: CardRow[] = diff.insert.map((d) => ({
+        id: newId(),
+        map_id: mapId,
+        node_id: null,
+        page_id: d.page_id,
+        anchor: d.anchor,
+        type: d.type,
+        front: d.front,
+        back: d.back,
+        languages: d.languages,
+        origin: d.origin,
+        source_key: d.source_key,
+        suspended: d.suspended,
+        created_by: null,
+        created_at: now,
+        updated_at: now,
+      }))
+      for (let i = 0; i < rows.length; i += 100) {
+        const chunk = rows.slice(i, i + 100)
+        const { error } = await supabase.from('cards').insert(
+          chunk.map((r) => ({
+            id: r.id,
+            map_id: r.map_id,
+            node_id: null,
+            page_id: r.page_id,
+            anchor: r.anchor,
+            type: r.type,
+            front: r.front,
+            back: r.back,
+            languages: r.languages,
+            origin: r.origin,
+            source_key: r.source_key,
+            suspended: r.suspended,
+          })),
+        )
+        if (error && error.code !== '23505') throw error
+        if (!error) {
+          changed += chunk.length
+          if (get().mapId === mapId) {
+            set({ cards: { ...get().cards, ...Object.fromEntries(chunk.map((c) => [c.id, c])) } })
+          }
+        }
+      }
+    }
+
+    for (const u of diff.update) {
+      const cur = get().cards[u.id]
+      if (!cur) continue
+      const { error } = await supabase.from('cards').update(u.patch).eq('id', u.id)
+      if (!error) {
+        changed += 1
+        set({ cards: { ...get().cards, [u.id]: { ...cur, ...u.patch, updated_at: now } } })
+      }
+    }
+
+    if (diff.suspend.length > 0) {
+      const { error } = await supabase
+        .from('cards')
+        .update({ suspended: true })
+        .in('id', diff.suspend)
+      if (!error) {
+        changed += diff.suspend.length
+        const next = { ...get().cards }
+        for (const id of diff.suspend) {
+          const cur = next[id]
+          if (cur) next[id] = { ...cur, suspended: true, updated_at: now }
+        }
+        set({ cards: next })
+      }
+    }
+
+    return changed
+  },
+
   addDrafts: async (drafts) => {
     const { mapId } = get()
     if (!mapId || !drafts.length) return 0
@@ -135,6 +225,8 @@ export const useDeck = create<DeckState>((set, get) => ({
       id: newId(),
       map_id: mapId,
       node_id: null,
+      page_id: null,
+      anchor: null,
       languages: [],
       origin: 'manual',
       source_key: null,
@@ -148,6 +240,8 @@ export const useDeck = create<DeckState>((set, get) => ({
       id: row.id,
       map_id: row.map_id,
       node_id: row.node_id,
+      page_id: row.page_id,
+      anchor: row.anchor,
       type: row.type,
       front: row.front,
       back: row.back,

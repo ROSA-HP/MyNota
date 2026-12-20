@@ -8,7 +8,10 @@ access to the Supabase project or the hosting account.
 
 - [ ] Apply the missing migrations in order (`docs/migrations.md`; check with
       `supabase/check_migrations.sql`): 11 live documents, 12 admin, 13 limits and sign-ins,
-      14 error reports.
+      14 error reports, plus Pages migrations (`20261105090000_pages.sql`,
+      `20261221090000_page_node_links_and_templates.sql`,
+      `20261222090000_pages_search_admin_feature.sql`).
+- [ ] Verify `features.pages` toggle in Admin › System enables/disables Pages across navigation, direct routes, and search.
 - [ ] Realtime › Settings: turn off "Allow public access" (after migration 11).
 - [ ] Authentication › Hooks › Password verification attempt → `public.hook_password_attempt`.
 - [ ] Authentication: access token (JWT) expiry 900 seconds (removed members stop receiving live

@@ -4,6 +4,8 @@ import { Alert, Button, Dialog, SelectField, toast } from '@/components/ui'
 import { useDeck } from '@/features/study/deckStore'
 import { useWorkspace } from '@/features/workspace/workspaceStore'
 import { cn } from '@/lib/cn'
+import { buildPageMarkdownWithTitle, collectPagesForScope } from '@/features/pages/export/pageExport'
+import { usePagesStore } from '@/features/pages/pagesStore'
 import type { RelationRow } from '@/lib/database.types'
 import { download, fileName } from './download'
 import { buildVectorMindMapPages, type VectorMapPageData } from './mindmapSvg'
@@ -37,6 +39,7 @@ interface ExportOpts {
   aiTags: boolean
   answersAtEnd: boolean
   light: boolean
+  includePages: boolean
 }
 
 function formatExportDate(lang: string): string {
@@ -76,7 +79,11 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
     aiTags: true,
     answersAtEnd: false,
     light: true,
+    includePages: false,
   })
+  const pagesStoreMap = usePagesStore((s) => s.pages)
+  const pagesMapId = usePagesStore((s) => s.mapId)
+  const hasLoadedPages = pagesMapId === map?.id && Object.values(pagesStoreMap).some((p) => p.kind !== 'folder')
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<string | null>(null)
   const [progressPct, setProgressPct] = useState<number | null>(null)
@@ -353,10 +360,19 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
 
       const dateLabel = formatExportDate(i18n.language)
       if (format === 'md') {
-        const text = toMarkdown(items, {
+        let text = toMarkdown(items, {
           cards: t('ws.cards.title'),
           source: t('export.madeWith', { date: dateLabel }),
         })
+        if (opts.includePages && hasLoadedPages) {
+          const leafPages = collectPagesForScope(pagesStoreMap, null, 'all')
+          if (leafPages.length > 0) {
+            const pagesSection = leafPages
+              .map((pg) => buildPageMarkdownWithTitle(pg, pg.content_json))
+              .join('\n\n---\n\n')
+            text = `${text}\n\n---\n\n# ${t('pages.tree.title')}\n\n${pagesSection}`
+          }
+        }
         download(fileName(title, 'md'), new Blob([text], { type: 'text/markdown;charset=utf-8' }))
         toast(t('export.done'), 'success')
         return onClose()
@@ -871,6 +887,11 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
                 'light',
                 t('export.opts.light'),
                 format === 'png' || (format === 'pdf' && preset !== 'cards'),
+              )}
+              {check(
+                'includePages',
+                t('pages.export.includeInMapMd'),
+                format === 'md' && hasLoadedPages,
               )}
             </div>
 

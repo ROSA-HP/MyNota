@@ -39,6 +39,7 @@ export function CardBrowser({ mapId, data }: { mapId: string; data: StudyData })
   const groups = useMemo(() => deckGroups(data.nodes), [data.nodes])
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState('all')
+  const [pageFilter, setPageFilter] = useState('all')
   const [type, setType] = useState<'all' | CardType>('all')
   const [filter, setFilter] = useState<Filter>('all')
   const [params] = useSearchParams()
@@ -67,9 +68,17 @@ export function CardBrowser({ mapId, data }: { mapId: string; data: StudyData })
   const dueCount = visible.filter(isDue).length
   const strugglingCount = visible.filter(isStruggling).length
   const scope = groups.find((g) => g.id === group)
+  const pageOptions = useMemo(
+    () =>
+      data.pages.filter(
+        (p) => p.kind !== 'folder' && visible.some((c) => c.page_id === p.id),
+      ),
+    [data.pages, visible],
+  )
   const shown = visible.filter(
     (c) =>
       (!scope || (c.node_id !== null && scope.blocks.has(c.node_id))) &&
+      (pageFilter === 'all' || c.page_id === pageFilter) &&
       (type === 'all' || c.type === type) &&
       (filter === 'all' || (filter === 'due' ? isDue(c) : isStruggling(c))) &&
       (!query || matchesQuery(`${c.front} ${c.back}`, query)),
@@ -119,6 +128,21 @@ export function CardBrowser({ mapId, data }: { mapId: string; data: StudyData })
                 label: data.type === 'book' ? t('deck.allChapters') : t('deck.allSections'),
               },
               ...groups.map((g) => ({ value: g.id, label: `${g.n} · ${g.title}` })),
+            ]}
+          />
+        )}
+        {pageOptions.length > 0 && (
+          <SelectField
+            label={<span className="sr-only">{t('deck.byPage')}</span>}
+            className="w-48"
+            value={pageFilter}
+            onChange={(e) => setPageFilter(e.target.value)}
+            options={[
+              { value: 'all', label: t('deck.allPages') },
+              ...pageOptions.map((p) => ({
+                value: p.id,
+                label: p.title.trim() || t('pages.untitled'),
+              })),
             ]}
           />
         )}

@@ -25,6 +25,7 @@ import {
   type PageDocMeta,
 } from './pageDoc'
 import type { PagesChannel, PagesChannelFactory } from './pagesTransport'
+import { touchPageCacheLru } from '../pageCacheLru'
 
 export const PAGE_SEND_DELAY_MS = 150
 export const PAGE_SAVE_DELAY_MS = 800
@@ -146,6 +147,25 @@ export class LivePage {
         (s) => this.setStatus(s),
       )
     }
+    if (this.deps.cache) {
+      void touchPageCacheLru(this.userId, this.mapId, this.pageId)
+    }
+  }
+
+  /**
+   * Rebuilds the live Yjs fragment from a saved Postgres snapshot (`content_json` + `meta`),
+   * queuing the update to sync peers & persist when `canEdit` is true.
+   */
+  restoreFromSnapshot(row: PageRow): boolean {
+    if (!this.canEdit || this.closed || !this.deps.schema) return false
+    if (!hasMeaningfulContent(row.content_json) && !row.title.trim()) return false
+    const schema = this.deps.schema
+    this.doc.transact(() => {
+      const frag = this.doc.getXmlFragment('content')
+      if (frag.length > 0) frag.delete(0, frag.length)
+      seedPageDocFromRow(this.doc, schema, row)
+    }, PAGE_LOCAL)
+    return true
   }
 
   writeMeta(patch: Partial<Pick<PageRow, 'title' | 'icon' | 'settings'>>): void {

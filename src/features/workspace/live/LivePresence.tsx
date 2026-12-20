@@ -56,6 +56,7 @@ export function useLivePresence(
         if (here.some((h) => !known[h.userId])) loadPeople()
       },
       onCursor: (move) => usePresence.getState().moveCursor(move),
+      onPageCursor: (move) => usePresence.getState().movePageCursor(move),
     })
     store.setLink(link)
     link.setPage(pageIdRef.current ?? null)

@@ -154,7 +154,7 @@ export default defineConfig(({ mode }) => ({
             // Loaded only when a student opens the Pages view.
             {
               name: 'tiptap',
-              test: /node_modules[\\/](@tiptap|prosemirror-[^\\/]+|orderedmap|rope-sequence|w3c-keyname|linkifyjs)[\\/]/,
+              test: /node_modules[\\/](@tiptap|prosemirror-[^\\/]+|orderedmap|rope-sequence|w3c-keyname|linkifyjs|lowlight|highlight\.js|@floating-ui)[\\/]/,
               includeDependenciesRecursively: false,
             },
             { name: 'vendor', test: /node_modules[\\/]/ },

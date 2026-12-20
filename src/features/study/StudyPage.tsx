@@ -22,8 +22,28 @@ interface Empty {
 /** How many cards "Practice anyway" takes when nothing is due. */
 const PRACTICE_SIZE = 20
 
-function inScope(c: CardRow, scope: Set<string> | null) {
-  return !c.suspended && (!scope || (c.node_id !== null && scope.has(c.node_id)))
+function inScope(c: CardRow, scope: Set<string> | null, pageIds: Set<string> | null) {
+  if (c.suspended) return false
+  if (scope && (!c.node_id || !scope.has(c.node_id))) return false
+  if (pageIds && (!c.page_id || !pageIds.has(c.page_id))) return false
+  return true
+}
+
+function pagesUnderFolder(data: StudyData, folderId: string): Set<string> {
+  const kids = new Map<string, string[]>()
+  for (const p of data.pages) {
+    if (!p.parent_id) continue
+    kids.set(p.parent_id, [...(kids.get(p.parent_id) ?? []), p.id])
+  }
+  const out = new Set<string>()
+  const stack = [folderId]
+  while (stack.length) {
+    const id = stack.pop() as string
+    const meta = data.pageMap.get(id)
+    if (meta && meta.kind !== 'folder') out.add(id)
+    stack.push(...(kids.get(id) ?? []))
+  }
+  return out
 }
 
 /** The blocks under a chapter (or any node), for studying one chapter. */
@@ -81,12 +101,21 @@ function Study({ mapId, data }: { mapId: string; data: StudyData }) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const userId = useAuth((s) => s.session?.user.id) ?? ''
-  // ?chapter= (a chapter or section) or ?block= (one block and the blocks under it).
+  // ?chapter= (a chapter or section), ?block=, ?page=, or ?folder=.
   const chapterId = params.get('chapter') ?? params.get('block')
+  const pageParam = params.get('page')
+  const folderParam = params.get('folder')
   const dueOnly = params.get('due') === '1'
   const practiceAll = params.get('practice') === '1'
   const chapter = chapterId ? data.nodes.find((n) => n.id === chapterId) : undefined
+  const scopedPage = pageParam ? data.pageMap.get(pageParam) : undefined
+  const scopedFolder = folderParam ? data.pageMap.get(folderParam) : undefined
   const [scope] = useState(() => (chapter ? blocksUnder(data, chapter.id) : null))
+  const [pageIds] = useState<Set<string> | null>(() => {
+    if (pageParam) return new Set([pageParam])
+    if (folderParam) return pagesUnderFolder(data, folderParam)
+    return null
+  })
   const started = useSession((s) => s.mapId === mapId)
   const finished = useSession((s) => s.finished)
   const answered = useSession((s) => s.history.length)
@@ -94,7 +123,7 @@ function Study({ mapId, data }: { mapId: string; data: StudyData }) {
 
   const ordered = () =>
     Object.values(useDeck.getState().cards)
-      .filter((c) => inScope(c, scope))
+      .filter((c) => inScope(c, scope, pageIds))
       .sort(
         (a, b) =>
           (data.order.get(a.node_id ?? '') ?? Infinity) -
@@ -162,9 +191,13 @@ function Study({ mapId, data }: { mapId: string; data: StudyData }) {
     ? t('study.scopePractice')
     : dueOnly
       ? t('study.scopeDue')
-      : chapter
-        ? t('study.scopeChapter', { name: chapter.title })
-        : t('study.scopeAll')
+      : scopedPage
+        ? scopedPage.title.trim() || t('pages.untitled')
+        : scopedFolder
+          ? scopedFolder.title.trim() || t('pages.untitled')
+          : chapter
+            ? t('study.scopeChapter', { name: chapter.title })
+            : t('study.scopeAll')
 
   if (empty) {
     const next = emptyState?.next
@@ -237,7 +270,7 @@ function Study({ mapId, data }: { mapId: string; data: StudyData }) {
       {finished ? (
         <Summary mapId={mapId} title={data.title} onPractice={startPractice} />
       ) : (
-        <SessionView mapId={mapId} places={data.places} />
+        <SessionView mapId={mapId} places={data.places} pageMap={data.pageMap} />
       )}
     </Frame>
   )

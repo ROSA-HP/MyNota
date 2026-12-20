@@ -220,6 +220,75 @@ export function DeckOverview({
           </div>
         </section>
       )}
+      {data.pages.filter((p) => p.kind !== 'folder' && list.some((c) => c.page_id === p.id)).length > 0 && (
+        <section aria-labelledby="by-page" className="flex flex-col gap-3">
+          <h2 id="by-page" className="text-lg font-bold">
+            {t('deck.byPage')}
+          </h2>
+          <div className="overflow-x-auto rounded-neo-lg border-2 border-line bg-surface">
+            <table className="w-full min-w-[520px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b-2 border-line text-start text-ink-muted">
+                  <th scope="col" className="px-4 py-2.5 text-start font-semibold">
+                    {t('pages.untitled')}
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-start font-semibold">
+                    {t('deck.col.progress')}
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-end font-semibold">
+                    {t('deck.col.due')}
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-end font-semibold">
+                    {t('deck.col.new')}
+                  </th>
+                  <th scope="col" className="px-4 py-2.5">
+                    <span className="sr-only">{t('deck.col.actions')}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.pages
+                  .filter((p) => p.kind !== 'folder')
+                  .map((p) => {
+                    const pCards = list.filter((x) => x.page_id === p.id)
+                    if (!pCards.length) return null
+                    const c = deckCounts(pCards, progress, now)
+                    return (
+                      <tr key={p.id} className="border-b-2 border-line-soft last:border-b-0">
+                        <td className="px-4 py-3 font-semibold">
+                          <span dir="auto">{p.title.trim() || t('pages.untitled')}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <MasteryBar
+                            className="max-w-56"
+                            mastered={c.mastered}
+                            learning={c.learning}
+                            fresh={c.newCards}
+                            label={t('deck.barLabel', {
+                              mastered: c.mastered,
+                              learning: c.learning,
+                              fresh: c.newCards,
+                            })}
+                          />
+                        </td>
+                        <td className="px-4 py-3 text-end tabular-nums">{c.due}</td>
+                        <td className="px-4 py-3 text-end tabular-nums">{c.newCards}</td>
+                        <td className="px-4 py-3 text-end">
+                          <Link
+                            to={`/maps/${mapId}/study?page=${encodeURIComponent(p.id)}`}
+                            className={buttonClasses({ variant: 'secondary', size: 'sm' })}
+                          >
+                            {t('ws.study')}
+                          </Link>
+                        </td>
+                      </tr>
+                    )
+                  })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       <p className="max-w-3xl text-sm text-ink-muted">{t('deck.footnote')}</p>
     </div>
   )

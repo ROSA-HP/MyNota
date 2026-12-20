@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge, Button, IconButton } from '@/components/ui'
 import { RichMathText } from '@/components/ui/MathFormula'
 import { BlockCards } from '@/features/study/BlockCards'
+import { MentionedInPages } from '@/features/pages/MentionedInPages'
 import { cn } from '@/lib/cn'
 import type { NodeRow, RelationRow } from '@/lib/database.types'
 import { camera } from '@/lib/motion'
@@ -170,6 +171,8 @@ export function BlockReader({ node, onClose }: { node: NodeRow; onClose: () => v
             </ul>
           </section>
         )}
+
+        {map && <MentionedInPages mapId={map.id} nodeId={node.id} />}
 
         {map && <BlockCards mapId={map.id} nodeId={node.id} canEdit={canEdit} />}
 

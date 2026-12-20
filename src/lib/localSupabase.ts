@@ -14,7 +14,11 @@ import type {
   MapRow,
   MapStatsRow,
   NodeRow,
+  PageBacklinkRow,
+  PageNodeLinkRow,
+  PageRefRow,
   PageRow,
+  PageTemplateRow,
   ProfileRow,
   RelationRow,
   ReviewLogRow,
@@ -49,6 +53,9 @@ interface LocalStore {
   maps: MapRow[]
   nodes: NodeRow[]
   pages: PageRow[]
+  page_refs: PageRefRow[]
+  page_node_links: PageNodeLinkRow[]
+  page_templates: PageTemplateRow[]
   relations: RelationRow[]
   sources: SourceRow[]
   cards: CardRow[]
@@ -72,6 +79,9 @@ function emptyStore(): LocalStore {
     maps: [],
     nodes: [],
     pages: [],
+    page_refs: [],
+    page_node_links: [],
+    page_templates: [],
     relations: [],
     sources: [],
     cards: [],
@@ -80,7 +90,9 @@ function emptyStore(): LocalStore {
     ai_jobs: [],
     map_members: [],
     login_events: [],
-    app_settings: [],
+    app_settings: [
+      { key: 'features.pages', value: true, updated_by: null, updated_at: new Date().toISOString() },
+    ],
     docs: [],
   }
 }
@@ -426,6 +438,7 @@ class LocalQueryBuilder<Row extends Record<string, unknown>> {
         const deletedIds = new Set(deleted.map((r) => String(r.id)))
         store.nodes = store.nodes.filter((n) => !deletedIds.has(n.map_id))
         store.pages = store.pages.filter((p) => !deletedIds.has(p.map_id))
+        store.page_refs = store.page_refs.filter((r) => !deletedIds.has(r.map_id))
         store.relations = store.relations.filter((r) => !deletedIds.has(r.map_id))
         store.sources = store.sources.filter((s) => !deletedIds.has(s.map_id))
         store.cards = store.cards.filter((c) => !deletedIds.has(c.map_id))
@@ -448,6 +461,7 @@ class LocalQueryBuilder<Row extends Record<string, unknown>> {
           }
         }
         store.pages = store.pages.filter((p) => !removed.has(p.id))
+        store.page_refs = store.page_refs.filter((r) => !removed.has(r.page_id))
       } else if (this.table === 'subjects' && deleted.length > 0) {
         const deletedIds = new Set(deleted.map((r) => String(r.id)))
         store.maps = store.maps.map((m) =>
@@ -739,6 +753,7 @@ export function createLocalSupabaseClient(): SupabaseClient<Database> {
               map_type: m.type,
               node_id: null,
               card_id: null,
+              page_id: null,
               title: m.title,
               snippet: '',
               rank: 1,
@@ -753,6 +768,7 @@ export function createLocalSupabaseClient(): SupabaseClient<Database> {
                 map_type: m.type,
                 node_id: n.id,
                 card_id: null,
+                page_id: null,
                 title: n.title,
                 snippet: n.summary,
                 rank: 0.9,
@@ -768,14 +784,60 @@ export function createLocalSupabaseClient(): SupabaseClient<Database> {
                 map_type: m.type,
                 node_id: c.node_id,
                 card_id: c.id,
+                page_id: null,
                 title: c.front,
                 snippet: c.back,
                 rank: 0.8,
               })
             }
           }
+          for (const pg of store.pages.filter((x) => x.map_id === m.id && x.kind !== 'folder')) {
+            if (pg.title.toLowerCase().includes(q) || pg.body_text.toLowerCase().includes(q)) {
+              results.push({
+                kind: 'page',
+                map_id: m.id,
+                map_title: m.title,
+                map_type: m.type,
+                node_id: null,
+                card_id: null,
+                page_id: pg.id,
+                title: pg.title,
+                snippet: pg.body_text.slice(0, 200),
+                rank: pg.title.toLowerCase().includes(q) ? 0.95 : 0.75,
+              })
+            }
+          }
         }
         return { data: results.slice(0, max), error: null }
+      }
+      case 'page_backlinks': {
+        const mapId = String(args.p_map ?? '')
+        const kind = String(args.p_kind ?? '')
+        const targetId = String(args.p_id ?? '')
+        const targetUid = String(args.p_uid ?? '')
+        const seen = new Set<string>()
+        const out: PageBacklinkRow[] = []
+        for (const r of store.page_refs) {
+          if (r.map_id !== mapId || r.target_kind !== kind || r.target_id !== targetId) continue
+          if (targetUid && r.target_uid !== targetUid) continue
+          if (seen.has(r.page_id)) continue
+          const p = store.pages.find((x) => x.id === r.page_id && x.map_id === mapId)
+          if (!p) continue
+          seen.add(r.page_id)
+          const snippet =
+            p.body_text
+              .split('\n')
+              .map((line) => line.trim())
+              .find(Boolean)
+              ?.slice(0, 240) ?? ''
+          out.push({
+            page_id: p.id,
+            page_title: p.title,
+            page_icon: p.icon,
+            snippet,
+          })
+        }
+        return { data: out, error: null }
       }
       case 'my_invites':
         return { data: [], error: null }

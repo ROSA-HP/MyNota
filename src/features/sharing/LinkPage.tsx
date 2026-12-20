@@ -15,6 +15,7 @@ import { OutlinePanel } from '@/features/workspace/panels/OutlinePanel'
 import { Toolbar } from '@/features/workspace/Toolbar'
 import { useWorkspace } from '@/features/workspace/workspaceStore'
 import { cn } from '@/lib/cn'
+import { useAppSettings } from '@/lib/appSettings'
 import type { LinkView } from '@/lib/database.types'
 import { supabase } from '@/lib/supabase'
 import { ThemeButton } from '@/features/settings/ThemeToggle'
@@ -102,8 +103,15 @@ function LinkMap({ token, view }: { token: string; view: LinkView }) {
   const [busy, setBusy] = useState<Pending | null>(null)
   const done = useRef(false)
 
-  const mode: 'map' | 'pages' = params.get('view') === 'pages' ? 'pages' : 'map'
+  const pagesEnabled = useAppSettings((s) => s.pagesEnabled)
+
+  useEffect(() => {
+    void useAppSettings.getState().load()
+  }, [])
+
+  const mode: 'map' | 'pages' = pagesEnabled && params.get('view') === 'pages' ? 'pages' : 'map'
   const setMode = (nextMode: 'map' | 'pages') => {
+    if (nextMode === 'pages' && !pagesEnabled) return
     const next = new URLSearchParams(params)
     if (nextMode === 'pages') next.set('view', 'pages')
     else next.delete('view')

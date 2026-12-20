@@ -28,6 +28,7 @@ import { useKeyFor } from '@/features/settings/aiKeyStore'
 import { usePreferences } from '@/features/settings/preferencesStore'
 import { ThemeButton } from '@/features/settings/ThemeToggle'
 import { resolveTheme } from '@/lib/preferences'
+import { useAppSettings } from '@/lib/appSettings'
 import { cn } from '@/lib/cn'
 import type { SubjectRow } from '@/lib/database.types'
 import { supabase } from '@/lib/supabase'
@@ -283,6 +284,10 @@ function Workspace() {
   useLivePresence(mapId, userId)
   const setLinksTray = useCanvasUi((s) => s.setLinksTray)
   const started = useRef(false)
+
+  useEffect(() => {
+    void useAppSettings.getState().load()
+  }, [])
 
   useEffect(() => {
     if (userId && mapId) void load(mapId, userId)

@@ -88,6 +88,15 @@ events · 7.5 data rights and legal pages · 7.6 error monitoring · 7.7 prompt 
 list, launch checklist. All built 2026-11-01 on branch `phase-7`; what is left needs the Supabase
 project, hosting, a legal review and real AI keys: see `docs/launch.md`.
 
+## Phase 8 — Pages & Handwritten Notebook
+
+- Nested folders & pages per map with Yjs real-time co-editing, live page cursors, and offline LRU IndexedDB cache
+- Tiptap 3 study editor (`/` slash menu, `[[` links, `##` tags, linked references, KaTeX math + chemistry, symbol palette & arrow shortcuts)
+- Pure-CSS/SVG handwritten study-notes theme (`StylePanel`, 7 Looks × light/dark, handwriting `.woff2` fonts, callouts, highlights, stickers)
+- Inline/overlay drawing & freehand Sketch pages (`perfect-freehand`, shape recognition, eraser, dual-stack undo) + annotation layer & flow chains
+- Map ↔ Page bridge (`page_node_links`, map embeds), 13 templates + custom templates, Daily pages, Welcome onboarding page, AI note tools
+- Global Pages search, shared link Pages viewer, ZIP/Markdown/PNG/SVG/JSON export, multi-page print/PDF, safe Markdown/HTML/JSON import, admin feature switch & moderation view
+
 ## After launch
 
-Mobile layout · merge-mode polish · search by meaning · stylus annotation · image-occlusion cards.
+Merge-mode polish · search by meaning · image-occlusion cards · server-side page version history snapshots (`page_versions`).

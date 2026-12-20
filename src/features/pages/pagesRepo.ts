@@ -1,6 +1,7 @@
 import type { PageOutlineItem, PageRow, PageSettings } from '@/lib/database.types'
 import { localDb } from '@/lib/localdb'
 import { supabase } from '@/lib/supabase'
+import { MAX_CACHED_PAGES, touchPageCacheLru } from './pageCacheLru'
 import type { PageSnapshotPayload } from './types'
 
 export const PAGE_COLUMNS =
@@ -22,11 +23,19 @@ export async function fetchPages(mapId: string, userId?: string | null): Promise
 export async function cachePages(mapId: string, userId: string, rows: PageRow[]): Promise<void> {
   try {
     const cachedAt = new Date().toISOString()
+    // Store folders + up to MAX_CACHED_PAGES most recently updated leaf pages for this map.
+    const folders = rows.filter((r) => r.kind === 'folder')
+    const leaves = rows
+      .filter((r) => r.kind !== 'folder')
+      .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+      .slice(0, MAX_CACHED_PAGES)
+    const toStore = [...folders, ...leaves]
+
     await localDb.transaction('rw', localDb.pages, async () => {
       await localDb.pages.where('[userId+mapId]').equals([userId, mapId]).delete()
-      if (rows.length) {
+      if (toStore.length) {
         await localDb.pages.bulkPut(
-          rows.map((row) => ({
+          toStore.map((row) => ({
             id: row.id,
             userId,
             mapId,
@@ -50,6 +59,9 @@ export async function cachePage(userId: string, row: PageRow): Promise<void> {
       row,
       cachedAt: new Date().toISOString(),
     })
+    if (row.kind !== 'folder') {
+      await touchPageCacheLru(userId, row.map_id, row.id, MAX_CACHED_PAGES)
+    }
   } catch {
     /* IndexedDB cache is optional */
   }
@@ -161,4 +173,61 @@ export async function deletePageRows(ids: string[]): Promise<void> {
   if (!ids.length) return
   const { error } = await supabase.from('pages').delete().in('id', ids)
   if (error) throw error
+}
+
+export async function fetchPageRefs(mapId: string): Promise<import('@/lib/database.types').PageRefRow[]> {
+  const { data, error } = await supabase
+    .from('page_refs')
+    .select('map_id, page_id, target_kind, target_id, target_uid')
+    .eq('map_id', mapId)
+  if (error) throw error
+  return (data ?? []) as import('@/lib/database.types').PageRefRow[]
+}
+
+export async function syncPageRefsDiff(
+  mapId: string,
+  pageId: string,
+  toAdd: Array<{ target_kind: import('@/lib/database.types').PageRefKind; target_id: string; target_uid: string }>,
+  toRemove: Array<{ target_kind: import('@/lib/database.types').PageRefKind; target_id: string; target_uid: string }>,
+): Promise<void> {
+  if (toRemove.length > 0) {
+    for (const r of toRemove) {
+      const { error } = await supabase
+        .from('page_refs')
+        .delete()
+        .eq('map_id', mapId)
+        .eq('page_id', pageId)
+        .eq('target_kind', r.target_kind)
+        .eq('target_id', r.target_id)
+        .eq('target_uid', r.target_uid)
+      if (error) throw error
+    }
+  }
+  if (toAdd.length > 0) {
+    const rows = toAdd.map((r) => ({
+      map_id: mapId,
+      page_id: pageId,
+      target_kind: r.target_kind,
+      target_id: r.target_id,
+      target_uid: r.target_uid,
+    }))
+    const { error } = await supabase.from('page_refs').insert(rows)
+    if (error) throw error
+  }
+}
+
+export async function fetchPageBacklinks(
+  mapId: string,
+  kind: import('@/lib/database.types').PageRefKind,
+  targetId: string,
+  targetUid = '',
+): Promise<import('@/lib/database.types').PageBacklinkRow[]> {
+  const { data, error } = await supabase.rpc('page_backlinks', {
+    p_map: mapId,
+    p_kind: kind,
+    p_id: targetId,
+    p_uid: targetUid,
+  })
+  if (error) throw error
+  return (data ?? []) as import('@/lib/database.types').PageBacklinkRow[]
 }

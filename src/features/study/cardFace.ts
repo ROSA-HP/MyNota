@@ -15,22 +15,44 @@ export interface Faces {
 }
 
 const FORMULA = /^\$([\s\S]+)\$$/
+const INLINE_FORMULA = /\$([^\n$]+?)\$/g
 
-function plain(text: string): Part[] {
-  const m = FORMULA.exec(text.trim())
-  return m?.[1] ? [{ kind: 'formula', latex: m[1].trim() }] : [{ kind: 'text', text }]
+function splitInlineFormulas(text: string): Part[] {
+  if (!text) return []
+  const trimmed = text.trim()
+  const whole = FORMULA.exec(trimmed)
+  if (whole?.[1] && !whole[1].includes('$')) {
+    return [{ kind: 'formula', latex: whole[1].trim() }]
+  }
+  const out: Part[] = []
+  let last = 0
+  for (const m of text.matchAll(INLINE_FORMULA)) {
+    const idx = m.index ?? 0
+    const latex = (m[1] ?? '').trim()
+    if (!latex) continue
+    if (idx > last) out.push({ kind: 'text', text: text.slice(last, idx) })
+    out.push({ kind: 'formula', latex })
+    last = idx + m[0].length
+  }
+  if (last < text.length) out.push({ kind: 'text', text: text.slice(last) })
+  return out.length > 0 ? out : [{ kind: 'text', text }]
 }
 
-/** Splits "Osmosis moves {{water}} across" into text and gap parts. */
+function plain(text: string): Part[] {
+  return splitInlineFormulas(text)
+}
+
+/** Splits "Osmosis moves {{water}} across" into text, inline formula, and gap parts. */
 export function clozeParts(text: string): Part[] {
   const out: Part[] = []
   let last = 0
   for (const m of text.matchAll(/\{\{(.+?)\}\}/g)) {
-    if (m.index > last) out.push({ kind: 'text', text: text.slice(last, m.index) })
+    const idx = m.index ?? 0
+    if (idx > last) out.push(...splitInlineFormulas(text.slice(last, idx)))
     out.push({ kind: 'gap', text: (m[1] ?? '').split('::')[0] ?? '' })
-    last = m.index + m[0].length
+    last = idx + m[0].length
   }
-  if (last < text.length) out.push({ kind: 'text', text: text.slice(last) })
+  if (last < text.length) out.push(...splitInlineFormulas(text.slice(last)))
   return out
 }
 
