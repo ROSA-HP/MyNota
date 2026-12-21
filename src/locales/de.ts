@@ -38,6 +38,7 @@ export const de: Messages = {
   nav: {
     main: 'Hauptnavigation',
     library: 'Bibliothek',
+    pages: 'Seiten',
     flashcards: 'Karteikarten',
     settings: 'Einstellungen',
     home: 'Start',
@@ -215,6 +216,7 @@ export const de: Messages = {
     title: 'Bibliothek',
     greeting: 'Hallo {{name}}',
     newMap: 'Neue Karte',
+    openPages: 'Seiten',
     subjects: 'Fächer',
     allMaps: 'Alle Karten',
     mapCount_one: '{{count}} Karte',
@@ -1035,6 +1037,12 @@ export const de: Messages = {
     },
     continue: 'Weitermachen',
     allMaps: 'Alle Maps',
+    pagesBar: {
+      title: 'Notizbuch-Seiten & Skizzen',
+      subtitle: 'Schreibe Lernnotizen auf liniertem Papier mit Formeln, Boxen, Zeichnungen und Tagesseite neben deinen Maps.',
+      openPages: 'Seiten öffnen',
+      todayPage: 'Heutige Seite',
+    },
     mastery: {
       mastered_one: '{{count}} sicher',
       mastered_other: '{{count}} sicher',

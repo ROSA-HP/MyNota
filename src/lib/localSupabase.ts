@@ -99,11 +99,55 @@ function emptyStore(): LocalStore {
 
 let memoryFallback: LocalStore | null = null
 
+const LOCAL_ARRAY_KEYS = [
+  'accounts',
+  'profiles',
+  'subjects',
+  'maps',
+  'nodes',
+  'pages',
+  'page_refs',
+  'page_node_links',
+  'page_templates',
+  'relations',
+  'sources',
+  'cards',
+  'card_progress',
+  'review_logs',
+  'ai_jobs',
+  'map_members',
+  'login_events',
+  'app_settings',
+  'docs',
+] as const
+
 function loadStore(): LocalStore {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
-      return { ...emptyStore(), ...(JSON.parse(raw) as Partial<LocalStore>) }
+      const parsed = JSON.parse(raw) as Partial<LocalStore> | null
+      if (parsed && typeof parsed === 'object') {
+        const base = emptyStore()
+        const merged: LocalStore = {
+          ...base,
+          ...parsed,
+          sessionUserId: typeof parsed.sessionUserId === 'string' ? parsed.sessionUserId : null,
+        }
+        for (const key of LOCAL_ARRAY_KEYS) {
+          if (!Array.isArray(parsed[key])) {
+            ;(merged[key] as unknown[]) = base[key]
+          }
+        }
+        if (!merged.app_settings.some((s) => s.key === 'features.pages')) {
+          merged.app_settings.push({
+            key: 'features.pages',
+            value: true,
+            updated_by: null,
+            updated_at: new Date().toISOString(),
+          })
+        }
+        return merged
+      }
     }
   } catch {
     /* storage unavailable */
@@ -293,7 +337,8 @@ class LocalQueryBuilder<Row extends Record<string, unknown>> {
 
   private execute(): QueryResult<unknown> {
     const store = loadStore()
-    const rows = store[this.table] as unknown as Row[]
+    const rawRows = store[this.table]
+    const rows = (Array.isArray(rawRows) ? rawRows : []) as unknown as Row[]
     const uid = this.getCurrentUserId()
     const now = new Date().toISOString()
 
@@ -439,6 +484,7 @@ class LocalQueryBuilder<Row extends Record<string, unknown>> {
         store.nodes = store.nodes.filter((n) => !deletedIds.has(n.map_id))
         store.pages = store.pages.filter((p) => !deletedIds.has(p.map_id))
         store.page_refs = store.page_refs.filter((r) => !deletedIds.has(r.map_id))
+        store.page_node_links = store.page_node_links.filter((l) => !deletedIds.has(l.map_id))
         store.relations = store.relations.filter((r) => !deletedIds.has(r.map_id))
         store.sources = store.sources.filter((s) => !deletedIds.has(s.map_id))
         store.cards = store.cards.filter((c) => !deletedIds.has(c.map_id))

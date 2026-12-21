@@ -173,7 +173,7 @@ export async function ensureDailyFolder(mapId: string, folderTitle: string): Pro
     kind: 'folder',
     parentId: null,
     title: folderTitle,
-    icon: 'calendar',
+    icon: 'lucide:calendar',
   })
 }
 
@@ -207,7 +207,7 @@ export async function openOrCreateDailyPage(opts: {
     kind: 'page',
     parentId: dailyFolder?.id ?? null,
     title: dateIso,
-    icon: 'calendar',
+    icon: 'lucide:calendar',
     settings: { lang },
     contentJson: buildDailyPageContent({ noteHeading, tasksHeading, checklistSeed }),
   })

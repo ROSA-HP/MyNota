@@ -104,6 +104,10 @@ export function PagesRoute() {
   const { mapId = '', pageId: urlPageId } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
+  const wantsToday = useMemo(
+    () => new URLSearchParams(location.search).get('today') === '1',
+    [location.search],
+  )
   const scrollUid = location.hash ? decodeURIComponent(location.hash.slice(1)) : null
   const userId = useAuth((s) => s.session?.user.id)
   const profileCreatedAt = useAuth((s) => s.profile?.created_at)
@@ -150,6 +154,7 @@ export function PagesRoute() {
   const lastJsonRef = useRef<PageJsonContent | null>(null)
 
   const welcomeCheckedRef = useRef<string | null>(null)
+  const todayHandledRef = useRef<string | null>(null)
 
   useDeckSync(mapId)
   useLivePresence(mapId, userId, urlPageId ?? null)
@@ -170,7 +175,39 @@ export function PagesRoute() {
   }, [mapId, userId, wsStatus, loadPages, canEdit])
 
   useEffect(() => {
-    if (!mapId || pagesStatus !== 'ready' || wsStatus !== 'ready') return
+    if (!wantsToday || !mapId || pagesStatus !== 'ready' || wsStatus !== 'ready') return
+    if (todayHandledRef.current === mapId) return
+    todayHandledRef.current = mapId
+    let cancelled = false
+    setStoreCanEdit(canEdit)
+    const rawLang = i18n.language?.slice(0, 2)
+    const lang: 'en' | 'ar' | 'de' = rawLang === 'ar' || rawLang === 'de' ? rawLang : 'en'
+    void openOrCreateDailyPage({
+      mapId,
+      dateIso: formatLocalDateIso(),
+      lang,
+      folderTitle: t('pages.daily.folder'),
+      noteHeading: t('pages.daily.notesHeading'),
+      tasksHeading: t('pages.daily.tasksHeading'),
+    }).then((page) => {
+      if (cancelled) {
+        todayHandledRef.current = null
+        return
+      }
+      if (page) {
+        navigate(`/maps/${mapId}/pages/${page.id}`, { replace: true })
+      } else {
+        if (!canEdit) toast(t('pages.daily.notCreatedReadOnly'), 'info')
+        navigate(`/maps/${mapId}/pages`, { replace: true })
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [wantsToday, mapId, pagesStatus, wsStatus, i18n.language, t, canEdit, setStoreCanEdit, navigate])
+
+  useEffect(() => {
+    if (!mapId || pagesStatus !== 'ready' || wsStatus !== 'ready' || wantsToday) return
     if (welcomeCheckedRef.current === mapId) return
     welcomeCheckedRef.current = mapId
     const rawLang = i18n.language?.slice(0, 2)
@@ -190,6 +227,7 @@ export function PagesRoute() {
     mapId,
     pagesStatus,
     wsStatus,
+    wantsToday,
     canEdit,
     pagesEnabled,
     profileCreatedAt,
@@ -255,11 +293,11 @@ export function PagesRoute() {
   })
 
   useEffect(() => {
-    if (pagesStatus !== 'ready') return
+    if (pagesStatus !== 'ready' || wantsToday) return
     if (!urlPageId && firstLeaf) {
       navigate(`/maps/${mapId}/pages/${firstLeaf}`, { replace: true })
     }
-  }, [pagesStatus, urlPageId, firstLeaf, mapId, navigate])
+  }, [pagesStatus, wantsToday, urlPageId, firstLeaf, mapId, navigate])
 
   // Detect when the currently open page is deleted remotely.
   const activeExists = Boolean(urlPageId && pages[urlPageId])

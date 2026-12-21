@@ -1,4 +1,4 @@
-import { ArrowRight, Flame, Plus } from 'lucide-react'
+import { ArrowRight, CalendarDays, FileText, Flame, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -9,6 +9,7 @@ import { InvitesPanel } from '@/features/sharing/InvitesPanel'
 import { useInvites } from '@/features/sharing/invitesStore'
 import { dueToday, useOverview, type Overview } from '@/features/study/overviewStore'
 import { streak } from '@/features/study/limits'
+import { useAppSettings } from '@/lib/appSettings'
 import { cn } from '@/lib/cn'
 import type { DeckStatsRow, MapRow } from '@/lib/database.types'
 
@@ -22,11 +23,20 @@ export function HomePage() {
   const userId = useAuth((s) => s.session?.user.id)
   const status = useOverview((s) => s.status)
   const data = useOverview((s) => s.data)
+  const pagesEnabled = useAppSettings((s) => s.pagesEnabled)
 
   useEffect(() => {
+    void useAppSettings.getState().load()
     if (userId) void useOverview.getState().load(userId)
     void useInvites.getState().load()
   }, [userId])
+
+  useEffect(() => {
+    if (status !== 'error' || !userId) return
+    const retry = () => void useOverview.getState().load(userId)
+    window.addEventListener('online', retry)
+    return () => window.removeEventListener('online', retry)
+  }, [status, userId])
 
   return (
     <div className="mynota-stagger mx-auto flex max-w-6xl flex-col gap-8 px-4 py-8 sm:px-8">
@@ -53,15 +63,46 @@ export function HomePage() {
         <FirstMap />
       ) : (
         <>
+          {pagesEnabled && data.maps[0] && <PagesBar firstMap={data.maps[0]} />}
           <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
             <DueToday data={data} />
             <ThisWeek data={data} />
           </div>
-          <Continue data={data} />
+          <Continue data={data} pagesEnabled={pagesEnabled} />
           <Subjects data={data} />
         </>
       )}
     </div>
+  )
+}
+
+function PagesBar({ firstMap }: { firstMap: MapRow }) {
+  const { t } = useTranslation()
+  return (
+    <Panel className="flex flex-wrap items-center justify-between gap-4 bg-ch-mint/35 p-4 sm:px-6 sm:py-5">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-neo border-2 border-line bg-ch-mint text-ink">
+          <FileText size={20} aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-base font-bold sm:text-lg">{t('home.pagesBar.title')}</h2>
+          <p className="text-sm text-ink-muted">{t('home.pagesBar.subtitle')}</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Link to={`/maps/${firstMap.id}/pages`} className={buttonClasses({})}>
+          <FileText size={16} aria-hidden />
+          {t('home.pagesBar.openPages')}
+        </Link>
+        <Link
+          to={`/maps/${firstMap.id}/pages?today=1`}
+          className={buttonClasses({ variant: 'secondary' })}
+        >
+          <CalendarDays size={16} aria-hidden />
+          {t('home.pagesBar.todayPage')}
+        </Link>
+      </div>
+    </Panel>
   )
 }
 
@@ -266,7 +307,7 @@ function ThisWeek({ data }: { data: Overview }) {
   )
 }
 
-function Continue({ data }: { data: Overview }) {
+function Continue({ data, pagesEnabled }: { data: Overview; pagesEnabled: boolean }) {
   const { t } = useTranslation()
   const updated = useUpdated()
   const recent = data.maps.slice(0, 3)
@@ -284,10 +325,9 @@ function Continue({ data }: { data: Overview }) {
         {recent.map((m) => {
           const d = data.decks[m.id]
           return (
-            <Link
+            <div
               key={m.id}
-              to={`/maps/${m.id}`}
-              className="neo-btn group flex overflow-hidden rounded-neo-lg border-2 border-line bg-surface text-ink neo-shadow"
+              className="neo-btn group relative flex overflow-hidden rounded-neo-lg border-2 border-line bg-surface text-ink neo-shadow"
             >
               <span
                 aria-hidden
@@ -296,10 +336,14 @@ function Continue({ data }: { data: Overview }) {
                   COVER[m.cover_color],
                 )}
               />
-              <span className="flex min-w-0 flex-col gap-1 p-4">
-                <span dir="auto" className="truncate font-bold">
+              <div className="flex min-w-0 flex-1 flex-col gap-1 p-4">
+                <Link
+                  to={`/maps/${m.id}`}
+                  dir="auto"
+                  className="truncate font-bold after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:outline-brand"
+                >
                   {m.title}
-                </span>
+                </Link>
                 <span className="text-sm text-ink-muted">{updated(m.updated_at)}</span>
                 {d && d.total > 0 && (
                   <span className="mt-1 flex flex-wrap gap-x-3 text-xs font-semibold tabular-nums">
@@ -317,8 +361,17 @@ function Continue({ data }: { data: Overview }) {
                     />
                   </span>
                 )}
-              </span>
-            </Link>
+                {pagesEnabled && (
+                  <Link
+                    to={`/maps/${m.id}/pages`}
+                    className="relative z-10 mt-2 inline-flex items-center gap-1.5 self-start rounded-neo border-2 border-line bg-ch-mint px-2.5 py-1 text-xs font-bold text-ink transition-transform hover:-translate-y-0.5"
+                  >
+                    <FileText size={13} aria-hidden />
+                    {t('library.openPages')}
+                  </Link>
+                )}
+              </div>
+            </div>
           )
         })}
       </div>

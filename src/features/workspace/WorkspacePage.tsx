@@ -117,6 +117,7 @@ function SuggestionsButton() {
         variant: 'secondary',
         size: 'sm',
         className: cn(
+          'max-sm:hidden',
           count > 0 && 'bg-ch-yellow hover:bg-ch-yellow',
           open && 'outline-2 outline-line',
         ),
@@ -149,7 +150,7 @@ function StudyButton({ mapId }: { mapId: string }) {
   return (
     <Link
       to={`/maps/${mapId}/study`}
-      className={buttonClasses({ variant: 'secondary', size: 'sm' })}
+      className={buttonClasses({ variant: 'secondary', size: 'sm', className: 'max-sm:hidden' })}
     >
       <Layers size={16} aria-hidden />
       <span className="hidden xl:inline">{t('ws.study')}</span>
@@ -186,13 +187,29 @@ function AddNotesButton({ onOpen }: { onOpen: () => void }) {
  * Phones: Export and Add notes move into this menu so the top bar fits (the bar shows them
  * as buttons from 640px up).
  */
-function MoreActions({ onExport, onAddNotes }: { onExport: () => void; onAddNotes: () => void }) {
+function MoreActions({
+  mapId,
+  onExport,
+  onAddNotes,
+}: {
+  mapId: string
+  onExport: () => void
+  onAddNotes: () => void
+}) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const canEdit = useWorkspace((s) => s.role === 'owner' || s.role === 'editor')
   const fromCache = useWorkspace((s) => s.fromCache)
   const building = useBuild((s) => s.phase === 'outline' || s.phase === 'details')
   const dark = resolveTheme(usePreferences((s) => s.theme)) === 'dark'
+  const due = useDeck((s) =>
+    s.mapId === mapId && s.status === 'ready'
+      ? deckCounts(Object.values(s.cards), s.progress).due
+      : 0,
+  )
+  const hasCards = useDeck(
+    (s) => s.mapId === mapId && Object.values(s.cards).some((c) => !c.suspended),
+  )
   const item =
     'flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold hover:bg-paper-sunken disabled:cursor-default disabled:opacity-40'
   const pick = (run: () => void) => () => {
@@ -222,6 +239,18 @@ function MoreActions({ onExport, onAddNotes }: { onExport: () => void; onAddNote
             role="menu"
             className="absolute end-0 top-12 z-50 w-52 origin-top-right animate-pop rounded-neo-lg border-2 border-line bg-surface-overlay p-1.5 neo-shadow [animation-duration:220ms] rtl:origin-top-left"
           >
+            {hasCards && (
+              <Link
+                to={`/maps/${mapId}/study`}
+                role="menuitem"
+                className={item}
+                onClick={() => setOpen(false)}
+              >
+                <Layers size={17} aria-hidden />
+                <span className="flex-1">{t('ws.study')}</span>
+                {due > 0 && <Badge tone="brand">{due}</Badge>}
+              </Link>
+            )}
             <button type="button" role="menuitem" className={item} onClick={pick(onExport)}>
               <Download size={17} aria-hidden /> {t('export.open')}
             </button>
@@ -402,7 +431,7 @@ function Workspace() {
 
   return (
     <div className="flex h-dvh flex-col bg-paper text-ink">
-      <header className="z-20 flex h-[60px] shrink-0 items-center gap-2.5 border-b-2 border-line bg-surface px-3 sm:px-4">
+      <header className="z-20 flex h-[60px] shrink-0 items-center gap-1.5 border-b-2 border-line bg-surface px-2.5 sm:gap-2.5 sm:px-4">
         <IconButton
           label={t('ws.outline')}
           className="xl:hidden"
@@ -411,12 +440,16 @@ function Workspace() {
         >
           <PanelLeft size={19} className="rtl:-scale-x-100" />
         </IconButton>
-        <Link to="/library" className="shrink-0 rounded-neo" aria-label={t('ws.backToLibrary')}>
+        <Link
+          to="/library"
+          className="hidden shrink-0 rounded-neo sm:inline-flex"
+          aria-label={t('ws.backToLibrary')}
+        >
           <Logo withText={false} />
         </Link>
         <nav
           aria-label="Breadcrumb"
-          className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-ink-muted"
+          className="hidden min-w-0 items-center gap-1.5 text-sm font-medium text-ink-muted sm:flex"
         >
           <Link to="/library" className="hidden hover:text-ink sm:inline">
             {t('nav.library')}
@@ -453,8 +486,7 @@ function Workspace() {
             <Eye size={12} aria-hidden /> {fromCache ? t('ws.fromCache') : t('ws.readOnly')}
           </Badge>
         )}
-        {/* On phones the actions scroll sideways instead of widening the page. */}
-        <div className="ms-auto flex min-w-0 shrink-0 items-center gap-2 max-sm:max-w-[60vw] max-sm:overflow-x-auto max-sm:[scrollbar-width:none]">
+        <div className="ms-auto flex min-w-0 items-center justify-end gap-1.5 sm:gap-2 [&>*]:shrink-0">
           <SearchButton compact />
           <ThemeButton className="max-sm:hidden" />
           <IconButton
@@ -470,6 +502,7 @@ function Workspace() {
           <ShareControls mapId={mapId} />
         </div>
         <MoreActions
+          mapId={mapId}
           onExport={() => setExportOpen(true)}
           onAddNotes={() => setAddNotesOpen(true)}
         />

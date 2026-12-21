@@ -38,6 +38,7 @@ export const ar: Messages = {
   nav: {
     main: 'التنقل الرئيسي',
     library: 'المكتبة',
+    pages: 'الصفحات',
     flashcards: 'البطاقات',
     settings: 'الإعدادات',
     home: 'الرئيسية',
@@ -219,6 +220,7 @@ export const ar: Messages = {
     title: 'المكتبة',
     greeting: 'أهلًا {{name}}',
     newMap: 'خريطة جديدة',
+    openPages: 'الصفحات',
     subjects: 'المواد',
     allMaps: 'كل الخرائط',
     mapCount_zero: 'لا خرائط',
@@ -1162,6 +1164,12 @@ export const ar: Messages = {
     },
     continue: 'تابع',
     allMaps: 'كل الخرائط',
+    pagesBar: {
+      title: 'دفاتر وصفحات المذاكرة المكتوبة بخط اليد',
+      subtitle: 'اكتب ملاحظاتك على ورق مسطّر مع المعادلات والملصقات والرسوم وصفحة اليوم بجانب خرائطك.',
+      openPages: 'افتح الصفحات',
+      todayPage: 'صفحة اليوم',
+    },
     mastery: {
       mastered_zero: '{{count}} متقنة',
       mastered_one: '{{count}} متقنة',

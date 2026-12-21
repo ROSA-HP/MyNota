@@ -162,7 +162,7 @@ export async function maybeSeedWelcomePage(input: {
     kind: 'page',
     parentId: null,
     title: payload.title,
-    icon: 'sparkles',
+    icon: 'lucide:sparkles',
     settings: payload.settings,
     contentJson: payload.contentJson,
   })

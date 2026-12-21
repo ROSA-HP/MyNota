@@ -35,6 +35,7 @@ import { ReportDialog } from '@/features/sharing/ReportDialog'
 import { shareError } from '@/features/sharing/shareApi'
 import { supabase } from '@/lib/supabase'
 import { chapterColor } from '@/features/workspace/canvas/visuals'
+import { useAppSettings } from '@/lib/appSettings'
 import { cn } from '@/lib/cn'
 import type { ChapterColor, MapRow, MapStatsRow, SubjectRow } from '@/lib/database.types'
 import { COVER, SubjectDot, useUpdated } from './mapBits'
@@ -105,6 +106,7 @@ function MapCard({
   stats,
   subjects,
   movable,
+  pagesEnabled,
   onMove,
   onDelete,
   onLeave,
@@ -114,6 +116,7 @@ function MapCard({
   stats: MapStatsRow | undefined
   subjects: SubjectRow[]
   movable: boolean
+  pagesEnabled: boolean
   onMove: (subjectId: string | null) => void
   onDelete?: () => void
   /** Shared maps (not yours): leave it, or report it. */
@@ -191,6 +194,18 @@ function MapCard({
                 style={{ width: `${(stats.chapters_built / stats.chapters) * 100}%` }}
               />
             </span>
+          )}
+          {pagesEnabled && (
+            <div className="mt-2.5 flex">
+              <Link
+                to={`/maps/${map.id}/pages`}
+                draggable={false}
+                className="relative z-10 inline-flex items-center gap-1.5 rounded-neo border-2 border-line bg-ch-mint px-2.5 py-1 text-xs font-bold text-ink transition-transform hover:-translate-y-0.5"
+              >
+                <FileText size={13} aria-hidden />
+                {t('library.openPages')}
+              </Link>
+            </div>
           )}
         </div>
       </Panel>
@@ -399,6 +414,7 @@ type Group = { key: string; subject: SubjectRow | null; shared?: boolean; maps: 
 export function LibraryPage() {
   const { t } = useTranslation()
   const userId = useAuth((s) => s.session?.user.id)
+  const pagesEnabled = useAppSettings((s) => s.pagesEnabled)
   const { state, reload, createSubject, updateSubject, deleteSubject, moveMap, deleteMap } =
     useLibrary()
   const [params, setParams] = useSearchParams()
@@ -412,6 +428,7 @@ export function LibraryPage() {
   const [leaving, setLeaving] = useState<MapRow | null>(null)
   const [reporting, setReporting] = useState<string | null>(null)
   useEffect(() => {
+    void useAppSettings.getState().load()
     void useInvites.getState().load()
   }, [])
   const [dropTarget, setDropTarget] = useState<string | null>(null)
@@ -662,6 +679,7 @@ export function LibraryPage() {
                           stats={ready.stats[m.id]}
                           subjects={subjects}
                           movable={own(m)}
+                          pagesEnabled={pagesEnabled}
                           onMove={(sid) => move(m.id, sid)}
                           onDelete={own(m) ? () => setDeletingMap(m) : undefined}
                           onLeave={own(m) ? undefined : () => setLeaving(m)}

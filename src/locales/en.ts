@@ -37,6 +37,7 @@ export const en = {
   nav: {
     main: 'Main navigation',
     library: 'Library',
+    pages: 'Pages',
     flashcards: 'Flashcards',
     settings: 'Settings',
     home: 'Home',
@@ -211,6 +212,7 @@ export const en = {
     title: 'Library',
     greeting: 'Hi {{name}}',
     newMap: 'New map',
+    openPages: 'Pages',
     subjects: 'Subjects',
     allMaps: 'All maps',
     mapCount_one: '{{count}} map',
@@ -1002,6 +1004,12 @@ export const en = {
     },
     continue: 'Continue',
     allMaps: 'All maps',
+    pagesBar: {
+      title: 'Handwritten Pages & Notebooks',
+      subtitle: 'Write lined study notes, equations, callouts, sketches, and daily journals alongside your maps.',
+      openPages: 'Open Pages',
+      todayPage: "Today's page",
+    },
     mastery: {
       mastered_one: '{{count}} mastered',
       mastered_other: '{{count}} mastered',

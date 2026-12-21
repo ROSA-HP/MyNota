@@ -29,18 +29,25 @@ let inflight: Promise<void> | null = null
 
 async function fetchOverview(userId: string): Promise<Overview | null> {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const safeRpc = async <T>(promise: PromiseLike<{ data: T | null; error: unknown }>) => {
+    try {
+      return await promise
+    } catch {
+      return { data: null, error: { message: 'rpc failed' } }
+    }
+  }
   const [maps, subjects, decks, activity, limits, today] = await Promise.all([
     supabase.from('maps').select(MAP_COLUMNS).order('updated_at', { ascending: false }),
     supabase.from('subjects').select(SUBJECT_COLUMNS).order('sort_order'),
-    supabase.rpc('deck_stats', { map_ids: null }),
-    supabase.rpc('study_activity', { days: 60, tz }),
+    safeRpc(supabase.rpc('deck_stats', { map_ids: null })),
+    safeRpc(supabase.rpc('study_activity', { days: 60, tz })),
     loadLimits(userId).catch(() => DEFAULT_LIMITS),
     loadToday(userId).catch(() => ({ newDone: 0, reviewsDone: 0 })),
   ])
-  if (maps.error || subjects.error) return null
+  if (maps.error || !Array.isArray(maps.data)) return null
   return {
     maps: maps.data,
-    subjects: subjects.data,
+    subjects: !subjects.error && Array.isArray(subjects.data) ? subjects.data : [],
     decks: Object.fromEntries((decks.data ?? []).map((d) => [d.map_id, d])),
     activity: activity.data ?? [],
     limits,

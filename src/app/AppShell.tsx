@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   BookOpen,
+  FileText,
   House,
   Layers,
   LogOut,
@@ -19,6 +20,7 @@ import { useInvites } from '@/features/sharing/invitesStore'
 import { useOverview } from '@/features/study/overviewStore'
 import { LanguageSelect } from '@/features/settings/LanguageSelect'
 import { ThemeToggle } from '@/features/settings/ThemeToggle'
+import { useAppSettings } from '@/lib/appSettings'
 import { cn } from '@/lib/cn'
 import { Avatar } from './Avatar'
 import { useOnline } from './useOnline'
@@ -53,6 +55,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation()
   const profile = useAuth((s) => s.profile)
   const signOut = useAuth((s) => s.signOut)
+  const pagesEnabled = useAppSettings((s) => s.pagesEnabled)
   const invites = useInvites((s) => s.invites.length)
   const due = useOverview((s) =>
     s.data ? Object.values(s.data.decks).reduce((n, d) => n + d.due, 0) : 0,
@@ -79,6 +82,12 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             </Badge>
           )}
         </NavLink>
+        {pagesEnabled && (
+          <NavLink to="/pages" className={navLinkClass} onClick={onNavigate}>
+            <NavIcon Icon={FileText} tile="group-aria-[current=page]:bg-ch-mint" />
+            {t('nav.pages')}
+          </NavLink>
+        )}
         <NavLink to="/flashcards" className={navLinkClass} onClick={onNavigate}>
           <NavIcon Icon={Layers} tile="group-aria-[current=page]:bg-ch-pink" />
           {t('nav.flashcards')}
@@ -147,7 +156,11 @@ export function AppShell() {
   const userId = useAuth((s) => s.session?.user.id)
   const { pathname } = useLocation()
 
-  // Keeps the Flashcards badge current as the student moves around (at most every 30 s).
+  // Keeps the Flashcards badge and feature flags current as the student moves around.
+  useEffect(() => {
+    void useAppSettings.getState().load()
+  }, [])
+
   useEffect(() => {
     if (!userId) return
     void useOverview.getState().load(userId, 30_000)

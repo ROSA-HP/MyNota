@@ -2,6 +2,7 @@ import {
   Bookmark,
   BookOpen,
   Calculator,
+  Calendar,
   CheckSquare,
   Clock,
   Code2,
@@ -26,6 +27,7 @@ export const PAGE_LUCIDE_ICONS: ReadonlyArray<{ id: string; Icon: LucideIcon; la
   { id: 'lucide:calculator', Icon: Calculator, label: 'Math' },
   { id: 'lucide:globe', Icon: Globe, label: 'World' },
   { id: 'lucide:sparkles', Icon: Sparkles, label: 'Highlight' },
+  { id: 'lucide:calendar', Icon: Calendar, label: 'Calendar' },
   { id: 'lucide:bookmark', Icon: Bookmark, label: 'Bookmark' },
   { id: 'lucide:star', Icon: Star, label: 'Star' },
   { id: 'lucide:compass', Icon: Compass, label: 'Guide' },
@@ -63,6 +65,9 @@ export const INLINE_EMOJIS: ReadonlyArray<{ emoji: string; name: string; keyword
 ]
 
 export function getPageLucideIcon(icon: string | null | undefined): LucideIcon | null {
-  if (!icon || !icon.startsWith('lucide:')) return null
+  if (!icon) return null
+  if (icon === 'sparkles') return Sparkles
+  if (icon === 'calendar') return Calendar
+  if (!icon.startsWith('lucide:')) return null
   return PAGE_LUCIDE_ICONS.find((entry) => entry.id === icon)?.Icon ?? null
 }
