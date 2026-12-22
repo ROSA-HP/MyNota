@@ -487,14 +487,14 @@ export function AnnotationOverlay({
   return (
     <div
       className={cn(
-        'mynota-ann-layer pointer-events-none absolute inset-0 z-10 overflow-visible',
+        'mynota-ann-layer pointer-events-none absolute inset-0 z-[var(--z-sticky,10)] overflow-visible',
         (tool === 'arrow' || reattachId) && 'mynota-ann-connecting',
       )}
       aria-label={t('pages.ann.layerLabel')}
     >
       {/* Inline hint banner when connecting an arrow or re-attaching an orphan */}
       {(tool === 'arrow' || reattachId) && canEdit && (
-        <div className="mynota-print-hide pointer-events-auto sticky top-2 z-30 mx-auto mt-2 flex w-fit items-center gap-2 rounded-full border-2 border-line bg-surface-overlay px-3 py-1 text-xs font-bold text-ink neo-shadow">
+        <div className="mynota-print-hide pointer-events-auto sticky top-2 z-[var(--z-toolbar,30)] mx-auto mt-2 flex w-fit items-center gap-2 rounded-full border-2 border-line bg-surface-overlay px-3 py-1 text-xs font-bold text-ink neo-shadow">
           <span>
             {reattachId
               ? t('pages.ann.reattachHint')
@@ -796,7 +796,7 @@ export function AnnotationOverlay({
       {isDrawingOverlay && (
         <div
           className={cn(
-            'pointer-events-auto absolute inset-0 z-20',
+            'pointer-events-auto absolute inset-0 z-[var(--z-panel,20)]',
             penEraserActive ? 'cursor-cell' : 'cursor-crosshair',
           )}
           style={{ touchAction: 'none' }}
@@ -809,7 +809,7 @@ export function AnnotationOverlay({
 
       {/* Selected item toolbar */}
       {canEdit && selectedItem && !isDrawingOverlay && (
-        <div className="mynota-print-hide pointer-events-auto fixed bottom-20 left-1/2 z-40 -translate-x-1/2 sm:bottom-5">
+        <div className="mynota-print-hide pointer-events-auto sticky bottom-3 z-[var(--z-popover,40)] mx-auto w-fit">
           <AnnotationToolbar
             item={selectedItem}
             onUpdate={(patch) => updateItem(selectedItem.id, patch)}

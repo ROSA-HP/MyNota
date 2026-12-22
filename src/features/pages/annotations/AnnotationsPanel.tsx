@@ -38,11 +38,11 @@ export function AnnotationsPanel({
         type="button"
         aria-label={t('common.close')}
         onClick={() => setOpen(false)}
-        className="mynota-print-hide fixed inset-0 z-30 bg-scrim sm:bg-transparent"
+        className="mynota-print-hide fixed inset-0 z-[var(--z-toolbar,30)] bg-scrim sm:bg-transparent"
       />
       <aside
         aria-label={t('pages.ann.panelTitle')}
-        className="mynota-print-hide fixed inset-y-0 end-0 z-40 flex w-full max-w-[320px] flex-col border-s-2 border-line bg-surface text-ink neo-shadow-lg max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[80dvh] max-sm:max-w-none max-sm:rounded-t-neo-lg max-sm:border-s-0 max-sm:border-t-2"
+        className="mynota-print-hide fixed inset-y-0 end-0 z-[var(--z-popover,40)] flex w-full max-w-[320px] flex-col border-s-2 border-line bg-surface text-ink neo-shadow-lg max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[80dvh] max-sm:max-w-none max-sm:rounded-t-neo-lg max-sm:border-s-0 max-sm:border-t-2"
       >
         <div className="flex items-center justify-between border-b-2 border-line-subtle px-4 py-3">
           <div className="flex items-center gap-2">

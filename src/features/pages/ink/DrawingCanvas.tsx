@@ -532,7 +532,7 @@ export const DrawingCanvas = forwardRef<DrawingCanvasHandle, DrawingCanvasProps>
 
       {selectedIds.length > 0 && canEdit && (
         <div
-          className="mynota-print-hide absolute end-2 top-2 z-20 flex items-center gap-1 rounded-neo border-2 border-line bg-surface-overlay px-2 py-1 text-xs font-bold neo-shadow"
+          className="mynota-print-hide absolute end-2 top-2 z-[var(--z-panel,20)] flex items-center gap-1 rounded-neo border-2 border-line bg-surface-overlay px-2 py-1 text-xs font-bold neo-shadow"
           onPointerDown={(e) => e.stopPropagation()}
         >
           <span>{t('pages.ink.selectedCount', { count: selectedIds.length })}</span>
@@ -553,7 +553,7 @@ export const DrawingCanvas = forwardRef<DrawingCanvasHandle, DrawingCanvasProps>
         <div
           role="alert"
           className={cn(
-            'mynota-print-hide absolute inset-x-2 bottom-2 z-20 flex items-center gap-2 rounded-neo border-2 px-3 py-1.5 text-xs font-bold',
+            'mynota-print-hide absolute inset-x-2 bottom-2 z-[var(--z-panel,20)] flex items-center gap-2 rounded-neo border-2 px-3 py-1.5 text-xs font-bold',
             quotaStatus === 'blocked'
               ? 'border-danger bg-danger-soft text-danger'
               : 'border-warning bg-warning-soft text-ink',

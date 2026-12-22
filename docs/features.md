@@ -110,3 +110,10 @@ Separate area at `/admin` with its own layout. Admin role verified in the databa
 | Reports | Moderation queue | Resolve, take down, suspend |
 | Audit log | Every admin action | — |
 | System | Rate-limit values, feature switches (`features.pages` etc.) | Edit (logged) |
+
+
+### Pages V2 Layout & UX Polish (Prompt 11)
+
+- **Zero-overlap layout & unified layer scale**: Shared CSS z-index tokens (`--z-base` through `--z-toast`), collision-aware `PortalPopover` menus, sketch toolbar strictly inside the canvas viewport with persisted dock position (`top`/`bottom`/`start`/`end`), single-row `PageHeader` with priority collapse (`⋯`), and single save/offline indicator in the top bar.
+- **Roomier sheet & density presets**: New default `width: 'full'` and `density: 'normal'` (`compact` 26px, `normal` 30px, `relaxed` 36px), scroll-past-end (`pb-[40vh]`), click-below-last-block focusing, floating sticky Zoom pill (`50–200%`, Fit width, Fit page, centered `Ctrl+wheel` / `Ctrl+0`), and `defaultDensity` in Settings › Notes.
+- **Sidebar & quick navigation**: Resizable/collapsible Pages sidebar (`240–420px`), `OutlineRail` auto-collapsed below `1700px`, inline tree filter, Favourites & Recent (last 5), unique sequential default titles (`Untitled 2`, `Sketch 2`), `Ctrl+Alt+P` Quick Switcher, and 30-day Trash dialog with Undo toast.

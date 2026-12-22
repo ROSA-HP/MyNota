@@ -135,7 +135,7 @@ function ColumnsNodeView({ node, editor, getPos, updateAttributes }: NodeViewPro
       {editor.isEditable && (
         <div
           contentEditable={false}
-          className="mynota-columns-bar mynota-print-hide absolute -top-7 end-0 z-20 flex items-center gap-0.5 rounded-neo border border-line-soft bg-surface-overlay p-0.5 opacity-0 transition-opacity group-hover/cols:opacity-100 group-focus-within/cols:opacity-100 max-sm:opacity-90"
+          className="mynota-columns-bar mynota-print-hide absolute -top-7 end-0 z-[var(--z-panel,20)] flex items-center gap-0.5 rounded-neo border border-line-soft bg-surface-overlay p-0.5 opacity-0 transition-opacity group-hover/cols:opacity-100 group-focus-within/cols:opacity-100 max-sm:opacity-90"
         >
           <button
             type="button"

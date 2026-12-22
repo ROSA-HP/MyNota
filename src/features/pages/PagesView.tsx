@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { TableOfContentData } from '@tiptap/extension-table-of-contents'
-import { ListTree } from 'lucide-react'
+import { PanelLeftOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type * as Y from 'yjs'
 import { Dialog, toast } from '@/components/ui'
@@ -19,6 +19,18 @@ import { StylePanel } from './notebook/StylePanel'
 import { getAnnotationBridge } from './annotations/AnnotationOverlay'
 import { AnnotationsPanel } from './annotations/AnnotationsPanel'
 import { useAnnotationUi } from './annotations/annStore'
+import {
+  SIDEBAR_WIDTH_DEFAULT,
+  clampSidebarWidth,
+  defaultOutlineCollapsed,
+  pushRecentPage,
+  readOutlineCollapsedPref,
+  readSidebarCollapsed,
+  readSidebarWidth,
+  writeOutlineCollapsedPref,
+  writeSidebarCollapsed,
+  writeSidebarWidth,
+} from './layoutPrefs'
 import { OutlineRail } from './OutlineRail'
 import { PageSheet } from './PageSheet'
 import { SketchPage } from './ink/SketchPage'
@@ -56,7 +68,7 @@ interface PagesViewProps {
 }
 
 /**
- * Reusable Pages layout (left PageTree sidebar/drawer + centered PageSheet + right OutlineRail).
+ * Reusable Pages layout (resizable/collapsible PageTree sidebar + canvas desk + collapsible OutlineRail).
  */
 export function PagesView({
   activePage,
@@ -89,14 +101,81 @@ export function PagesView({
   const { t } = useTranslation()
   const mainRef = useRef<HTMLElement>(null)
   const [tocItems, setTocItems] = useState<TableOfContentData>([])
-  const [outlineOpen, setOutlineOpen] = useState(false)
+  const [outlineDialogOpen, setOutlineDialogOpen] = useState(false)
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [styleOpen, setStyleOpen] = useState(false)
   const [focusMode, setFocusMode] = useState(false)
   const [zoom, setZoom] = useState(() => readStoredZoom())
 
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => readSidebarWidth())
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => readSidebarCollapsed())
+  const [outlineCollapsed, setOutlineCollapsed] = useState<boolean>(() => {
+    const saved = readOutlineCollapsedPref()
+    if (saved !== null) return saved
+    return typeof window !== 'undefined' ? defaultOutlineCollapsed(window.innerWidth) : true
+  })
+
+  const resizeRef = useRef<{ startX: number; startW: number } | null>(null)
+
+  useEffect(() => {
+    if (activePage && activePage.kind !== 'folder') {
+      pushRecentPage(activePage.map_id, activePage.id)
+    }
+  }, [activePage])
+
+  useEffect(() => {
+    const onResize = () => {
+      if (readOutlineCollapsedPref() === null) {
+        setOutlineCollapsed(defaultOutlineCollapsed(window.innerWidth))
+      }
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  const handleToggleSidebar = (collapsed: boolean) => {
+    setSidebarCollapsed(collapsed)
+    writeSidebarCollapsed(collapsed)
+  }
+
+  const handleToggleOutline = () => {
+    if (window.innerWidth >= 1024) {
+      setOutlineCollapsed((prev) => {
+        const next = !prev
+        writeOutlineCollapsedPref(next)
+        return next
+      })
+    } else {
+      setOutlineDialogOpen(true)
+    }
+  }
+
+  const startSidebarResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    resizeRef.current = { startX: e.clientX, startW: sidebarWidth }
+    const isRtl = document.documentElement.dir === 'rtl'
+    const onMove = (ev: PointerEvent) => {
+      const r = resizeRef.current
+      if (!r) return
+      const delta = isRtl ? r.startX - ev.clientX : ev.clientX - r.startX
+      const next = clampSidebarWidth(r.startW + delta)
+      setSidebarWidth(next)
+    }
+    const onUp = () => {
+      resizeRef.current = null
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      setSidebarWidth((cur) => {
+        writeSidebarWidth(cur)
+        return cur
+      })
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+  }
+
   const handleJump = (dom: HTMLElement) => {
-    setOutlineOpen(false)
+    setOutlineDialogOpen(false)
     dom.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }
 
@@ -136,21 +215,29 @@ export function PagesView({
   }
 
   return (
-    <div className={cn('relative flex min-h-0 flex-1', focusMode && 'mynota-app-focus')}>
+    <div
+      className={cn(
+        'mynota-pages-shell relative flex min-h-0 flex-1 overflow-hidden',
+        focusMode && 'mynota-app-focus',
+      )}
+    >
       {drawerOpen && (
         <button
           type="button"
           aria-label={t('common.close')}
           onClick={() => onDrawerOpenChange(false)}
-          className="fixed inset-0 z-20 bg-scrim lg:hidden"
+          className="fixed inset-0 z-[var(--z-panel,20)] bg-scrim lg:hidden"
         />
       )}
 
+      {/* Left PageTree Sidebar (desktop resizable & collapsible; mobile slide-in drawer) */}
       <aside
         aria-label={t('pages.tree.title')}
+        style={{ width: sidebarCollapsed ? undefined : sidebarWidth }}
         className={cn(
-          'mynota-tree-sidebar mynota-print-hide z-30 w-[264px] shrink-0 border-e-2 border-line bg-surface-muted',
-          'max-lg:absolute max-lg:inset-y-0 max-lg:start-0 max-lg:neo-shadow-lg max-lg:transition-[translate,visibility] max-lg:duration-300 max-lg:ease-soft',
+          'mynota-tree-sidebar mynota-print-hide relative z-[var(--z-toolbar,30)] shrink-0 border-e border-line-subtle bg-surface-muted',
+          sidebarCollapsed && 'lg:hidden',
+          'max-lg:absolute max-lg:inset-y-0 max-lg:start-0 max-lg:!w-[290px] max-lg:max-w-[88vw] max-lg:border-e-2 max-lg:border-line max-lg:neo-shadow-lg max-lg:transition-[translate,visibility] max-lg:duration-300 max-lg:ease-soft',
           drawerOpen
             ? ''
             : 'max-lg:pointer-events-none max-lg:invisible max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full',
@@ -162,19 +249,46 @@ export function PagesView({
           onSelectPage={(id) => onSelectPage(id)}
           onOpenToday={onOpenToday}
           onNavigate={() => onDrawerOpenChange(false)}
+          onCollapseSidebar={() => handleToggleSidebar(true)}
+        />
+        {/* Resize handle on inline-end edge */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('pages.tree.resizePanel')}
+          onPointerDown={startSidebarResize}
+          onDoubleClick={() => {
+            setSidebarWidth(SIDEBAR_WIDTH_DEFAULT)
+            writeSidebarWidth(SIDEBAR_WIDTH_DEFAULT)
+          }}
+          className="absolute inset-y-0 end-0 hidden w-1.5 cursor-col-resize transition-colors hover:bg-brand/40 lg:block"
         />
       </aside>
 
+      {/* Main Content Area */}
       <main
         ref={mainRef}
         id="main"
         className={cn(
           'relative min-w-0 flex-1',
           activePage?.kind === 'sketch'
-            ? 'flex flex-col overflow-hidden bg-paper'
-            : 'paper-dots mynota-nb-desk overflow-y-auto px-4 py-6 sm:px-8 sm:py-8',
+            ? 'flex flex-col overflow-hidden mynota-nb-desk'
+            : 'paper-dots mynota-nb-desk mynota-pages-scroll overflow-y-auto px-3 py-4 sm:px-6 sm:py-5',
         )}
       >
+        {/* Reopen sidebar tab on desktop when collapsed */}
+        {sidebarCollapsed && !focusMode && (
+          <button
+            type="button"
+            onClick={() => handleToggleSidebar(false)}
+            aria-label={t('pages.tree.expandPanel')}
+            title={t('pages.tree.expandPanel')}
+            className="mynota-print-hide absolute start-2 top-3 z-[var(--z-sticky,10)] hidden size-8 cursor-pointer items-center justify-center rounded-neo border border-line-soft bg-surface/95 text-ink shadow-sm transition-colors hover:border-line hover:bg-paper-sunken lg:inline-flex"
+          >
+            <PanelLeftOpen size={15} className="rtl:-scale-x-100" aria-hidden />
+          </button>
+        )}
+
         {activePage?.kind === 'sketch' ? (
           <SketchPage
             page={activePage}
@@ -187,18 +301,6 @@ export function PagesView({
           />
         ) : (
           <>
-            {activePage && tocItems.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setOutlineOpen(true)}
-                aria-label={t('pages.outline.title')}
-                className="mynota-outline-fab mynota-print-hide fixed end-4 bottom-20 z-30 inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border-2 border-line bg-surface px-3 text-xs font-bold text-ink neo-shadow xl:hidden sm:bottom-5"
-              >
-                <ListTree size={15} aria-hidden />
-                <span className="max-sm:hidden">{t('pages.outline.title')}</span>
-              </button>
-            )}
-
             <PageSheet
               page={activePage}
               title={title}
@@ -218,6 +320,9 @@ export function PagesView({
               onToggleFocus={() => setFocusMode((f) => !f)}
               styleOpen={styleOpen}
               onOpenStyle={() => setStyleOpen((o) => !o)}
+              hasOutline={tocItems.length > 0}
+              outlineCollapsed={outlineCollapsed}
+              onToggleOutline={handleToggleOutline}
               onLangChange={(lang) => handleUpdateSettings({ lang })}
               onTitleChange={onTitleChange}
               onTitleBlur={onTitleBlur}
@@ -238,12 +343,23 @@ export function PagesView({
         )}
       </main>
 
-      {activePage && activePage.kind !== 'sketch' && (
+      {/* Right Outline Rail (collapsed by default below 1700px) */}
+      {activePage && activePage.kind !== 'sketch' && !outlineCollapsed && !focusMode && (
         <aside
           aria-label={t('pages.outline.title')}
-          className="mynota-outline-sidebar mynota-print-hide hidden w-[220px] shrink-0 overflow-y-auto border-s border-line-subtle bg-paper px-3 xl:block"
+          className="mynota-outline-sidebar mynota-pages-scroll mynota-print-hide hidden w-[216px] shrink-0 overflow-y-auto border-s border-line-subtle bg-paper px-3 lg:block"
         >
-          <OutlineRail items={tocItems} onJump={handleJump} />
+          <div className="flex justify-end pt-2">
+            <button
+              type="button"
+              onClick={handleToggleOutline}
+              aria-label={t('common.close')}
+              className="inline-flex size-6 cursor-pointer items-center justify-center rounded text-ink-faint hover:bg-paper-sunken hover:text-ink"
+            >
+              ×
+            </button>
+          </div>
+          <OutlineRail items={tocItems} onJump={handleJump} className="pt-0" />
         </aside>
       )}
 
@@ -265,8 +381,8 @@ export function PagesView({
       />
 
       <Dialog
-        open={outlineOpen}
-        onClose={() => setOutlineOpen(false)}
+        open={outlineDialogOpen}
+        onClose={() => setOutlineDialogOpen(false)}
         title={t('pages.outline.title')}
         className="max-w-xs"
       >

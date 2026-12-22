@@ -8,6 +8,10 @@ import {
   Lasso,
   Minus,
   MoveUpRight,
+  PanelBottom,
+  PanelLeft,
+  PanelRight,
+  PanelTop,
   PenTool,
   Pencil,
   Redo2,
@@ -25,6 +29,7 @@ import {
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
+import type { ToolbarDock } from '../layoutPrefs'
 import {
   HIGHLIGHTER_COLORS,
   INK_COLORS,
@@ -44,6 +49,8 @@ interface DrawingToolbarProps {
   canUndo?: boolean
   canRedo?: boolean
   collapsed?: boolean
+  dock?: ToolbarDock
+  onDockChange?: (dock: ToolbarDock) => void
   onToggleCollapse?: () => void
   onToolChange: (tool: CanvasTool) => void
   onColorChange: (color: string) => void
@@ -68,6 +75,8 @@ export function DrawingToolbar({
   canUndo = false,
   canRedo = false,
   collapsed = false,
+  dock = 'top',
+  onDockChange,
   onToggleCollapse,
   onToolChange,
   onColorChange,
@@ -83,6 +92,15 @@ export function DrawingToolbar({
   onClose,
   className,
 }: DrawingToolbarProps) {
+  const isVertical = dock === 'start' || dock === 'end'
+  const dockCycle: Record<ToolbarDock, ToolbarDock> = {
+    top: 'bottom',
+    bottom: 'start',
+    start: 'end',
+    end: 'top',
+  }
+  const DockIcon =
+    dock === 'top' ? PanelTop : dock === 'bottom' ? PanelBottom : dock === 'start' ? PanelLeft : PanelRight
   const { t } = useTranslation()
   const [shapesOpen, setShapesOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
@@ -141,8 +159,10 @@ export function DrawingToolbar({
     <div
       role="toolbar"
       aria-label={t('pages.ink.toolbarLabel')}
+      data-dock={dock}
       className={cn(
-        'mynota-print-hide relative flex max-w-[96vw] flex-wrap items-center gap-1 rounded-neo border-2 border-line bg-surface-overlay p-1.5 text-ink neo-shadow',
+        'mynota-print-hide relative flex w-fit max-w-full items-center gap-1 rounded-neo border-2 border-line bg-surface-overlay p-1.5 text-ink neo-shadow',
+        isVertical ? 'max-h-full flex-col flex-wrap overflow-y-auto' : 'flex-wrap',
         className,
       )}
     >
@@ -176,7 +196,7 @@ export function DrawingToolbar({
           <Shapes size={15} aria-hidden />
         </button>
         {shapesOpen && (
-          <div className="absolute start-0 top-10 z-50 flex items-center gap-1 rounded-neo border-2 border-line bg-surface-overlay p-1 neo-shadow">
+          <div className="absolute start-0 top-10 z-[var(--z-popover,40)] flex items-center gap-1 rounded-neo border-2 border-line bg-surface-overlay p-1 neo-shadow">
             {shapeTools.map(({ id, Icon, labelKey }) => (
               <button
                 key={id}
@@ -196,10 +216,10 @@ export function DrawingToolbar({
         )}
       </div>
 
-      <span aria-hidden className="mx-0.5 h-5 w-px bg-line-subtle" />
+      <span aria-hidden className={cn('bg-line-subtle', isVertical ? 'my-0.5 h-px w-5' : 'mx-0.5 h-5 w-px')} />
 
       {/* Color swatches */}
-      <div className="flex items-center gap-1">
+      <div className={cn('flex items-center gap-1', isVertical && 'flex-col')}>
         {swatches.map((sw) => (
           <button
             key={sw}
@@ -216,10 +236,10 @@ export function DrawingToolbar({
         ))}
       </div>
 
-      <span aria-hidden className="mx-0.5 h-5 w-px bg-line-subtle" />
+      <span aria-hidden className={cn('bg-line-subtle', isVertical ? 'my-0.5 h-px w-5' : 'mx-0.5 h-5 w-px')} />
 
       {/* 3 size steps */}
-      <div className="flex items-center gap-0.5" role="group" aria-label={t('pages.ink.size')}>
+      <div className={cn('flex items-center gap-0.5', isVertical && 'flex-col')} role="group" aria-label={t('pages.ink.size')}>
         {SIZE_STEPS.map((st, idx) => (
           <button
             key={st}
@@ -315,7 +335,7 @@ export function DrawingToolbar({
             <Download size={14} aria-hidden />
           </button>
           {exportOpen && (
-            <div className="absolute end-0 top-10 z-50 w-36 rounded-neo border-2 border-line bg-surface-overlay p-1 neo-shadow">
+            <div className="absolute end-0 top-10 z-[var(--z-popover,40)] w-36 rounded-neo border-2 border-line bg-surface-overlay p-1 neo-shadow">
               {onExportPng && (
                 <button
                   type="button"
@@ -345,6 +365,17 @@ export function DrawingToolbar({
         </div>
       )}
 
+      {onDockChange && (
+        <button
+          type="button"
+          className={btn(false)}
+          aria-label={t('pages.ink.dockPosition')}
+          title={t('pages.ink.dockPosition')}
+          onClick={() => onDockChange(dockCycle[dock])}
+        >
+          <DockIcon size={14} aria-hidden />
+        </button>
+      )}
       {onToggleCollapse && (
         <button
           type="button"

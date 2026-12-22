@@ -126,7 +126,7 @@ export function WashiTapeStrip({
           : undefined
       }
       className={cn(
-        'mynota-washi-tape absolute z-10',
+        'mynota-washi-tape absolute z-[var(--z-sticky,10)]',
         TAPE_POS_CLASS[position],
         className,
       )}
@@ -142,7 +142,7 @@ export function PaperclipSvg({ className }: { className?: string }) {
       width="20"
       height="36"
       fill="none"
-      className={cn('pointer-events-none absolute -top-4 end-5 z-10 rotate-2 rtl:-rotate-2', className)}
+      className={cn('pointer-events-none absolute -top-4 end-5 z-[var(--z-sticky,10)] rotate-2 rtl:-rotate-2', className)}
     >
       <path
         d="M 10 14 L 10 38 C 10 43.5, 18 43.5, 18 38 L 18 11 C 18 4.5, 7 4.5, 7 11 L 7 35 C 7 39, 13.5 39, 13.5 35 L 13.5 16"

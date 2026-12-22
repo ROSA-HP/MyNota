@@ -16,7 +16,7 @@ export function Toaster() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4"
+      className="pointer-events-none fixed inset-x-0 bottom-4 z-[var(--z-toast,60)] flex flex-col items-center gap-2 px-4"
     >
       {toasts.map((toast) => {
         const Icon = icons[toast.tone]
@@ -32,6 +32,19 @@ export function Toaster() {
           >
             <Icon size={18} aria-hidden className="shrink-0 animate-pop [animation-delay:120ms]" />
             <span className="flex-1">{toast.message}</span>
+            {toast.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  const act = toast.action
+                  dismiss(toast.id)
+                  act?.onClick()
+                }}
+                className="shrink-0 cursor-pointer rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-bold text-ink hover:bg-paper-sunken"
+              >
+                {toast.action.label}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => dismiss(toast.id)}
@@ -43,6 +56,9 @@ export function Toaster() {
             <span
               aria-hidden
               className="mynota-toast-timer absolute inset-x-0 bottom-0 h-1 bg-line-soft"
+              style={
+                toast.durationMs ? { animationDuration: `${toast.durationMs}ms` } : undefined
+              }
             />
           </div>
         )

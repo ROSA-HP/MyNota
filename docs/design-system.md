@@ -241,3 +241,11 @@ Tests: `tests/unit/organised-layout.test.ts`.
 - **Lazy `.woff2`-only Handwriting Fonts** (`fonts.css` imported only in lazy `PagesView` & `/dev/notebook`): `Patrick Hand`, `Permanent Marker`, `Kalam`, `Caveat` for Latin/German (`ä ö ü ß` covered) and `Playpen Sans Arabic`, `Reem Kufi`, `Aref Ruqaa` for Arabic, zero `.woff` legacy fallbacks, `unicode-range` subsetted so Landing/Sign-In/Library bundles stay untouched.
 - **Readability & RTL**: `dir="auto"` per block; Arabic copy uses natural flowing type without uppercase or letter-spacing; spiral/binder rings and margin lines mirror cleanly via logical CSS properties; rotated elements (`Sticky Note`, highlights, doodles) keep inner text unrotated or crisp; `@media print` hides chrome and preserves notebook colors; `/dev/notebook` renders all 7 looks and interactive specimens in dev builds.
 - **Mobile & Touch Ergonomics**: Below `sm` (`640 px`), `StylePanel` and `AnnotationsPanel` convert into full-width bottom sheets (`max-h-[80dvh]`/`82dvh`), `PageHeader` collapses secondary controls cleanly into `⋯`, `MobileAccessoryBar` listens to `visualViewport` + `selectionUpdate` so the active caret scrolls clear above on-screen keyboards and accessory bars, and coarse-pointer controls maintain 40–44 px+ tap targets.
+
+
+### Pages Layout Scale, Density & Scrollbars (V2)
+
+- **Z-index scale** (`src/styles/index.css`): `--z-base: 0`, `--z-sticky: 10`, `--z-panel: 20`, `--z-toolbar: 30`, `--z-popover: 40`, `--z-dialog: 50`, `--z-toast: 60`. Enforced in `src/features/pages/**` by `tests/unit/pages-layout-guard.test.ts`, which also guards against unapproved `position: fixed` / `sticky`.
+- **Single crisp sheet edge & brush title**: Sheets use one `1.5px` border with a soft ambient shadow (no stacked double edges); highlighter `brush` bands sit cleanly behind text via `::before` and `isolation: isolate`.
+- **Calibrated density & typography**: `compact` (`26px`), `normal` (`30px`, default), `relaxed` (`36px`) ruled line steps paired with proportional Latin/Arabic font sizes so ≥ 24 lines fit cleanly at 100% zoom on desktop.
+- **Slim scrollbars**: `.mynota-pages-scroll`, `.mynota-nb-desk`, and `.mynota-pages-shell *` use rounded 8px token-colored scrollbars, with `prefers-reduced-motion` support across Pages chrome.

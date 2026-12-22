@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Editor } from '@tiptap/core'
 import type { TableOfContentData } from '@tiptap/extension-table-of-contents'
-import { FilePlus2 } from 'lucide-react'
+import { FilePlus2, Maximize, Minus, Plus, ScanSearch, WifiOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type * as Y from 'yjs'
 import { Alert, Button } from '@/components/ui'
@@ -18,14 +18,28 @@ import { PageEditorErrorBoundary } from './editor/PageEditorErrorBoundary'
 import { ExportPagesDialog } from './export/ExportPagesDialog'
 import { PrintPagesDialog } from './export/PrintPagesDialog'
 import { DrawingToolbar, type CanvasTool } from './ink/DrawingToolbar'
+import { readToolbarDock, writeToolbarDock, type ToolbarDock } from './layoutPrefs'
 import { LinkedReferences } from './LinkedReferences'
 import {
   NotebookRingsOverlay,
   SketchFilterDef,
   WashiTapeStrip,
 } from './notebook/NotebookDecorations'
-import { ZOOM_DEFAULT, clampZoom, normalizeNotebookSettings } from './notebook/settings'
+import {
+  A4_HEIGHT_PX,
+  SHEET_WIDTH_PX,
+  ZOOM_DEFAULT,
+  ZOOM_MAX,
+  ZOOM_MIN,
+  ZOOM_STEP,
+  clampZoom,
+  computeFitPageZoom,
+  computeFitWidthZoom,
+  computeZoomCenteredScroll,
+  normalizeNotebookSettings,
+} from './notebook/settings'
 import { PageHeader } from './PageHeader'
+import { usePagesStore } from './pagesStore'
 import { extractBodyText } from './snapshot'
 import { SaveTemplateDialog } from './templates/SaveTemplateDialog'
 import { MAX_PAGE_TITLE } from './types'
@@ -52,6 +66,9 @@ interface PageSheetProps {
   onToggleFocus?: () => void
   styleOpen?: boolean
   onOpenStyle?: () => void
+  hasOutline?: boolean
+  outlineCollapsed?: boolean
+  onToggleOutline?: () => void
   onLangChange?: (lang: 'en' | 'ar' | 'de') => void
   onTitleChange: (next: string) => void
   onTitleBlur: () => void
@@ -88,6 +105,9 @@ export function PageSheet({
   onToggleFocus,
   styleOpen = false,
   onOpenStyle,
+  hasOutline = false,
+  outlineCollapsed = true,
+  onToggleOutline,
   onLangChange,
   onTitleChange,
   onTitleBlur,
@@ -106,18 +126,24 @@ export function PageSheet({
 }: PageSheetProps) {
   const { t } = useTranslation()
   const sheetPaperRef = useRef<HTMLDivElement>(null)
+  const editorActionsRef = useRef<{ openFind: () => void; openShortcuts: () => void } | null>(null)
   const [editorInst, setEditorInst] = useState<Editor | null>(null)
+  const saveState = usePagesStore((s) => s.saveState)
+  const fromCache = usePagesStore((s) => s.fromCache)
+
   const prefSmartSymbols = usePreferences((s) => s.smartSymbols)
   const prefArrowFlip = usePreferences((s) => s.arrowFlip)
   const prefSnapShapes = usePreferences((s) => s.snapShapes)
   const prefPenSize = usePreferences((s) => s.defaultPenSize)
   const prefAutoPenToolbar = usePreferences((s) => s.autoPenToolbar)
+  const prefMathSize = usePreferences((s) => s.mathSize)
 
   const [penOverlayActive, setPenOverlayActive] = useState(false)
   const [penTool, setPenTool] = useState<CanvasTool>('pen')
   const [penColor, setPenColor] = useState('palette')
   const [penSizeOverride, setPenSizeOverride] = useState<number | null>(null)
   const [penSnapOverride, setPenSnapOverride] = useState<boolean | null>(null)
+  const [dock, setDock] = useState<ToolbarDock>(() => readToolbarDock())
   const penSize = penSizeOverride ?? prefPenSize
   const penSnapShapes = penSnapOverride ?? prefSnapShapes
   const [hideRecall, setHideRecall] = useState(false)
@@ -144,6 +170,65 @@ export function PageSheet({
   }>({ key: '', rows: [] })
   const linksKey = page ? `${page.map_id}:${page.id}` : ''
   const nodeLinks = page && fetchedLinks.key === linksKey ? fetchedLinks.rows : []
+
+  const registerEditorActions = useCallback(
+    (actions: { openFind: () => void; openShortcuts: () => void }) => {
+      editorActionsRef.current = actions
+    },
+    [],
+  )
+
+  const applyZoom = useCallback(
+    (nextRaw: number) => {
+      if (!onZoomChange) return
+      const next = clampZoom(nextRaw)
+      if (next === zoom) return
+      const scroller = onScrollParent?.()
+      if (scroller && scroller !== window) {
+        const el = scroller as HTMLElement
+        const nextScroll = computeZoomCenteredScroll({
+          scrollTop: el.scrollTop,
+          scrollLeft: el.scrollLeft,
+          viewportHeight: el.clientHeight,
+          viewportWidth: el.clientWidth,
+          prevZoom: zoom,
+          nextZoom: next,
+        })
+        onZoomChange(next)
+        requestAnimationFrame(() => {
+          el.scrollTop = nextScroll.scrollTop
+          el.scrollLeft = nextScroll.scrollLeft
+        })
+      } else {
+        onZoomChange(next)
+      }
+    },
+    [onZoomChange, onScrollParent, zoom],
+  )
+
+  useEffect(() => {
+    if (!onZoomChange) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey
+      if (mod && e.key === '0') {
+        e.preventDefault()
+        applyZoom(ZOOM_DEFAULT)
+      }
+    }
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return
+      if (!sheetPaperRef.current?.contains(e.target as Node)) return
+      e.preventDefault()
+      const delta = e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP
+      applyZoom(zoom + delta)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('wheel', onWheel, { passive: false })
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('wheel', onWheel)
+    }
+  }, [onZoomChange, applyZoom, zoom])
 
   useEffect(() => {
     if (!page) return
@@ -176,6 +261,28 @@ export function PageSheet({
     window.addEventListener('pointerdown', onPointerDown, true)
     return () => window.removeEventListener('pointerdown', onPointerDown, true)
   }, [canEdit, prefAutoPenToolbar])
+
+  const handleDockChange = (next: ToolbarDock) => {
+    setDock(next)
+    writeToolbarDock(next)
+  }
+
+  // Clicking empty sheet area below the last block focuses the end (adding an empty paragraph if needed).
+  const handleEmptySheetClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!canEdit || !editorInst || editorInst.isDestroyed || penOverlayActive) return
+    if (e.target !== e.currentTarget) return
+    const lastNode = editorInst.state.doc.lastChild
+    const endPos = editorInst.state.doc.content.size
+    if (!lastNode || lastNode.type.name !== 'paragraph') {
+      editorInst
+        .chain()
+        .insertContentAt(endPos, { type: 'paragraph' })
+        .focus('end')
+        .run()
+    } else {
+      editorInst.chain().focus('end').run()
+    }
+  }
 
   if (deletedNotice) {
     return (
@@ -232,15 +339,52 @@ export function PageSheet({
   }
 
   const nb = normalizeNotebookSettings(page.settings)
-  const zoomStyle = { '--zoom': zoom / 100 } as CSSProperties
+  const sheetStyle = {
+    '--zoom': zoom / 100,
+    ...(nb.lineStep ? { '--nb-line-step': `${nb.lineStep}px` } : {}),
+  } as CSSProperties
   const showMarginLine = nb.paper === 'margin' || nb.paper === 'cornell'
+
+  const handleFitWidth = () => {
+    const scroller = onScrollParent?.()
+    const vw = scroller && scroller !== window ? (scroller as HTMLElement).clientWidth : window.innerWidth
+    const baseW = SHEET_WIDTH_PX[nb.width] ?? 1100
+    applyZoom(computeFitWidthZoom(vw, baseW, 48))
+  }
+
+  const handleFitPage = () => {
+    const scroller = onScrollParent?.()
+    const vw = scroller && scroller !== window ? (scroller as HTMLElement).clientWidth : window.innerWidth
+    const vh = scroller && scroller !== window ? (scroller as HTMLElement).clientHeight : window.innerHeight
+    const baseW = SHEET_WIDTH_PX[nb.width] ?? 1100
+    applyZoom(computeFitPageZoom(vw, vh, baseW, A4_HEIGHT_PX, 48))
+  }
+
+  const mobileSaveLabel = fromCache
+    ? t('pages.header.offline')
+    : saveState === 'saving'
+      ? t('ws.saving')
+      : saveState === 'pending'
+        ? t('ws.unsaved')
+        : saveState === 'error'
+          ? t('ws.saveError')
+          : t('ws.saved')
 
   return (
     <div
-      className="mynota-nb-container pb-16 sm:pb-6"
+      className="mynota-nb-container relative pb-[40vh]"
       data-nb-width={nb.width}
-      style={zoomStyle}
+      data-nb-density={nb.density}
+      style={sheetStyle}
     >
+      {/* Non-blocking offline banner when reading/editing cached copy */}
+      {fromCache && (
+        <div className="mynota-print-hide mb-2 flex items-center gap-2 rounded-neo border border-warning/40 bg-warning-soft px-3 py-1.5 text-xs font-semibold text-ink">
+          <WifiOff size={14} className="shrink-0 text-warning" aria-hidden />
+          <span>{t('pages.header.offlineBanner')}</span>
+        </div>
+      )}
+
       {(recoveredNotice || tooLargeNotice) && (
         <div className="mynota-print-hide mb-3 space-y-2">
           {recoveredNotice && <Alert tone="info">{t('pages.recoveredNotice')}</Alert>}
@@ -257,7 +401,9 @@ export function PageSheet({
         data-nb-rings={nb.rings}
         data-nb-bullet={nb.bulletStyle}
         data-nb-title-style={nb.titleStyle}
-        style={zoomStyle}
+        data-nb-density={nb.density}
+        data-math-size={nb.mathSize ?? prefMathSize}
+        style={sheetStyle}
         onTouchStart={(e) => {
           if (!onZoomChange || e.touches.length !== 2) return
           const [a, b] = [e.touches[0], e.touches[1]]
@@ -291,7 +437,10 @@ export function PageSheet({
           />
 
           <div
-            className={cn('mynota-sheet-inner', hideRecall && 'mynota-hide-recall')}
+            className={cn(
+              'mynota-sheet-inner flex min-h-[inherit] flex-col',
+              hideRecall && 'mynota-hide-recall',
+            )}
             onClick={(e) => {
               if (!hideRecall) return
               const target = (e.target as HTMLElement | null)?.closest('.mynota-card-back-blur')
@@ -301,50 +450,54 @@ export function PageSheet({
               }
             }}
           >
-            <PageHeader
-              page={page}
-              wordCount={wordCount}
-              canEdit={canEdit}
-              zoom={zoom}
-              onZoomChange={onZoomChange}
-              focusMode={focusMode}
-              onToggleFocus={onToggleFocus}
-              styleOpen={styleOpen}
-              onOpenStyle={onOpenStyle}
-              penOverlayActive={penOverlayActive}
-              onTogglePenOverlay={() => setPenOverlayActive((a) => !a)}
-              hideRecall={hideRecall}
-              onToggleHideRecall={() => {
-                setHideRecall((h) => !h)
-                sheetPaperRef.current
-                  ?.querySelectorAll('[data-revealed="true"]')
-                  .forEach((el) => el.removeAttribute('data-revealed'))
-              }}
-              onOpenAiCards={() => setAiCardsOpen(true)}
-              onOpenAiTools={() =>
-                setAiPanelState({
-                  open: true,
-                  range: null,
-                  text: extractBodyText(editorInst?.getJSON() ?? staticContent ?? page.content_json),
-                  action: null,
-                })
-              }
-              onOpenSendToMap={() =>
-                setSendMapState({
-                  open: true,
-                  content: (editorInst?.getJSON() as PageJsonContent | undefined) ?? staticContent ?? page.content_json,
-                  selectionOnly: false,
-                })
-              }
-              onOpenSaveTemplate={() => setSaveTemplateOpen(true)}
-              onOpenExport={() => setExportPagesOpen(true)}
-              onOpenPrint={() => setPrintPagesOpen(true)}
-              onRestoreSnapshot={onRestoreSnapshot}
-              linkedRootNodeId={linkedRootNodeId}
-              onLangChange={onLangChange}
-              onSelectPage={(id) => onSelectPage?.(id)}
-              onDeleted={onOpenFirstPage}
-            />
+            {!focusMode && (
+              <PageHeader
+                page={page}
+                canEdit={canEdit}
+                focusMode={focusMode}
+                onToggleFocus={onToggleFocus}
+                styleOpen={styleOpen}
+                onOpenStyle={onOpenStyle}
+                hasOutline={hasOutline}
+                outlineCollapsed={outlineCollapsed}
+                onToggleOutline={onToggleOutline}
+                penOverlayActive={penOverlayActive}
+                onTogglePenOverlay={() => setPenOverlayActive((a) => !a)}
+                hideRecall={hideRecall}
+                onToggleHideRecall={() => {
+                  setHideRecall((h) => !h)
+                  sheetPaperRef.current
+                    ?.querySelectorAll('[data-revealed="true"]')
+                    .forEach((el) => el.removeAttribute('data-revealed'))
+                }}
+                onOpenAiCards={() => setAiCardsOpen(true)}
+                onOpenAiTools={() =>
+                  setAiPanelState({
+                    open: true,
+                    range: null,
+                    text: extractBodyText(editorInst?.getJSON() ?? staticContent ?? page.content_json),
+                    action: null,
+                  })
+                }
+                onOpenSendToMap={() =>
+                  setSendMapState({
+                    open: true,
+                    content: (editorInst?.getJSON() as PageJsonContent | undefined) ?? staticContent ?? page.content_json,
+                    selectionOnly: false,
+                  })
+                }
+                onOpenSaveTemplate={() => setSaveTemplateOpen(true)}
+                onOpenExport={() => setExportPagesOpen(true)}
+                onOpenPrint={() => setPrintPagesOpen(true)}
+                onOpenFind={() => editorActionsRef.current?.openFind()}
+                onOpenShortcuts={() => editorActionsRef.current?.openShortcuts()}
+                onRestoreSnapshot={onRestoreSnapshot}
+                linkedRootNodeId={linkedRootNodeId}
+                onLangChange={onLangChange}
+                onSelectPage={(id) => onSelectPage?.(id)}
+                onDeleted={onOpenFirstPage}
+              />
+            )}
 
             <div className="mynota-title-wrap" data-nb-title-style={nb.titleStyle}>
               {nb.titleStyle === 'tape' && <WashiTapeStrip position="top-center" pattern="stripes" />}
@@ -389,6 +542,7 @@ export function PageSheet({
                 onOpenDate={onOpenDate}
                 onApplyTemplateSettings={onApplyTemplateSettings}
                 onEditorReady={setEditorInst}
+                onRegisterActions={registerEditorActions}
                 onOpenAiTools={(range, text, action) =>
                   setAiPanelState({ open: true, range, text, action: action ?? null })
                 }
@@ -397,6 +551,13 @@ export function PageSheet({
                 }
               />
             </PageEditorErrorBoundary>
+
+            {/* Clickable empty writing area below last block */}
+            <div
+              onClick={handleEmptySheetClick}
+              aria-hidden="true"
+              className={cn('min-h-[240px] flex-1', canEdit && 'cursor-text')}
+            />
 
             <LinkedReferences
               pageId={page.id}
@@ -424,19 +585,96 @@ export function PageSheet({
         </div>
       </article>
 
+      {/* Slim status line below sheet (word count + small-screen save state) */}
+      <div className="mynota-print-hide mt-2 flex items-center justify-between gap-3 px-1 text-[11px] font-medium text-ink-faint">
+        <span className="font-mono tabular-nums">{t('pages.words', { count: wordCount })}</span>
+        <span className="sm:hidden">{mobileSaveLabel}</span>
+        {focusMode && onToggleFocus && (
+          <button
+            type="button"
+            onClick={onToggleFocus}
+            className="cursor-pointer rounded px-2 py-0.5 font-semibold text-ink-muted hover:bg-surface hover:text-ink"
+          >
+            {t('pages.header.exitFocusMode')}
+          </button>
+        )}
+      </div>
+
+      {/* Pen overlay toolbar stays strictly inside the canvas column */}
       {canEdit && penOverlayActive && (
-        <div className="mynota-print-hide fixed inset-x-0 bottom-4 z-40 flex justify-center px-3">
-          <DrawingToolbar
-            tool={penTool}
-            color={penColor}
-            size={penSize}
-            snapShapes={penSnapShapes}
-            onToolChange={setPenTool}
-            onColorChange={setPenColor}
-            onSizeChange={setPenSizeOverride}
-            onToggleSnap={() => setPenSnapOverride((s) => !(s ?? prefSnapShapes))}
-            onClose={() => setPenOverlayActive(false)}
-          />
+        <div className="mynota-print-hide sticky bottom-3 z-[var(--z-toolbar,30)] mt-3 flex justify-center px-3">
+          <div className="max-w-full">
+            <DrawingToolbar
+              tool={penTool}
+              color={penColor}
+              size={penSize}
+              snapShapes={penSnapShapes}
+              dock={dock}
+              onDockChange={handleDockChange}
+              onToolChange={setPenTool}
+              onColorChange={setPenColor}
+              onSizeChange={setPenSizeOverride}
+              onToggleSnap={() => setPenSnapOverride((s) => !(s ?? prefSnapShapes))}
+              onClose={() => setPenOverlayActive(false)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Floating Zoom pill anchored at bottom-end of canvas column */}
+      {onZoomChange && (
+        <div
+          role="group"
+          aria-label={t('pages.header.zoom')}
+          className="mynota-print-hide sticky bottom-3 z-[var(--z-sticky,10)] ms-auto mt-2 flex w-fit items-center gap-0.5 rounded-full border border-line-soft bg-surface/95 px-1.5 py-1 text-ink shadow-sm backdrop-blur-sm"
+        >
+          <button
+            type="button"
+            disabled={zoom <= ZOOM_MIN}
+            onClick={() => applyZoom(zoom - ZOOM_STEP)}
+            aria-label={t('pages.header.zoomOut')}
+            title={t('pages.header.zoomOut')}
+            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-paper-sunken disabled:opacity-40"
+          >
+            <Minus size={12} aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => applyZoom(ZOOM_DEFAULT)}
+            title={`${t('pages.header.zoomReset')} (Ctrl+0)`}
+            className="min-w-[3.2rem] cursor-pointer rounded-full px-1.5 font-mono text-[11px] font-bold tabular-nums hover:bg-paper-sunken"
+          >
+            {zoom}%
+          </button>
+          <button
+            type="button"
+            disabled={zoom >= ZOOM_MAX}
+            onClick={() => applyZoom(zoom + ZOOM_STEP)}
+            aria-label={t('pages.header.zoomIn')}
+            title={t('pages.header.zoomIn')}
+            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-paper-sunken disabled:opacity-40"
+          >
+            <Plus size={12} aria-hidden />
+          </button>
+          <span aria-hidden className="mx-0.5 h-4 w-px bg-line-subtle" />
+          <button
+            type="button"
+            onClick={handleFitWidth}
+            title={t('pages.header.fitWidth')}
+            aria-label={t('pages.header.fitWidth')}
+            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-paper-sunken hover:text-ink"
+          >
+            <ScanSearch size={12} aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={handleFitPage}
+            title={t('pages.header.fitPage')}
+            aria-label={t('pages.header.fitPage')}
+            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-paper-sunken hover:text-ink"
+          >
+            <Maximize size={12} aria-hidden />
+          </button>
         </div>
       )}
 

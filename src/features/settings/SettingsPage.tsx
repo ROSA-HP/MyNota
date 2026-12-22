@@ -14,7 +14,7 @@ import { UsernameStatus } from '@/features/auth/UsernameStatus'
 import { useUsernameAvailability } from '@/features/auth/useUsernameAvailability'
 import { cn } from '@/lib/cn'
 import { LANGUAGE_NAMES } from '@/lib/i18n'
-import { LANGUAGES, LanguageSchema, type SpellcheckLangPref } from '@/lib/preferences'
+import { LANGUAGES, LanguageSchema, type DensityPref, type MathSizePref, type SpellcheckLangPref } from '@/lib/preferences'
 import { PROFILE_COLUMNS, supabase } from '@/lib/supabase'
 import { NOTEBOOK_LOOKS } from '@/features/pages/notebook/looks'
 import { z } from 'zod'
@@ -22,6 +22,7 @@ import { usePreferences } from './preferencesStore'
 import { AiProvidersSection } from './AiProvidersSection'
 import { DataSection } from './DataSection'
 import { SecuritySection } from './SecuritySection'
+import { ShortcutsSettingsSection } from './ShortcutsSettingsSection'
 import { StudySection } from './StudySection'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -154,6 +155,9 @@ export function SettingsPage() {
     cardSyntax,
     defaultLook,
     spellcheckLang,
+    defaultDensity,
+    remnoteTyping,
+    mathSize,
     setNotesPreferences,
   } = usePreferences()
 
@@ -382,6 +386,72 @@ export function SettingsPage() {
               ...LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_NAMES[l], lang: l })),
             ]}
           />
+
+          <SelectField
+            label={t('settings.notes.defaultDensityLabel')}
+            hint={t('settings.notes.defaultDensityHint')}
+            value={defaultDensity}
+            onChange={(e) => {
+              const v = e.target.value
+              const next: DensityPref = v === 'compact' || v === 'relaxed' ? v : 'normal'
+              setNotesPreferences({ defaultDensity: next })
+            }}
+            options={[
+              { value: 'compact', label: t('pages.style.densities.compact') },
+              { value: 'normal', label: t('pages.style.densities.normal') },
+              { value: 'relaxed', label: t('pages.style.densities.relaxed') },
+            ]}
+          />
+
+          <SelectField
+            label={t('pages.math.sizeLabel')}
+            hint={t('settings.notes.mathSizeHint')}
+            value={mathSize}
+            onChange={(e) => {
+              const v = e.target.value
+              const next: MathSizePref = v === 'small' || v === 'large' ? v : 'normal'
+              setNotesPreferences({ mathSize: next })
+            }}
+            options={[
+              { value: 'small', label: t('pages.math.sizes.small') },
+              { value: 'normal', label: t('pages.math.sizes.normal') },
+              { value: 'large', label: t('pages.math.sizes.large') },
+            ]}
+          />
+
+          <div className="flex items-center justify-between gap-4 rounded-neo border-2 border-line-soft bg-paper px-3.5 py-3 md:col-span-2">
+            <div>
+              <div className="text-sm font-bold">{t('settings.notes.remnoteTypingLabel')}</div>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {t('settings.notes.remnoteTypingHint')}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={remnoteTyping}
+              aria-label={t('settings.notes.remnoteTypingLabel')}
+              onClick={() => setNotesPreferences({ remnoteTyping: !remnoteTyping })}
+              className={cn(
+                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-line transition-colors',
+                remnoteTyping ? 'bg-brand' : 'bg-paper-sunken',
+              )}
+            >
+              <span
+                className={cn(
+                  'inline-block size-4 rounded-full bg-surface transition-transform',
+                  remnoteTyping
+                    ? 'translate-x-5 rtl:-translate-x-5'
+                    : 'translate-x-0.5 rtl:-translate-x-0.5',
+                )}
+              />
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-6 border-t border-line-subtle pt-5">
+          <h3 className="mb-3 text-base font-bold">{t('pages.shortcuts.title')}</h3>
+          <ShortcutsSettingsSection />
         </div>
       </Section>
 

@@ -30,6 +30,7 @@ import { pageDocToJson } from './live/pageDoc'
 import { openSupabasePagesChannel, type PagesChannel } from './live/pagesTransport'
 import { firstLeafPageId, registerTreeBroadcast, usePagesStore } from './pagesStore'
 import { PagesView } from './PagesView'
+import { QuickSwitcherDialog } from './QuickSwitcherDialog'
 import { countWords, extractBodyText } from './snapshot'
 import { ViewSwitch } from './ViewSwitch'
 
@@ -137,6 +138,7 @@ export function PagesRoute() {
 
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
+  const [quickSwitcherOpen, setQuickSwitcherOpen] = useState(false)
   const [liveEntry, setLiveEntry] = useState<{ key: string; lp: LivePage } | null>(null)
   const [draftTitle, setDraftTitle] = useState('')
   const [liveWords, setLiveWords] = useState(0)
@@ -448,6 +450,18 @@ export function PagesRoute() {
     }
   }, [flushSnapshot, refreshPages])
 
+  // Global Ctrl+Alt+P / Cmd+Alt+P Quick Switcher shortcut.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault()
+        setQuickSwitcherOpen((o) => !o)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   const handleSelectPage = useCallback(
     (nextId: string, blockUid?: string) => {
       setDismissedDeletedId(null)
@@ -611,7 +625,7 @@ export function PagesRoute() {
 
   return (
     <div className="flex h-dvh flex-col bg-paper text-ink">
-      <header className="mynota-print-hide z-20 flex h-[60px] shrink-0 items-center gap-1.5 border-b-2 border-line bg-surface px-2.5 sm:gap-2.5 sm:px-4 max-sm:overflow-x-auto max-sm:[scrollbar-width:none]">
+      <header className="mynota-print-hide z-[var(--z-panel,20)] flex h-[60px] shrink-0 items-center gap-1 border-b-2 border-line bg-surface px-2 sm:gap-2.5 sm:px-4">
         <IconButton
           label={t('pages.tree.title')}
           className="lg:hidden"
@@ -621,7 +635,11 @@ export function PagesRoute() {
           <PanelLeft size={19} className="rtl:-scale-x-100" />
         </IconButton>
 
-        <Link to="/library" className="shrink-0 rounded-neo" aria-label={t('ws.backToLibrary')}>
+        <Link
+          to="/library"
+          className="hidden shrink-0 rounded-neo sm:inline-flex"
+          aria-label={t('ws.backToLibrary')}
+        >
           <Logo withText={false} />
         </Link>
 
@@ -713,6 +731,15 @@ export function PagesRoute() {
       />
 
       <SearchPalette />
+      <QuickSwitcherDialog
+        open={quickSwitcherOpen}
+        mapId={mapId}
+        pages={pages}
+        onClose={() => setQuickSwitcherOpen(false)}
+        onSelect={(id) => {
+          if (pages[id]?.kind !== 'folder') handleSelectPage(id)
+        }}
+      />
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
     </div>
   )

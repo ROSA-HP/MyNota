@@ -316,15 +316,36 @@ export function convertPlainMarkdownPaste(text: string): PageJsonContent | null 
   const normalized = text.replace(/\r\n/g, '\n')
   const lines = normalized.split('\n')
   const hasSyntax = lines.some((l) =>
-    /^(#{1,4}\s+|[-*]\s+|[-*]\s+\[[ xX]\]\s+|\d+\.\s+|>\s+|---+$|```)/.test(l.trim()),
+    /^(#{1,4}\s+|[-*]\s+|[-*]\s+\[[ xX]\]\s+|\d+\.\s+|>\s+|---+$|```|\$\$)/.test(l.trim()),
   )
-  if (!hasSyntax) return null
+  const hasInlineMath = !hasSyntax && lines.some((l) => convertInlineMathInText(l) !== null)
+  if (!hasSyntax && !hasInlineMath) return null
 
   const blocks: PageJsonContent[] = []
   let i = 0
   while (i < lines.length) {
     const raw = lines[i] ?? ''
     const line = raw.trimEnd()
+
+    // Display math block: $$latex$$ or multi-line $$ ... $$
+    const singleMath = line.trim().match(/^\$\$([^$\n]+)\$\$$/)
+    if (singleMath && singleMath[1]?.trim()) {
+      blocks.push({ type: 'mathBlock', attrs: { latex: singleMath[1].trim() } })
+      i += 1
+      continue
+    }
+    if (line.trim() === '$$') {
+      const mathLines: string[] = []
+      i += 1
+      while (i < lines.length && (lines[i] ?? '').trim() !== '$$') {
+        mathLines.push(lines[i] ?? '')
+        i += 1
+      }
+      if (i < lines.length) i += 1
+      const latex = mathLines.join('\n').trim()
+      if (latex) blocks.push({ type: 'mathBlock', attrs: { latex } })
+      continue
+    }
 
     // Fenced code block
     const fence = line.match(/^```(\w*)\s*$/)

@@ -8,9 +8,11 @@ import {
   type TextInkToken,
 } from './tokens'
 
+import { isValidHexColor, lightenForDarkMode, normalizeHexColor } from '../shortcuts/colorPrefs'
+
 const VALID_HIGHLIGHTS = new Set<string>(['palette', ...HIGHLIGHT_COLORS.map((c) => c.token)])
 const VALID_HL_STYLES = new Set<string>(HIGHLIGHT_STYLES)
-const VALID_INKS = new Set<string>(TEXT_INKS.map((i) => i.token))
+const VALID_INKS = new Set<string>([...TEXT_INKS.map((i) => i.token), 'ink-accent'])
 
 /** Deterministic subtle skew (-1.4deg..1.4deg) seeded from color+style so markers feel organic without jitter. */
 export function seededHighlightSkew(color: string, style: string): string {
@@ -32,7 +34,7 @@ declare module '@tiptap/core' {
       unsetHighlight: () => ReturnType
     }
     mynotaTextColor: {
-      setTextColor: (ink: TextInkToken) => ReturnType
+      setTextColor: (ink: TextInkToken | 'ink-accent' | string) => ReturnType
       unsetTextColor: () => ReturnType
     }
   }
@@ -115,7 +117,8 @@ export const HighlightMark = Mark.create({
 })
 
 /**
- * Token-backed text colour mark (`textColor`) storing `ink` token name (`ink-red`, `ink-blue`, etc.).
+ * Token-backed text colour mark (`textColor`) storing `ink` token name (`ink-red`, `ink-blue`,
+ * `ink-accent`, etc.) or an optional validated custom hex colour (`#rrggbb`).
  */
 export const TextColorMark = Mark.create({
   name: 'textColor',
@@ -126,12 +129,25 @@ export const TextColorMark = Mark.create({
         default: 'default',
         parseHTML: (el) => {
           const val = el.getAttribute('data-text-ink') ?? 'default'
-          return VALID_INKS.has(val) ? val : 'default'
+          if (VALID_INKS.has(val)) return val
+          if (isValidHexColor(val)) return normalizeHexColor(val) ?? 'default'
+          return 'default'
         },
         renderHTML: (attrs) => {
           const val = String(attrs.ink ?? 'default')
-          if (!VALID_INKS.has(val) || val === 'default') return {}
-          return { 'data-text-ink': val }
+          if (val === 'default') return {}
+          if (VALID_INKS.has(val)) {
+            return { 'data-text-ink': val }
+          }
+          const norm = normalizeHexColor(val)
+          if (norm) {
+            const dark = lightenForDarkMode(norm)
+            return {
+              'data-text-ink': 'custom',
+              style: `--custom-ink: ${norm}; --custom-ink-dark: ${dark}`,
+            }
+          }
+          return {}
         },
       },
     }

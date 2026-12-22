@@ -91,12 +91,12 @@ export function SymbolPalette({
         type="button"
         aria-label={t('common.close')}
         onClick={onClose}
-        className="mynota-print-hide fixed inset-0 z-50 bg-scrim sm:bg-transparent"
+        className="mynota-print-hide fixed inset-0 z-[var(--z-dialog,50)] bg-scrim sm:bg-transparent"
       />
       <div
         role="dialog"
         aria-label={t('pages.math.symbolsTitle')}
-        className="mynota-print-hide fixed inset-x-0 bottom-0 z-60 flex max-h-[76vh] flex-col rounded-t-neo-lg border-2 border-line bg-surface text-ink neo-shadow-lg sm:inset-auto sm:end-6 sm:bottom-6 sm:max-h-[480px] sm:w-[390px] sm:rounded-neo-lg"
+        className="mynota-print-hide fixed inset-x-0 bottom-0 z-[var(--z-dialog,50)] flex max-h-[76vh] flex-col rounded-t-neo-lg border-2 border-line bg-surface text-ink neo-shadow-lg sm:inset-auto sm:end-6 sm:bottom-6 sm:max-h-[480px] sm:w-[390px] sm:rounded-neo-lg"
       >
         {/* Header + Search */}
         <div className="flex items-center gap-2 border-b-2 border-line-subtle px-3 py-2.5">

@@ -1,6 +1,5 @@
-import { createElement, useMemo, useState } from 'react'
+import { createElement, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Check,
   ChevronRight,
   Copy,
   Download,
@@ -8,20 +7,21 @@ import {
   EyeOff,
   FileText,
   FolderInput,
+  Keyboard,
   LayoutTemplate,
   Layers,
   Link2,
+  ListTree,
   Maximize2,
   Minimize2,
-  Minus,
   MoreHorizontal,
   MoveUpRight,
   Network,
   Palette,
   PenTool,
-  Plus,
   Printer,
   RotateCcw,
+  Search,
   SmilePlus,
   Sparkles,
   Trash2,
@@ -29,7 +29,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Avatar } from '@/app/Avatar'
-import { Button, Dialog, toast } from '@/components/ui'
+import { Dialog, toast } from '@/components/ui'
 import { useAiKey } from '@/features/settings/aiKeyStore'
 import { useDeck } from '@/features/study/deckStore'
 import { chapterColor } from '@/features/workspace/canvas/visuals'
@@ -39,26 +39,22 @@ import { pagePeople, usePresence } from '@/features/workspace/live/presenceStore
 import { cn } from '@/lib/cn'
 import type { PageRow } from '@/lib/database.types'
 import { useAnnotationUi } from './annotations/annStore'
+import { PortalPopover } from './components/PortalPopover'
 import { getPageLucideIcon, PAGE_EMOJIS, PAGE_LUCIDE_ICONS } from './editor/icons'
-import {
-  ZOOM_DEFAULT,
-  ZOOM_MAX,
-  ZOOM_MIN,
-  ZOOM_STEP,
-  clampZoom,
-} from './notebook/settings'
-import { canMovePage, usePagesStore } from './pagesStore'
+import { computeHeaderSlots } from './headerCollapse'
+import { canMovePage, collectPageDescendants, usePagesStore } from './pagesStore'
+import { MAX_PAGE_TITLE } from './types'
 
 interface PageHeaderProps {
   page: PageRow
-  wordCount: number
   canEdit: boolean
-  zoom?: number
-  onZoomChange?: (zoom: number) => void
   focusMode?: boolean
   onToggleFocus?: () => void
   styleOpen?: boolean
   onOpenStyle?: () => void
+  hasOutline?: boolean
+  outlineCollapsed?: boolean
+  onToggleOutline?: () => void
   penOverlayActive?: boolean
   onTogglePenOverlay?: () => void
   hideRecall?: boolean
@@ -69,6 +65,8 @@ interface PageHeaderProps {
   onOpenSaveTemplate?: () => void
   onOpenExport?: () => void
   onOpenPrint?: () => void
+  onOpenFind?: () => void
+  onOpenShortcuts?: () => void
   onRestoreSnapshot?: () => void
   linkedRootNodeId?: string | null
   onLangChange?: (lang: 'en' | 'ar' | 'de') => void
@@ -80,25 +78,30 @@ function PageHeaderIcon({ icon }: { icon: string | null }) {
   const Icon = getPageLucideIcon(icon)
   if (Icon) {
     return createElement(Icon, {
-      size: 17,
+      size: 16,
       className: 'text-[var(--nb-ink,#121c1b)]',
       'aria-hidden': true,
     })
   }
-  if (icon) return <span>{icon}</span>
-  return <SmilePlus size={16} className="opacity-65" aria-hidden />
+  if (icon) return <span className="leading-none">{icon}</span>
+  return <SmilePlus size={15} className="opacity-65" aria-hidden />
 }
 
+/**
+ * Single compact non-wrapping (~44px) header bar for a Page.
+ * Priority-collapses secondary items cleanly using ResizeObserver, with everything else
+ * housed inside the portalled `⋯` menu. Save state & word count live outside the header.
+ */
 export function PageHeader({
   page,
-  wordCount,
   canEdit,
-  zoom = ZOOM_DEFAULT,
-  onZoomChange,
   focusMode = false,
   onToggleFocus,
   styleOpen = false,
   onOpenStyle,
+  hasOutline = false,
+  outlineCollapsed = true,
+  onToggleOutline,
   penOverlayActive = false,
   onTogglePenOverlay,
   hideRecall = false,
@@ -109,6 +112,8 @@ export function PageHeader({
   onOpenSaveTemplate,
   onOpenExport,
   onOpenPrint,
+  onOpenFind,
+  onOpenShortcuts,
   onRestoreSnapshot,
   linkedRootNodeId,
   onLangChange,
@@ -117,22 +122,29 @@ export function PageHeader({
 }: PageHeaderProps) {
   const { t, i18n } = useTranslation()
   const pages = usePagesStore((s) => s.pages)
-  const saveState = usePagesStore((s) => s.saveState)
-  const fromCache = usePagesStore((s) => s.fromCache)
   const updateIcon = usePagesStore((s) => s.updateIcon)
   const updateSettings = usePagesStore((s) => s.updateSettings)
+  const renameEntry = usePagesStore((s) => s.renameEntry)
   const duplicateEntry = usePagesStore((s) => s.duplicateEntry)
   const moveEntry = usePagesStore((s) => s.moveEntry)
-  const deleteEntry = usePagesStore((s) => s.deleteEntry)
+  const softDeleteEntry = usePagesStore((s) => s.softDeleteEntry)
+  const restoreEntry = usePagesStore((s) => s.restoreEntry)
 
   const here = usePresence((s) => s.here)
   const people = usePresence((s) => s.people)
   const viewers = pagePeople(here, page.id)
 
+  const headerRef = useRef<HTMLDivElement>(null)
+  const iconBtnRef = useRef<HTMLButtonElement>(null)
+  const menuBtnRef = useRef<HTMLButtonElement>(null)
+  const renameInputRef = useRef<HTMLInputElement>(null)
+
+  const [headerWidth, setHeaderWidth] = useState(900)
   const [iconOpen, setIconOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [moveOpen, setMoveOpen] = useState(false)
-  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [renaming, setRenaming] = useState(false)
+  const [renameDraft, setRenameDraft] = useState('')
 
   const annTool = useAnnotationUi((s) => s.tool)
   const setAnnTool = useAnnotationUi((s) => s.setTool)
@@ -146,6 +158,25 @@ export function PageHeader({
 
   const [nowMs] = useState(() => Date.now())
 
+  useEffect(() => {
+    const el = headerRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    setHeaderWidth(el.clientWidth || 900)
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width
+      if (typeof w === 'number' && w > 0) setHeaderWidth(w)
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (renaming) {
+      renameInputRef.current?.focus()
+      renameInputRef.current?.select()
+    }
+  }, [renaming])
+
   const pageCardStats = useMemo(() => {
     let total = 0
     let due = 0
@@ -158,7 +189,6 @@ export function PageHeader({
     return { total, due }
   }, [deckCards, deckProgress, page.id, nowMs])
 
-  // Build Folder › Page breadcrumb trail.
   const folderPath = useMemo(() => {
     const chain: PageRow[] = []
     let cur = page.parent_id ? pages[page.parent_id] : undefined
@@ -177,20 +207,22 @@ export function PageHeader({
     )
   }, [pages, page.id])
 
+  const slots = computeHeaderSlots({
+    availableWidth: headerWidth,
+    hasStudy: pageCardStats.total > 0,
+    hasViewers: viewers.length > 0,
+    hasLink: Boolean(linkedRootNodeId),
+  })
+
   const currentLang = (page.settings?.lang ?? i18n.language?.slice(0, 2) ?? 'en') as
     | 'en'
     | 'ar'
     | 'de'
 
-  const statusLabel = fromCache
-    ? t('pages.header.offline')
-    : saveState === 'saving'
-      ? t('ws.saving')
-      : saveState === 'pending'
-        ? t('ws.unsaved')
-        : saveState === 'error'
-          ? t('ws.saveError')
-          : t('ws.saved')
+  const studyLabel =
+    pageCardStats.due > 0
+      ? `${t('pages.cards.cardCount', { count: pageCardStats.total })} · ${t('pages.cards.dueCount', { count: pageCardStats.due })}`
+      : t('pages.cards.cardCount', { count: pageCardStats.total })
 
   const handleCopyLink = () => {
     setMenuOpen(false)
@@ -213,338 +245,185 @@ export function PageHeader({
     if (!ok) toast(t('pages.tree.actionFailed'), 'danger')
   }
 
-  const handleDelete = async () => {
-    setDeleteOpen(false)
-    const ok = await deleteEntry(page.id)
-    if (ok) onDeleted?.()
-    else toast(t('pages.tree.actionFailed'), 'danger')
+  const handleSoftDelete = async () => {
+    setMenuOpen(false)
+    const removedIds = new Set(collectPageDescendants(pages, page.id))
+    const removedRows = await softDeleteEntry(page.id)
+    if (!removedRows) {
+      toast(t('pages.tree.actionFailed'), 'danger')
+      return
+    }
+    const label = page.title.trim() || t('pages.untitled')
+    toast(t('pages.trash.movedToTrash', { title: label }), 'info', {
+      durationMs: 10_000,
+      action: {
+        label: t('study.undo'),
+        onClick: () => {
+          void restoreEntry(removedRows.map((r) => r.id)).then((ok) => {
+            if (ok && onSelectPage) onSelectPage(page.id)
+          })
+        },
+      },
+    })
+    if (removedIds.has(page.id)) onDeleted?.()
+  }
+
+  const commitRename = async () => {
+    const trimmed = renameDraft.trim().slice(0, MAX_PAGE_TITLE)
+    setRenaming(false)
+    if (!trimmed || trimmed === page.title) return
+    const ok = await renameEntry(page.id, trimmed)
+    if (!ok) toast(t('pages.tree.actionFailed'), 'danger')
   }
 
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--nb-ink-muted,#5c6865)]">
-      <div className="flex min-w-0 items-center gap-2">
-        <div className="relative">
-          <button
-            type="button"
-            disabled={!canEdit}
-            onClick={() => setIconOpen((o) => !o)}
-            aria-label={t('pages.header.pickIcon')}
-            title={t('pages.header.pickIcon')}
-            className={cn(
-              'inline-flex size-8 items-center justify-center rounded-neo border border-transparent text-base transition-colors',
-              canEdit &&
-                'cursor-pointer hover:border-[color-mix(in_srgb,var(--nb-ink,#121c1b)_22%,transparent)] hover:bg-[var(--nb-b,#f2ecdf)]',
-            )}
-          >
-            <PageHeaderIcon icon={page.icon} />
-          </button>
+    <div
+      ref={headerRef}
+      className="mb-3 flex h-11 min-w-0 flex-nowrap items-center justify-between gap-2 border-b border-[color-mix(in_srgb,var(--nb-ink,#121c1b)_12%,transparent)] pb-1.5 text-xs text-[var(--nb-ink-muted,#5c6865)]"
+    >
+      {/* Start: Icon picker + compact breadcrumb / click-to-rename title */}
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <button
+          ref={iconBtnRef}
+          type="button"
+          disabled={!canEdit}
+          onClick={() => setIconOpen((o) => !o)}
+          aria-label={t('pages.header.pickIcon')}
+          title={t('pages.header.pickIcon')}
+          className={cn(
+            'inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-transparent text-base transition-colors',
+            canEdit &&
+              'cursor-pointer hover:border-[color-mix(in_srgb,var(--nb-ink,#121c1b)_20%,transparent)] hover:bg-[var(--nb-b,#f2ecdf)]',
+          )}
+        >
+          <PageHeaderIcon icon={page.icon} />
+        </button>
 
-          {iconOpen && canEdit && (
-            <>
+        <PortalPopover
+          open={iconOpen && canEdit}
+          anchorRef={iconBtnRef}
+          onClose={() => setIconOpen(false)}
+          align="start"
+          role="dialog"
+          ariaLabel={t('pages.header.pickIcon')}
+          className="w-64 rounded-neo-lg border-2 border-line bg-surface-overlay p-2.5 text-ink neo-shadow-lg"
+        >
+          <div className="mb-1.5 flex items-center justify-between">
+            <span className="text-[11px] font-bold text-ink-faint uppercase">
+              {t('pages.header.emojis')}
+            </span>
+            {page.icon && (
               <button
                 type="button"
-                aria-hidden
-                tabIndex={-1}
-                onClick={() => setIconOpen(false)}
-                className="fixed inset-0 z-30 cursor-default"
-              />
-              <div className="absolute start-0 top-9 z-40 w-64 rounded-neo-lg border-2 border-line bg-surface-overlay p-2.5 text-ink neo-shadow-lg">
-                <div className="mb-1.5 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-ink-faint uppercase">
-                    {t('pages.header.emojis')}
-                  </span>
-                  {page.icon && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void updateIcon(page.id, null)
-                        setIconOpen(false)
-                      }}
-                      className="cursor-pointer text-[11px] font-semibold text-danger hover:underline"
-                    >
-                      {t('pages.header.removeIcon')}
-                    </button>
-                  )}
-                </div>
-                <div className="grid grid-cols-6 gap-1">
-                  {PAGE_EMOJIS.map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      onClick={() => {
-                        void updateIcon(page.id, em)
-                        setIconOpen(false)
-                      }}
-                      className="flex h-8 cursor-pointer items-center justify-center rounded hover:bg-paper-sunken text-lg"
-                    >
-                      {em}
-                    </button>
-                  ))}
-                </div>
-                <div className="mt-2.5 mb-1.5 text-[11px] font-bold text-ink-faint uppercase">
-                  {t('pages.header.icons')}
-                </div>
-                <div className="grid grid-cols-6 gap-1">
-                  {PAGE_LUCIDE_ICONS.map(({ id, Icon, label }) => (
-                    <button
-                      key={id}
-                      type="button"
-                      title={label}
-                      onClick={() => {
-                        void updateIcon(page.id, id)
-                        setIconOpen(false)
-                      }}
-                      className="flex h-8 cursor-pointer items-center justify-center rounded text-ink hover:bg-paper-sunken"
-                    >
-                      <Icon size={16} aria-hidden />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+                onClick={() => {
+                  void updateIcon(page.id, null)
+                  setIconOpen(false)
+                }}
+                className="cursor-pointer text-[11px] font-semibold text-danger hover:underline"
+              >
+                {t('pages.header.removeIcon')}
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-6 gap-1">
+            {PAGE_EMOJIS.map((em) => (
+              <button
+                key={em}
+                type="button"
+                onClick={() => {
+                  void updateIcon(page.id, em)
+                  setIconOpen(false)
+                }}
+                className="flex h-8 cursor-pointer items-center justify-center rounded text-lg hover:bg-paper-sunken"
+              >
+                {em}
+              </button>
+            ))}
+          </div>
+          <div className="mt-2.5 mb-1.5 text-[11px] font-bold text-ink-faint uppercase">
+            {t('pages.header.icons')}
+          </div>
+          <div className="grid grid-cols-6 gap-1">
+            {PAGE_LUCIDE_ICONS.map(({ id, Icon, label }) => (
+              <button
+                key={id}
+                type="button"
+                title={label}
+                onClick={() => {
+                  void updateIcon(page.id, id)
+                  setIconOpen(false)
+                }}
+                className="flex h-8 cursor-pointer items-center justify-center rounded text-ink hover:bg-paper-sunken"
+              >
+                <Icon size={16} aria-hidden />
+              </button>
+            ))}
+          </div>
+        </PortalPopover>
 
-        <nav aria-label={t('pages.header.breadcrumb')} className="flex min-w-0 items-center gap-1">
-          {folderPath.map((f) => (
-            <span key={f.id} className="inline-flex min-w-0 items-center gap-1">
+        <nav
+          aria-label={t('pages.header.breadcrumb')}
+          className="flex min-w-0 items-center gap-1 overflow-hidden"
+        >
+          {folderPath.length > 0 && headerWidth >= 520 && (
+            <span className="hidden shrink-0 items-center gap-1 opacity-75 sm:inline-flex">
               <span dir="auto" className="max-w-28 truncate font-medium">
-                {f.title.trim() || t('pages.untitled')}
+                {folderPath.at(-1)?.title.trim() || t('pages.untitled')}
               </span>
               <ChevronRight size={12} aria-hidden className="shrink-0 opacity-60 rtl:-scale-x-100" />
             </span>
-          ))}
-          <span dir="auto" className="max-w-36 truncate font-bold text-[var(--nb-ink,#121c1b)]">
-            {page.title.trim() || t('pages.untitled')}
-          </span>
+          )}
+          {renaming ? (
+            <input
+              ref={renameInputRef}
+              type="text"
+              dir="auto"
+              value={renameDraft}
+              maxLength={MAX_PAGE_TITLE}
+              onChange={(e) => setRenameDraft(e.target.value)}
+              onBlur={() => void commitRename()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  void commitRename()
+                } else if (e.key === 'Escape') {
+                  e.preventDefault()
+                  setRenaming(false)
+                }
+              }}
+              className="min-w-0 flex-1 rounded border border-line bg-input-bg px-1.5 py-0.5 text-xs font-bold text-ink focus:outline-none"
+            />
+          ) : (
+            <button
+              type="button"
+              disabled={!canEdit}
+              onClick={() => {
+                if (!canEdit) return
+                setRenameDraft(page.title)
+                setRenaming(true)
+              }}
+              title={canEdit ? t('pages.tree.rename') : undefined}
+              className={cn(
+                'min-w-0 truncate font-bold text-[var(--nb-ink,#121c1b)]',
+                canEdit && 'cursor-text rounded px-1 py-0.5 hover:bg-[var(--nb-b,#f2ecdf)]',
+              )}
+            >
+              <span dir="auto" className="truncate">
+                {page.title.trim() || t('pages.untitled')}
+              </span>
+            </button>
+          )}
         </nav>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-        <span className="font-mono font-semibold tabular-nums">
-          {t('pages.words', { count: wordCount })}
-        </span>
-        <span aria-hidden className="opacity-40">
-          ·
-        </span>
-        <span className="inline-flex items-center gap-1 font-semibold">
-          {saveState === 'saved' && !fromCache && <Check size={12} aria-hidden />}
-          {statusLabel}
-        </span>
-
-        {linkedRootNodeId && (
-          <Link
-            to={`/maps/${page.map_id}?node=${encodeURIComponent(linkedRootNodeId)}`}
-            title={t('pages.bridge.onTheMap')}
-            className="mynota-print-hide inline-flex h-6 items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--nb-ink,#121c1b)_18%,transparent)] bg-[var(--nb-b,#f2ecdf)] px-2 text-[11px] font-bold text-[var(--nb-ink,#121c1b)] hover:bg-[var(--nb-hl,#fde68a)]"
-          >
-            <Network size={11} aria-hidden />
-            <span>{t('pages.bridge.onTheMap')}</span>
-          </Link>
-        )}
-
-        {pageCardStats.total > 0 && (
-          <Link
-            to={`/maps/${page.map_id}/study?page=${encodeURIComponent(page.id)}`}
-            title={t('pages.cards.studyThisPage')}
-            className="mynota-print-hide inline-flex h-7 items-center gap-1.5 rounded-md border border-[color-mix(in_srgb,var(--nb-ink,#121c1b)_18%,transparent)] px-2 font-semibold text-[var(--nb-ink,#121c1b)] hover:bg-[var(--nb-b,#f2ecdf)]"
-          >
-            <Layers size={12} aria-hidden />
-            <span className="tabular-nums">
-              {t('pages.cards.countDue', { total: pageCardStats.total, due: pageCardStats.due })}
-            </span>
-          </Link>
-        )}
-
-        {pageCardStats.total > 0 && onToggleHideRecall && (
-          <button
-            type="button"
-            onClick={onToggleHideRecall}
-            aria-pressed={hideRecall}
-            title={hideRecall ? t('pages.cards.showAll') : t('pages.cards.hideToRecall')}
-            aria-label={hideRecall ? t('pages.cards.showAll') : t('pages.cards.hideToRecall')}
-            className={cn(
-              'mynota-print-hide inline-flex size-7 cursor-pointer items-center justify-center rounded-md transition-colors',
-              hideRecall
-                ? 'bg-[var(--nb-a,#0f766e)] text-[var(--nb-on-a,#ffffff)]'
-                : 'hover:bg-[var(--nb-b,#f2ecdf)] hover:text-[var(--nb-ink,#121c1b)]',
-            )}
-          >
-            {hideRecall ? <Eye size={14} aria-hidden /> : <EyeOff size={14} aria-hidden />}
-          </button>
-        )}
-
-        {canEdit && (
-          <select
-            aria-label={t('pages.header.spellcheckLang')}
-            title={t('pages.header.spellcheckLang')}
-            value={currentLang}
-            onChange={(e) => {
-              const val = e.target.value as 'en' | 'ar' | 'de'
-              if (onLangChange) onLangChange(val)
-              else void updateSettings(page.id, { lang: val })
-            }}
-            className="mynota-print-hide hidden h-7 cursor-pointer rounded border border-[color-mix(in_srgb,var(--nb-ink,#121c1b)_20%,transparent)] bg-transparent px-1 font-mono text-[11px] font-bold text-[var(--nb-ink-muted,#46524f)] uppercase focus:outline-none sm:inline-block"
-          >
-            <option value="en">EN</option>
-            <option value="ar">AR</option>
-            <option value="de">DE</option>
-          </select>
-        )}
-
-        {onZoomChange && (
+      {/* End: Viewers -> Map link -> Study chip -> Style -> `⋯` */}
+      <div className="flex shrink-0 flex-nowrap items-center gap-1.5">
+        {slots.showViewers && (
           <div
-            className="mynota-print-hide hidden items-center rounded border border-[color-mix(in_srgb,var(--nb-ink,#121c1b)_18%,transparent)] sm:inline-flex"
-            role="group"
-            aria-label={t('pages.header.zoom')}
-          >
-            <button
-              type="button"
-              disabled={zoom <= ZOOM_MIN}
-              onClick={() => onZoomChange(clampZoom(zoom - ZOOM_STEP))}
-              aria-label={t('pages.header.zoomOut')}
-              title={t('pages.header.zoomOut')}
-              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-s hover:bg-[var(--nb-b,#f2ecdf)] hover:text-[var(--nb-ink,#121c1b)] disabled:cursor-default disabled:opacity-40"
-            >
-              <Minus size={11} aria-hidden />
-            </button>
-            <button
-              type="button"
-              onClick={() => onZoomChange(ZOOM_DEFAULT)}
-              title={t('pages.header.zoomReset')}
-              className="h-6 cursor-pointer px-1.5 font-mono text-[11px] font-bold tabular-nums hover:bg-[var(--nb-b,#f2ecdf)] hover:text-[var(--nb-ink,#121c1b)]"
-            >
-              {zoom}%
-            </button>
-            <button
-              type="button"
-              disabled={zoom >= ZOOM_MAX}
-              onClick={() => onZoomChange(clampZoom(zoom + ZOOM_STEP))}
-              aria-label={t('pages.header.zoomIn')}
-              title={t('pages.header.zoomIn')}
-              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-e hover:bg-[var(--nb-b,#f2ecdf)] hover:text-[var(--nb-ink,#121c1b)] disabled:cursor-default disabled:opacity-40"
-            >
-              <Plus size={11} aria-hidden />
-            </button>
-          </div>
-        )}
-
-        {onToggleFocus && (
-          <button
-            type="button"
-            onClick={onToggleFocus}
-            aria-pressed={focusMode}
-            aria-label={t('pages.header.focusMode')}
-            title={t('pages.header.focusMode')}
-            className={cn(
-              'mynota-print-hide inline-flex size-7 cursor-pointer items-center justify-center rounded-md transition-colors',
-              focusMode
-                ? 'bg-[var(--nb-a,#0f766e)] text-[var(--nb-on-a,#ffffff)]'
-                : 'hover:bg-[var(--nb-b,#f2ecdf)] hover:text-[var(--nb-ink,#121c1b)]',
-            )}
-          >
-            {focusMode ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={() => (onOpenPrint ? onOpenPrint() : window.print())}
-          aria-label={t('pages.header.print')}
-          title={t('pages.header.print')}
-          className="mynota-print-hide hidden size-7 cursor-pointer items-center justify-center rounded-md hover:bg-[var(--nb-b,#f2ecdf)] hover:text-[var(--nb-ink,#121c1b)] sm:inline-flex"
-        >
-          <Printer size={14} aria-hidden />
-        </button>
-
-        {canEdit && (
-          <button
-            type="button"
-            onClick={() => setAnnTool(annTool === 'arrow' ? 'select' : 'arrow')}
-            aria-pressed={annTool === 'arrow'}
-            aria-label={t('pages.ann.arrowTool')}
-            title={`${t('pages.ann.arrowTool')} (A)`}
-            className={cn(
-              'mynota-print-hide inline-flex size-7 cursor-pointer items-center justify-center rounded-md transition-colors',
-              annTool === 'arrow'
-                ? 'bg-[var(--nb-a,#0f766e)] text-[var(--nb-on-a,#ffffff)]'
-                : 'hover:bg-[var(--nb-b,#f2ecdf)] hover:text-[var(--nb-ink,#121c1b)]',
-            )}
-          >
-            <MoveUpRight size={14} aria-hidden />
-          </button>
-        )}
-
-        {canEdit && onTogglePenOverlay && (
-          <button
-            type="button"
-            onClick={onTogglePenOverlay}
-            aria-pressed={penOverlayActive}
-            aria-label={t('pages.ink.pen')}
-            title={t('pages.ink.pen')}
-            className={cn(
-              'mynota-print-hide inline-flex size-7 cursor-pointer items-center justify-center rounded-md transition-colors',
-              penOverlayActive
-                ? 'bg-[var(--nb-a,#0f766e)] text-[var(--nb-on-a,#ffffff)]'
-                : 'hover:bg-[var(--nb-b,#f2ecdf)] hover:text-[var(--nb-ink,#121c1b)]',
-            )}
-          >
-            <PenTool size={14} aria-hidden />
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setAnnPanelOpen(!annPanelOpen)}
-          aria-pressed={annPanelOpen}
-          aria-label={t('pages.ann.panelTitle')}
-          title={t('pages.ann.panelTitle')}
-          className={cn(
-            'mynota-print-hide relative inline-flex size-7 cursor-pointer items-center justify-center rounded-md transition-colors',
-            annPanelOpen
-              ? 'bg-[var(--nb-a,#0f766e)] text-[var(--nb-on-a,#ffffff)]'
-              : 'hover:bg-[var(--nb-b,#f2ecdf)] hover:text-[var(--nb-ink,#121c1b)]',
-          )}
-        >
-          <Layers size={14} aria-hidden />
-          {annOrphanCount > 0 ? (
-            <span
-              className="absolute top-0.5 end-0.5 size-2 rounded-full bg-warning"
-              aria-hidden
-            />
-          ) : annCount > 0 ? (
-            <span
-              className="absolute top-0.5 end-0.5 size-1.5 rounded-full bg-[var(--nb-a,#0f766e)]"
-              aria-hidden
-            />
-          ) : null}
-        </button>
-
-        {onOpenStyle && (
-          <button
-            type="button"
-            onClick={onOpenStyle}
-            aria-pressed={styleOpen}
-            aria-label={t('pages.header.style')}
-            title={t('pages.header.style')}
-            className={cn(
-              'mynota-print-hide inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-xs font-bold transition-colors',
-              styleOpen
-                ? 'border-transparent bg-[var(--nb-a,#0f766e)] text-[var(--nb-on-a,#ffffff)]'
-                : 'border-[color-mix(in_srgb,var(--nb-ink,#121c1b)_22%,transparent)] text-[var(--nb-ink,#121c1b)] hover:bg-[var(--nb-b,#f2ecdf)]',
-            )}
-          >
-            <Palette size={13} aria-hidden />
-            <span className="max-sm:hidden">{t('pages.header.style')}</span>
-          </button>
-        )}
-
-        {viewers.length > 0 && (
-          <div
-            className="flex items-center"
+            className="flex shrink-0 items-center"
             aria-label={t('pages.hereOnPage', { count: viewers.length })}
           >
-            {viewers.slice(0, 4).map((h) => {
+            {viewers.slice(0, 3).map((h) => {
               const p = people[h.userId]
               return (
                 <span
@@ -567,181 +446,387 @@ export function PageHeader({
           </div>
         )}
 
-        <div className="mynota-print-hide relative">
+        {slots.showLinkChip && linkedRootNodeId && (
+          <Link
+            to={`/maps/${page.map_id}?node=${encodeURIComponent(linkedRootNodeId)}`}
+            title={t('pages.bridge.onTheMap')}
+            className="mynota-print-hide inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-[color-mix(in_srgb,var(--nb-ink,#121c1b)_18%,transparent)] bg-[var(--nb-b,#f2ecdf)] px-2 text-[11px] font-bold text-[var(--nb-ink,#121c1b)] hover:bg-[var(--nb-hl,#fde68a)]"
+          >
+            <Network size={12} aria-hidden />
+            <span>{t('pages.bridge.onTheMap')}</span>
+          </Link>
+        )}
+
+        {slots.showStudyChip && (
+          <Link
+            to={`/maps/${page.map_id}/study?page=${encodeURIComponent(page.id)}`}
+            title={studyLabel}
+            aria-label={studyLabel}
+            className="mynota-print-hide inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[color-mix(in_srgb,var(--nb-ink,#121c1b)_20%,transparent)] px-2 text-xs font-semibold text-[var(--nb-ink,#121c1b)] hover:bg-[var(--nb-b,#f2ecdf)]"
+          >
+            <Layers size={13} aria-hidden />
+            {slots.showStudyText && <span className="tabular-nums">{studyLabel}</span>}
+          </Link>
+        )}
+
+        {onOpenStyle && (
           <button
             type="button"
-            aria-label={t('pages.tree.actions')}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((o) => !o)}
-            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-[var(--nb-ink-muted,#46524f)] hover:bg-[var(--nb-b,#f2ecdf)] hover:text-[var(--nb-ink,#121c1b)]"
+            onClick={onOpenStyle}
+            aria-pressed={styleOpen}
+            aria-label={t('pages.header.style')}
+            title={t('pages.header.style')}
+            className={cn(
+              'mynota-print-hide inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-xs font-bold transition-colors',
+              styleOpen
+                ? 'border-transparent bg-[var(--nb-a,#0f766e)] text-[var(--nb-on-a,#ffffff)]'
+                : 'border-[color-mix(in_srgb,var(--nb-ink,#121c1b)_20%,transparent)] text-[var(--nb-ink,#121c1b)] hover:bg-[var(--nb-b,#f2ecdf)]',
+            )}
           >
-            <MoreHorizontal size={16} aria-hidden />
+            <Palette size={13} aria-hidden />
+            {slots.showStyleText && <span>{t('pages.header.style')}</span>}
           </button>
+        )}
 
-          {menuOpen && (
+        {hasOutline && onToggleOutline && (
+          <button
+            type="button"
+            onClick={onToggleOutline}
+            aria-pressed={!outlineCollapsed}
+            aria-label={t('pages.outline.title')}
+            title={t('pages.outline.title')}
+            className={cn(
+              'mynota-print-hide inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-colors',
+              !outlineCollapsed
+                ? 'border-transparent bg-[var(--nb-a,#0f766e)] text-[var(--nb-on-a,#ffffff)]'
+                : 'border-[color-mix(in_srgb,var(--nb-ink,#121c1b)_20%,transparent)] text-[var(--nb-ink,#121c1b)] hover:bg-[var(--nb-b,#f2ecdf)]',
+            )}
+          >
+            <ListTree size={14} aria-hidden />
+          </button>
+        )}
+
+        <button
+          ref={menuBtnRef}
+          type="button"
+          aria-label={t('pages.tree.actions')}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((o) => !o)}
+          className="mynota-print-hide relative inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--nb-ink-muted,#46524f)] hover:bg-[var(--nb-b,#f2ecdf)] hover:text-[var(--nb-ink,#121c1b)]"
+        >
+          <MoreHorizontal size={16} aria-hidden />
+          {annOrphanCount > 0 && (
+            <span
+              className="absolute top-0.5 end-0.5 size-1.5 rounded-full bg-warning"
+              aria-hidden
+            />
+          )}
+        </button>
+
+        <PortalPopover
+          open={menuOpen}
+          anchorRef={menuBtnRef}
+          onClose={() => setMenuOpen(false)}
+          align="end"
+          ariaLabel={t('pages.tree.actions')}
+          className="max-h-[75vh] w-60 overflow-y-auto rounded-neo border-2 border-line bg-surface-overlay p-1 text-ink neo-shadow"
+        >
+          {/* Language row */}
+          {canEdit && (
+            <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+              <span className="text-[11px] font-bold text-ink-faint uppercase">
+                {t('pages.header.spellcheckLang')}
+              </span>
+              <div className="inline-flex overflow-hidden rounded border border-line-soft">
+                {(['en', 'ar', 'de'] as const).map((lng) => (
+                  <button
+                    key={lng}
+                    type="button"
+                    onClick={() => {
+                      if (onLangChange) onLangChange(lng)
+                      else void updateSettings(page.id, { lang: lng })
+                    }}
+                    className={cn(
+                      'cursor-pointer px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase',
+                      currentLang === lng
+                        ? 'bg-selected text-selected-ink'
+                        : 'text-ink-muted hover:bg-paper-sunken',
+                    )}
+                  >
+                    {lng}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Mode toggles */}
+          <div className="my-1 h-px bg-line-subtle" />
+          {onToggleFocus && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                onToggleFocus()
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              {focusMode ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
+              <span>{t('pages.header.focusMode')}</span>
+            </button>
+          )}
+          {canEdit && onTogglePenOverlay && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                onTogglePenOverlay()
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              <PenTool size={14} aria-hidden />
+              <span>{penOverlayActive ? t('pages.ink.closePen') : t('pages.ink.pen')}</span>
+            </button>
+          )}
+          {canEdit && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                setAnnTool(annTool === 'arrow' ? 'select' : 'arrow')
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              <MoveUpRight size={14} aria-hidden />
+              <span>{t('pages.ann.arrowTool')}</span>
+              <span className="ms-auto font-mono text-[10px] text-ink-faint">A</span>
+            </button>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenuOpen(false)
+              setAnnPanelOpen(!annPanelOpen)
+            }}
+            className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+          >
+            <Layers size={14} aria-hidden />
+            <span>{t('pages.ann.panelTitle')}</span>
+            {annCount > 0 && (
+              <span className="ms-auto font-mono text-[10px] text-ink-faint">{annCount}</span>
+            )}
+          </button>
+          {pageCardStats.total > 0 && onToggleHideRecall && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                onToggleHideRecall()
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              {hideRecall ? <Eye size={14} aria-hidden /> : <EyeOff size={14} aria-hidden />}
+              <span>{hideRecall ? t('pages.cards.showAll') : t('pages.cards.hideToRecall')}</span>
+            </button>
+          )}
+
+          {/* Find & Shortcuts */}
+          {(onOpenFind || onOpenShortcuts) && (
             <>
-              <button
-                type="button"
-                aria-hidden
-                tabIndex={-1}
-                onClick={() => setMenuOpen(false)}
-                className="fixed inset-0 z-30 cursor-default"
-              />
-              <div
-                role="menu"
-                className="absolute end-0 top-8 z-40 w-52 rounded-neo border-2 border-line bg-surface-overlay p-1 text-ink neo-shadow"
-              >
-                {canEdit && onOpenSendToMap && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onOpenSendToMap()
-                    }}
-                    className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
-                  >
-                    <Network size={14} aria-hidden />
-                    <span>{t('pages.bridge.sendToMap')}</span>
-                  </button>
-                )}
-                {canEdit && hasAiKey && onOpenAiTools && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onOpenAiTools()
-                    }}
-                    className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
-                  >
-                    <Sparkles size={14} aria-hidden />
-                    <span>{t('pages.ai.menuItem')}</span>
-                  </button>
-                )}
-                {canEdit && hasAiKey && onOpenAiCards && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onOpenAiCards()
-                    }}
-                    className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
-                  >
-                    <Sparkles size={14} aria-hidden />
-                    <span>{t('pages.cards.aiMenu')}</span>
-                  </button>
-                )}
-                {canEdit && onOpenSaveTemplate && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onOpenSaveTemplate()
-                    }}
-                    className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
-                  >
-                    <LayoutTemplate size={14} aria-hidden />
-                    <span>{t('pages.templates.saveAction')}</span>
-                  </button>
-                )}
-                {canEdit && onRestoreSnapshot && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onRestoreSnapshot()
-                    }}
-                    className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
-                  >
-                    <RotateCcw size={14} aria-hidden />
-                    <span>{t('pages.recovery.restoreAction')}</span>
-                  </button>
-                )}
-                {canEdit && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleDuplicate()}
-                    className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
-                  >
-                    <Copy size={14} aria-hidden />
-                    <span>{t('pages.tree.duplicate')}</span>
-                  </button>
-                )}
-                {canEdit && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      setMoveOpen(true)
-                    }}
-                    className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
-                  >
-                    <FolderInput size={14} aria-hidden />
-                    <span>{t('pages.header.moveTo')}</span>
-                  </button>
-                )}
-                {onOpenExport && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onOpenExport()
-                    }}
-                    className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
-                  >
-                    <Download size={14} aria-hidden />
-                    <span>{t('pages.export.menuItem')}</span>
-                  </button>
-                )}
-                {onOpenPrint && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onOpenPrint()
-                    }}
-                    className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
-                  >
-                    <Printer size={14} aria-hidden />
-                    <span>{t('pages.print.menuItem')}</span>
-                  </button>
-                )}
+              <div className="my-1 h-px bg-line-subtle" />
+              {onOpenFind && (
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={handleCopyLink}
+                  onClick={() => {
+                    setMenuOpen(false)
+                    onOpenFind()
+                  }}
                   className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
                 >
-                  <Link2 size={14} aria-hidden />
-                  <span>{t('pages.header.copyLink')}</span>
+                  <Search size={14} aria-hidden />
+                  <span>{t('pages.find.label')}</span>
+                  <span className="ms-auto font-mono text-[10px] text-ink-faint">Ctrl+F</span>
                 </button>
-                {canEdit && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      setDeleteOpen(true)
-                    }}
-                    className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold text-danger hover:bg-danger-soft"
-                  >
-                    <Trash2 size={14} aria-hidden />
-                    <span>{t('ws.delete')}</span>
-                  </button>
-                )}
-              </div>
+              )}
+              {onOpenShortcuts && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    onOpenShortcuts()
+                  }}
+                  className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+                >
+                  <Keyboard size={14} aria-hidden />
+                  <span>{t('pages.shortcuts.title')}</span>
+                  <span className="ms-auto font-mono text-[10px] text-ink-faint">?</span>
+                </button>
+              )}
             </>
           )}
-        </div>
+
+          {/* Bridge / AI / Templates */}
+          {(onOpenSendToMap || (hasAiKey && (onOpenAiTools || onOpenAiCards)) || onOpenSaveTemplate || onRestoreSnapshot) && (
+            <div className="my-1 h-px bg-line-subtle" />
+          )}
+          {canEdit && onOpenSendToMap && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                onOpenSendToMap()
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              <Network size={14} aria-hidden />
+              <span>{t('pages.bridge.sendToMap')}</span>
+            </button>
+          )}
+          {canEdit && hasAiKey && onOpenAiTools && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                onOpenAiTools()
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              <Sparkles size={14} aria-hidden />
+              <span>{t('pages.ai.menuItem')}</span>
+            </button>
+          )}
+          {canEdit && hasAiKey && onOpenAiCards && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                onOpenAiCards()
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              <Sparkles size={14} aria-hidden />
+              <span>{t('pages.cards.aiMenu')}</span>
+            </button>
+          )}
+          {canEdit && onOpenSaveTemplate && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                onOpenSaveTemplate()
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              <LayoutTemplate size={14} aria-hidden />
+              <span>{t('pages.templates.saveAction')}</span>
+            </button>
+          )}
+          {canEdit && onRestoreSnapshot && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                onRestoreSnapshot()
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              <RotateCcw size={14} aria-hidden />
+              <span>{t('pages.recovery.restoreAction')}</span>
+            </button>
+          )}
+
+          {/* File actions */}
+          <div className="my-1 h-px bg-line-subtle" />
+          {canEdit && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void handleDuplicate()}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              <Copy size={14} aria-hidden />
+              <span>{t('pages.tree.duplicate')}</span>
+            </button>
+          )}
+          {canEdit && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                setMoveOpen(true)
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              <FolderInput size={14} aria-hidden />
+              <span>{t('pages.header.moveTo')}</span>
+            </button>
+          )}
+          {onOpenExport && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                onOpenExport()
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              <Download size={14} aria-hidden />
+              <span>{t('pages.export.menuItem')}</span>
+            </button>
+          )}
+          {onOpenPrint && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                onOpenPrint()
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              <Printer size={14} aria-hidden />
+              <span>{t('pages.print.menuItem')}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={handleCopyLink}
+            className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+          >
+            <Link2 size={14} aria-hidden />
+            <span>{t('pages.header.copyLink')}</span>
+          </button>
+          {canEdit && (
+            <>
+              <div className="my-1 h-px bg-line-subtle" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleSoftDelete()}
+                className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold text-danger hover:bg-danger-soft"
+              >
+                <Trash2 size={14} aria-hidden />
+                <span>{t('ws.delete')}</span>
+              </button>
+            </>
+          )}
+        </PortalPopover>
       </div>
 
       <Dialog
@@ -772,25 +857,6 @@ export function PageHeader({
               </span>
             </button>
           ))}
-        </div>
-      </Dialog>
-
-      <Dialog
-        open={deleteOpen}
-        onClose={() => setDeleteOpen(false)}
-        title={t('pages.tree.deleteTitle', {
-          title: page.title.trim() || t('pages.untitled'),
-        })}
-        className="max-w-sm"
-      >
-        <p className="text-sm text-ink-muted">{t('pages.tree.deletePageBody')}</p>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setDeleteOpen(false)}>
-            {t('common.cancel')}
-          </Button>
-          <Button variant="danger" size="sm" onClick={() => void handleDelete()}>
-            {t('ws.delete')}
-          </Button>
         </div>
       </Dialog>
     </div>

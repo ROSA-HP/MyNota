@@ -138,6 +138,7 @@ describe('notebook settings & looks presets', () => {
       fontPair: DEFAULT_NOTEBOOK_SETTINGS.fontPair,
       rings: 'binder',
       width: 'wide',
+      density: DEFAULT_NOTEBOOK_SETTINGS.density,
       titleStyle: DEFAULT_NOTEBOOK_SETTINGS.titleStyle,
       bulletStyle: 'check',
       border: 'double',
@@ -149,9 +150,10 @@ describe('notebook settings & looks presets', () => {
     expect(sanitizeLookPatch({ palette: 'golden', bogus: 123, paper: 'bad' })).toEqual({
       palette: 'golden',
     })
-    expect(clampZoom(65)).toBe(80)
+    expect(clampZoom(30)).toBe(50)
+    expect(clampZoom(65)).toBe(70)
     expect(clampZoom(114)).toBe(110)
-    expect(clampZoom(180)).toBe(140)
+    expect(clampZoom(240)).toBe(200)
   })
 
   it('validates all 7 NOTEBOOK_LOOKS and resolves mapDefaultLook deterministically', () => {

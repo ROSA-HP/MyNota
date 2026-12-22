@@ -310,6 +310,24 @@ class LocalQueryBuilder<Row extends Record<string, unknown>> {
     return this
   }
 
+  is(col: string, val: unknown) {
+    if (val === null) {
+      this.filters.push((r) => r[col] === null || r[col] === undefined)
+    } else {
+      this.filters.push((r) => r[col] === val)
+    }
+    return this
+  }
+
+  not(col: string, op: string, val: unknown) {
+    if (op === 'is' && val === null) {
+      this.filters.push((r) => r[col] !== null && r[col] !== undefined)
+    } else if (op === 'eq') {
+      this.filters.push((r) => r[col] !== val)
+    }
+    return this
+  }
+
   order(col: string, opts?: { ascending?: boolean }) {
     this.orderBy = { col, ascending: opts?.ascending ?? true }
     return this
@@ -405,6 +423,7 @@ class LocalQueryBuilder<Row extends Record<string, unknown>> {
           defaults.word_count = item.word_count ?? 0
           defaults.created_by = item.created_by ?? uid
           defaults.updated_by = item.updated_by ?? uid
+          defaults.deleted_at = item.deleted_at ?? null
         }
         if (this.table === 'card_progress' || this.table === 'review_logs') {
           defaults.user_id = item.user_id ?? uid ?? ''
@@ -837,7 +856,7 @@ export function createLocalSupabaseClient(): SupabaseClient<Database> {
               })
             }
           }
-          for (const pg of store.pages.filter((x) => x.map_id === m.id && x.kind !== 'folder')) {
+          for (const pg of store.pages.filter((x) => x.map_id === m.id && x.kind !== 'folder' && !x.deleted_at)) {
             if (pg.title.toLowerCase().includes(q) || pg.body_text.toLowerCase().includes(q)) {
               results.push({
                 kind: 'page',
@@ -941,6 +960,19 @@ export function createLocalSupabaseClient(): SupabaseClient<Database> {
           saveStore(store)
         }
         return { data: true, error: null }
+      }
+      case 'purge_expired_deleted_pages': {
+        const mapId = String(args.p_map ?? '')
+        const cutoff = Date.now() - 30 * 86_400_000
+        const before = store.pages.length
+        store.pages = store.pages.filter((p) => {
+          if (p.map_id !== mapId || !p.deleted_at) return true
+          const ts = Date.parse(p.deleted_at)
+          return !Number.isFinite(ts) || ts > cutoff
+        })
+        const purged = before - store.pages.length
+        if (purged > 0) saveStore(store)
+        return { data: purged, error: null }
       }
       case 'two_factor_sync':
         return { data: false, error: null }

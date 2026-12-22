@@ -182,3 +182,52 @@ export function outdentBlock(editor: Editor): boolean {
   }
   return false
 }
+
+export function moveCurrentBlock(editor: Editor, dir: 'up' | 'down'): boolean {
+  return dir === 'up' ? moveBlockUp(editor) : moveBlockDown(editor)
+}
+
+export function toggleCurrentTaskChecked(editor: Editor): boolean {
+  return toggleTodoChecked(editor)
+}
+
+/** Switches between bullet list and numbered list (or wraps selection in bulletList if neither). */
+export function toggleBulletOrderedList(editor: Editor): boolean {
+  if (editor.isActive('bulletList')) {
+    return editor.chain().focus().toggleOrderedList().run()
+  }
+  if (editor.isActive('orderedList')) {
+    return editor.chain().focus().toggleBulletList().run()
+  }
+  return editor.chain().focus().toggleBulletList().run()
+}
+
+/** Duplicates the top-level block (or list item) around the current cursor right below it. */
+export function duplicateCurrentBlock(editor: Editor): boolean {
+  const { state, view } = editor
+  const { $from } = state.selection
+  for (let d = $from.depth; d >= 1; d -= 1) {
+    const node = $from.node(d)
+    if (node.type.name === 'listItem' || node.type.name === 'taskItem') {
+      const pos = $from.before(d)
+      const insertAt = pos + node.nodeSize
+      const clone = node.type.create(node.attrs, node.content, node.marks)
+      const tr = state.tr.insert(insertAt, clone)
+      tr.setSelection(TextSelection.create(tr.doc, Math.min(insertAt + 2, tr.doc.content.size)))
+      view.dispatch(tr.scrollIntoView())
+      return true
+    }
+  }
+  const info = topBlockAt(editor)
+  if (!info) return false
+  const curNode = state.doc.child(info.index)
+  const clone = curNode.copy(curNode.content)
+  const insertAt = info.pos + curNode.nodeSize
+  const tr = state.tr.insert(insertAt, clone)
+  if (clone.isTextblock) {
+    tr.setSelection(TextSelection.create(tr.doc, Math.min(insertAt + 1, tr.doc.content.size)))
+  }
+  view.dispatch(tr.scrollIntoView())
+  return true
+}
+

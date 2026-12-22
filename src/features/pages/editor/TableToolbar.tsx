@@ -4,6 +4,7 @@ import { useEditorState } from '@tiptap/react'
 import {
   AlignCenter,
   AlignEndHorizontal,
+  AlignJustify,
   AlignLeft,
   AlignRight,
   AlignStartHorizontal,
@@ -119,7 +120,7 @@ export function TableToolbar({ editor }: { editor: Editor }) {
     <div
       role="toolbar"
       aria-label={t('pages.table.toolbarLabel')}
-      className="mynota-print-hide sticky top-2 z-30 mb-2 flex max-w-full flex-wrap items-center gap-1 rounded-neo border-2 border-line bg-surface-overlay p-1.5 text-ink neo-shadow"
+      className="mynota-print-hide sticky top-2 z-[var(--z-toolbar,30)] mb-2 flex max-w-full flex-wrap items-center gap-1 rounded-neo border-2 border-line bg-surface-overlay p-1.5 text-ink neo-shadow"
     >
       {/* Style picker */}
       <div className="relative">
@@ -132,7 +133,7 @@ export function TableToolbar({ editor }: { editor: Editor }) {
           <span>{t(`pages.table.styles.${tableState.style}`)}</span>
         </button>
         {menu === 'style' && (
-          <div className="absolute start-0 top-9 z-40 w-48 space-y-1 rounded-neo border-2 border-line bg-surface-overlay p-1.5 neo-shadow">
+          <div className="absolute start-0 top-9 z-[var(--z-popover,40)] w-48 space-y-1 rounded-neo border-2 border-line bg-surface-overlay p-1.5 neo-shadow">
             {TABLE_STYLES.map((st) => (
               <button
                 key={st}
@@ -294,7 +295,7 @@ export function TableToolbar({ editor }: { editor: Editor }) {
       <span aria-hidden className="mx-0.5 h-4 w-px bg-line-subtle" />
 
       {/* Align & valign */}
-      {(['start', 'center', 'end'] as TableCellAlign[]).map((align) => (
+      {(['start', 'center', 'end', 'justify'] as TableCellAlign[]).map((align) => (
         <button
           key={align}
           type="button"
@@ -308,6 +309,8 @@ export function TableToolbar({ editor }: { editor: Editor }) {
             <AlignLeft size={13} className="rtl:-scale-x-100" aria-hidden />
           ) : align === 'center' ? (
             <AlignCenter size={13} aria-hidden />
+          ) : align === 'justify' ? (
+            <AlignJustify size={13} aria-hidden />
           ) : (
             <AlignRight size={13} className="rtl:-scale-x-100" aria-hidden />
           )}
@@ -346,7 +349,7 @@ export function TableToolbar({ editor }: { editor: Editor }) {
           <Palette size={14} aria-hidden />
         </button>
         {menu === 'bg' && (
-          <div className="absolute end-0 top-9 z-40 flex items-center gap-1 rounded-neo border-2 border-line bg-surface-overlay p-1.5 neo-shadow">
+          <div className="absolute end-0 top-9 z-[var(--z-popover,40)] flex items-center gap-1 rounded-neo border-2 border-line bg-surface-overlay p-1.5 neo-shadow">
             <button
               type="button"
               aria-label="none"
@@ -411,7 +414,7 @@ export function TableToolbar({ editor }: { editor: Editor }) {
           <span className="hidden sm:inline">{t('pages.table.export')}</span>
         </button>
         {menu === 'export' && (
-          <div className="absolute end-0 top-9 z-40 w-44 rounded-neo border-2 border-line bg-surface-overlay p-1 neo-shadow">
+          <div className="absolute end-0 top-9 z-[var(--z-popover,40)] w-44 rounded-neo border-2 border-line bg-surface-overlay p-1 neo-shadow">
             <button
               type="button"
               onMouseDown={(e) => e.preventDefault()}

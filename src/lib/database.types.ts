@@ -277,7 +277,8 @@ export type PagePalette =
   | 'graphite'
 export type PageFontPair = 'pencil' | 'pen' | 'script' | 'clean'
 export type PageRings = 'none' | 'binder' | 'spiral'
-export type PageWidth = 'a4' | 'wide' | 'fluid'
+export type PageWidth = 'a4' | 'wide' | 'fluid' | 'full'
+export type PageDensity = 'compact' | 'normal' | 'relaxed'
 export type PageTitleStyle = 'brush' | 'ribbon' | 'tape' | 'outline' | 'plain'
 export type PageBulletStyle = 'dot' | 'dash' | 'arrow' | 'star' | 'heart' | 'check'
 export type PageBorder = 'none' | 'line' | 'double' | 'dashed' | 'corners'
@@ -290,6 +291,7 @@ export type NotebookLookSettings = {
   fontPair?: PageFontPair
   rings?: PageRings
   width?: PageWidth
+  density?: PageDensity
   titleStyle?: PageTitleStyle
   bulletStyle?: PageBulletStyle
   border?: PageBorder
@@ -303,8 +305,12 @@ export type PageSettings = NotebookLookSettings & {
   font?: string
   lang?: 'en' | 'ar' | 'de'
   moveDoneToBottom?: boolean
+  /** Legacy line step override (px) preserved for existing pages until density is changed. */
+  lineStep?: number
   /** Map-wide default look stored on the earliest page so no Postgres migration is needed. */
   mapDefaultLook?: NotebookLookSettings
+  /** Optional per-page equation size scaling (`small` | `normal` | `large`). */
+  mathSize?: 'small' | 'normal' | 'large'
   [key: string]: unknown
 }
 
@@ -350,6 +356,7 @@ export type PageRow = {
   updated_by: string | null
   created_at: string
   updated_at: string
+  deleted_at?: string | null
 }
 
 /** link_open(): a map seen through its share link (read only). */
@@ -672,6 +679,10 @@ export type Database = {
       page_backlinks: {
         Args: { p_map: string; p_kind: PageRefKind; p_id: string; p_uid?: string }
         Returns: PageBacklinkRow[]
+      }
+      purge_expired_deleted_pages: {
+        Args: { p_map: string }
+        Returns: number
       }
     }
     Enums: { [_ in never]: never }

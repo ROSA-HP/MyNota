@@ -142,7 +142,7 @@ function RefChipView({ node }: NodeViewProps) {
         <span
           role="tooltip"
           contentEditable={false}
-          className="pointer-events-none absolute bottom-full start-0 z-40 mb-1.5 hidden w-60 rounded-neo border-2 border-line bg-surface-overlay p-2.5 text-start text-xs text-ink neo-shadow sm:block"
+          className="pointer-events-none absolute bottom-full start-0 z-[var(--z-popover,40)] mb-1.5 hidden w-60 rounded-neo border-2 border-line bg-surface-overlay p-2.5 text-start text-xs text-ink neo-shadow sm:block"
         >
           <span dir="auto" className="block truncate font-bold">
             {displayLabel}

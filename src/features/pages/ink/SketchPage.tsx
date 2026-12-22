@@ -9,6 +9,7 @@ import type { PageRow, PageSettings } from '@/lib/database.types'
 import { PageUndoCoordinator } from '../annotations/annUndo'
 import type { StrokeRecord } from '../annotations/schema'
 import { normalizeNotebookSettings } from '../notebook/settings'
+import { readToolbarDock, writeToolbarDock, type ToolbarDock } from '../layoutPrefs'
 import { DrawingCanvas, type DrawingCanvasHandle } from './DrawingCanvas'
 import { DrawingToolbar, type CanvasTool } from './DrawingToolbar'
 import {
@@ -69,8 +70,14 @@ export function SketchPage({
   const [snapShapes, setSnapShapes] = useState<boolean>(prefSnapShapes)
   const [zoom, setZoom] = useState(100)
   const [collapsed, setCollapsed] = useState(false)
+  const [dock, setDock] = useState<ToolbarDock>(() => readToolbarDock())
   const [spacePan, setSpacePan] = useState(false)
   const panDragRef = useRef<{ x: number; y: number; sl: number; st: number } | null>(null)
+
+  const handleDockChange = (next: ToolbarDock) => {
+    setDock(next)
+    writeToolbarDock(next)
+  }
 
   useEffect(() => {
     if (!yDoc) return
@@ -209,9 +216,12 @@ export function SketchPage({
   const zoomScale = zoom / 100
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col" data-nb-palette={nb.palette}>
-      {/* Compact top bar */}
-      <div className="mynota-print-hide flex flex-wrap items-center justify-between gap-2 border-b-2 border-line-subtle bg-surface px-4 py-2 text-xs">
+    <div
+      className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden"
+      data-nb-palette={nb.palette}
+    >
+      {/* Row 1: Compact canvas header */}
+      <div className="mynota-print-hide z-[var(--z-sticky,10)] flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle bg-surface px-4 py-2 text-xs">
         <input
           type="text"
           dir="auto"
@@ -302,70 +312,167 @@ export function SketchPage({
         </div>
       </div>
 
-      {/* Floating drawing toolbar */}
-      {canEdit && (
-        <div className="mynota-print-hide sticky top-2 z-30 flex justify-center px-3 pt-3">
-          <DrawingToolbar
-            tool={effectiveTool}
-            color={color}
-            size={size}
-            snapShapes={snapShapes}
-            collapsed={collapsed}
-            canUndo={undoState.canUndo}
-            canRedo={undoState.canRedo}
-            onToggleCollapse={() => setCollapsed((c) => !c)}
-            onToolChange={setTool}
-            onColorChange={setColor}
-            onSizeChange={setSize}
-            onToggleSnap={() => setSnapShapes((s) => !s)}
-            onUndo={() => {
-              const c = undoRef.current
-              if (!c) return
-              c.undo()
-              setUndoState({ canUndo: c.canUndo, canRedo: c.canRedo })
-            }}
-            onRedo={() => {
-              const c = undoRef.current
-              if (!c) return
-              c.redo()
-              setUndoState({ canUndo: c.canUndo, canRedo: c.canRedo })
-            }}
-            onExportPng={handleExportPng}
-            onExportSvg={handleExportSvg}
-          />
-        </div>
-      )}
-
-      {/* Zoomable, pannable sketch surface */}
-      <div
-        ref={scrollerRef}
-        className={cn(
-          'mynota-nb-desk relative flex-1 overflow-auto p-6',
-          effectiveTool === 'hand' && 'cursor-grab active:cursor-grabbing',
+      {/* Row 2: Canvas viewport (toolbar lives strictly inside this box) */}
+      <div className="relative min-h-0 overflow-hidden">
+        {canEdit && (
+          <div
+            className={cn(
+              'mynota-print-hide pointer-events-none absolute z-[var(--z-toolbar,30)] flex',
+              dock === 'top' && 'inset-x-3 top-3 justify-center',
+              dock === 'bottom' && 'inset-x-3 bottom-3 justify-center',
+              dock === 'start' && 'inset-y-3 start-3 items-center',
+              dock === 'end' && 'inset-y-3 end-3 items-center',
+            )}
+          >
+            <div className="pointer-events-auto max-h-full max-w-full">
+              <DrawingToolbar
+                tool={effectiveTool}
+                color={color}
+                size={size}
+                snapShapes={snapShapes}
+                collapsed={collapsed}
+                dock={dock}
+                onDockChange={handleDockChange}
+                canUndo={undoState.canUndo}
+                canRedo={undoState.canRedo}
+                onToggleCollapse={() => setCollapsed((c) => !c)}
+                onToolChange={setTool}
+                onColorChange={setColor}
+                onSizeChange={setSize}
+                onToggleSnap={() => setSnapShapes((s) => !s)}
+                onUndo={() => {
+                  const c = undoRef.current
+                  if (!c) return
+                  c.undo()
+                  setUndoState({ canUndo: c.canUndo, canRedo: c.canRedo })
+                }}
+                onRedo={() => {
+                  const c = undoRef.current
+                  if (!c) return
+                  c.redo()
+                  setUndoState({ canUndo: c.canUndo, canRedo: c.canRedo })
+                }}
+                onExportPng={handleExportPng}
+                onExportSvg={handleExportSvg}
+              />
+            </div>
+          </div>
         )}
-        onPointerDown={startPan}
-        onPointerMove={movePan}
-        onPointerUp={endPan}
-        onPointerCancel={endPan}
-      >
+
+        {/* Zoomable, pannable sketch surface */}
         <div
-          className="mx-auto origin-top-left"
-          style={{
-            width: totalWidth * zoomScale,
-            height: totalHeight * zoomScale,
-          }}
+          ref={scrollerRef}
+          className={cn(
+            'mynota-nb-desk h-full w-full overflow-auto',
+            dock === 'top' && 'px-6 pt-20 pb-8',
+            dock === 'bottom' && 'px-6 pt-6 pb-24',
+            dock === 'start' && 'ps-20 pe-6 py-6',
+            dock === 'end' && 'ps-6 pe-20 py-6',
+            effectiveTool === 'hand' && 'cursor-grab active:cursor-grabbing',
+          )}
+          onPointerDown={startPan}
+          onPointerMove={movePan}
+          onPointerUp={endPan}
+          onPointerCancel={endPan}
         >
           <div
-            className={cn('mynota-sketch-surface relative overflow-hidden rounded-neo-lg border-2 border-line neo-shadow')}
-            data-nb-paper={paperClass}
+            className="mx-auto origin-top-left"
             style={{
-              width: totalWidth,
-              height: totalHeight,
-              transform: `scale(${zoomScale})`,
-              transformOrigin: 'top left',
+              width: totalWidth * zoomScale,
+              height: totalHeight * zoomScale,
             }}
           >
-            {/* Visual page break lines when in paged mode */}
+            <div
+              className="mynota-sketch-surface relative overflow-hidden rounded-[10px] border border-line-soft shadow-md"
+              data-nb-palette={nb.palette}
+              data-nb-paper={paperClass}
+              style={{
+                width: totalWidth,
+                height: totalHeight,
+                transform: zoom !== 100 ? `scale(${zoomScale})` : undefined,
+                transformOrigin: zoom !== 100 ? 'top left' : undefined,
+                backgroundColor: 'var(--nb-paper, #fbfdfa)',
+              }}
+            >
+              {/* SVG paper texture avoids Chromium tall-gradient tiling glitches */}
+              {paperClass !== 'blank' && (
+                <svg
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                  aria-hidden="true"
+                >
+                  <defs>
+                    {(paperClass === 'ruled' || paperClass === 'margin' || paperClass === 'cornell') && (
+                      <pattern
+                        id={`sketch-paper-ruled-${page.id}`}
+                        width="30"
+                        height="30"
+                        patternUnits="userSpaceOnUse"
+                        patternTransform="translate(0,24)"
+                      >
+                        <line
+                          x1="0"
+                          y1="29.5"
+                          x2="30"
+                          y2="29.5"
+                          stroke="var(--nb-line, #d4e8e1)"
+                          strokeWidth="1"
+                          shapeRendering="crispEdges"
+                        />
+                      </pattern>
+                    )}
+                    {paperClass === 'grid' && (
+                      <pattern
+                        id={`sketch-paper-grid-${page.id}`}
+                        width="24"
+                        height="24"
+                        patternUnits="userSpaceOnUse"
+                      >
+                        <path
+                          d="M 24 0 L 0 0 0 24"
+                          fill="none"
+                          stroke="var(--nb-line, #d4e8e1)"
+                          strokeWidth="1"
+                          shapeRendering="crispEdges"
+                        />
+                      </pattern>
+                    )}
+                    {paperClass === 'dot' && (
+                      <pattern
+                        id={`sketch-paper-dot-${page.id}`}
+                        width="24"
+                        height="24"
+                        patternUnits="userSpaceOnUse"
+                      >
+                        <circle
+                          cx="12"
+                          cy="12"
+                          r="1.15"
+                          fill="color-mix(in srgb, var(--nb-ink, #121c1b) 22%, transparent)"
+                        />
+                      </pattern>
+                    )}
+                  </defs>
+                  <rect width="100%" height="100%" fill="var(--nb-paper, #fbfdfa)" />
+                  <rect
+                    width="100%"
+                    height="100%"
+                    fill={
+                      paperClass === 'grid'
+                        ? `url(#sketch-paper-grid-${page.id})`
+                        : paperClass === 'dot'
+                          ? `url(#sketch-paper-dot-${page.id})`
+                          : `url(#sketch-paper-ruled-${page.id})`
+                    }
+                  />
+                </svg>
+              )}
+              {(paperClass === 'margin' || paperClass === 'cornell') && (
+                <div
+                  className="pointer-events-none absolute inset-y-0 start-14 w-[3px] border-s-[1.5px] border-e border-s-[var(--nb-margin,#e5989b)] border-e-[color-mix(in_srgb,var(--nb-margin,#e5989b)_45%,transparent)]"
+                  aria-hidden="true"
+                />
+              )}
+              {/* Visual page break lines when in paged mode */}
             {canvasMode === 'paged' &&
               Array.from({ length: pageCount }).map((_, idx) =>
                 idx > 0 ? (
@@ -397,6 +504,7 @@ export function SketchPage({
               onDeleteStrokes={handleDeleteStrokes}
             />
           </div>
+        </div>
         </div>
       </div>
     </div>

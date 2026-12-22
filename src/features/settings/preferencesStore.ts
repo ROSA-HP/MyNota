@@ -9,7 +9,9 @@ import {
   saveStoredNotesPreferences,
   watchSystemTheme,
   type ArrowFlipPref,
+  type DensityPref,
   type Language,
+  type MathSizePref,
   type NotesPreferences,
   type SpellcheckLangPref,
   type Theme,
@@ -28,6 +30,9 @@ interface PreferencesState {
   cardSyntax: boolean
   defaultLook: string
   spellcheckLang: SpellcheckLangPref
+  defaultDensity: DensityPref
+  remnoteTyping: boolean
+  mathSize: MathSizePref
   setTheme: (theme: Theme) => void
   /** Light ↔ dark from whatever is showing now (also leaves "system"). */
   toggleTheme: () => 'light' | 'dark'
@@ -60,6 +65,9 @@ export const usePreferences = create<PreferencesState>((set, get) => ({
   cardSyntax: initialNotes.cardSyntax,
   defaultLook: initialNotes.defaultLook,
   spellcheckLang: initialNotes.spellcheckLang,
+  defaultDensity: initialNotes.defaultDensity,
+  remnoteTyping: initialNotes.remnoteTyping,
+  mathSize: initialNotes.mathSize,
 
   setTheme: (theme) => {
     applyTheme(theme)
@@ -91,6 +99,9 @@ export const usePreferences = create<PreferencesState>((set, get) => ({
       cardSyntax: saved.cardSyntax,
       defaultLook: saved.defaultLook,
       spellcheckLang: saved.spellcheckLang,
+      defaultDensity: saved.defaultDensity,
+      remnoteTyping: saved.remnoteTyping,
+      mathSize: saved.mathSize,
     })
   },
 

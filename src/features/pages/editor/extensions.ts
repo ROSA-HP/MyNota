@@ -31,9 +31,10 @@ import {
   CornellNotesNode,
   CornellSummaryNode,
 } from './CornellNodes'
-import { EditorShortcutsExtension } from './editorShortcuts'
+import { EditorShortcutsExtension, getShortcutHandlers } from './editorShortcuts'
 import { FindInPageExtension, type FindState } from './findExtension'
 import { FlowChainNode, FlowStepNode } from './FlowChainNodes'
+import { AlignExtension, FontFamilyMark, FontSizeMark } from './formattingExtensions'
 import { NotebookDivider, NotebookHeading } from './HeadingAndDividerNodes'
 import { DateNode, RefNode, TagNode } from './inlineNodes'
 import { HighlightMark, TextColorMark } from './marks'
@@ -41,6 +42,15 @@ import { MathBlockNode, MathInlineNode } from './MathNodes'
 import { PasteExtension } from './pasteExtension'
 import { SmartSymbolsExtension } from './smartSymbols'
 import { StickerNode } from './StickerNode'
+import {
+  RemNoteTypingExtension,
+  remnoteTypingEnabledGetter,
+} from '../shortcuts/remnoteTyping'
+import {
+  ShortcutRegistryExtension,
+  shortcutOverridesGetter,
+} from '../shortcuts/ShortcutExtension'
+import type { ShortcutOverrides } from '../shortcuts/registry'
 import { DrawingNode } from '../ink/DrawingNode'
 import { CardSyntaxExtension, setCardSyntaxEnabledGetter } from '../cards/cardSyntax'
 import { MapEmbedNode } from '../bridge/MapEmbedNode'
@@ -173,6 +183,9 @@ export function createBasePageExtensions(opts?: { withNodeViews?: boolean }): Ex
     NotebookDivider,
     HighlightMark,
     TextColorMark,
+    FontSizeMark,
+    FontFamilyMark,
+    AlignExtension,
     Subscript,
     Superscript,
     RefNode,
@@ -245,11 +258,24 @@ export function createPageEditorExtensions(options: {
   onTocUpdate?: (data: TableOfContentData) => void
   onFindStateChange?: (state: FindState) => void
   getSmartSymbolSettings?: () => { smartSymbols: boolean; arrowFlip: 'auto' | 'off' }
+  getShortcutOverrides?: () => ShortcutOverrides
+  isRemnoteTypingEnabled?: () => boolean
+  onOpenEmojiPicker?: () => void
+  onOpenRefPicker?: () => void
 }): Extensions {
   const extensions = createBasePageExtensions({ withNodeViews: true })
 
   extensions.push(
+    ShortcutRegistryExtension.configure({
+      getOverrides: () => options.getShortcutOverrides?.() ?? shortcutOverridesGetter(),
+      getContext: () => getShortcutHandlers(),
+    }),
     EditorShortcutsExtension,
+    RemNoteTypingExtension.configure({
+      isEnabled: () => options.isRemnoteTypingEnabled?.() ?? remnoteTypingEnabledGetter(),
+      onOpenEmoji: options.onOpenEmojiPicker,
+      onOpenRef: options.onOpenRefPicker,
+    }),
     PasteExtension,
     MapLinkDecorationsExtension,
     SmartSymbolsExtension.configure({

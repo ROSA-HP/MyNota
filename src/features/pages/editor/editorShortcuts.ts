@@ -1,14 +1,15 @@
 import { Extension } from '@tiptap/core'
-import {
-  indentBlock,
-  moveBlockDown,
-  moveBlockUp,
-  toggleTodoChecked,
-} from './blockCommands'
+import { indentBlock } from './blockCommands'
+import type { ShortcutContext } from '../shortcuts/registry'
 
-export interface ShortcutHandlers {
+export interface ShortcutHandlers extends ShortcutContext {
   onOpenShortcuts?: () => void
   onOpenFind?: () => void
+  onOpenFormatBar?: () => void
+  onOpenLink?: () => void
+  onOpenQuickSwitcher?: () => void
+  onInsertMathInline?: () => void
+  onInsertMathBlock?: () => void
 }
 
 let shortcutHandlers: ShortcutHandlers = {}
@@ -17,11 +18,22 @@ export function setShortcutHandlers(handlers: ShortcutHandlers): void {
   shortcutHandlers = handlers
 }
 
+export function getShortcutHandlers(): ShortcutContext {
+  return {
+    openFormatBar: shortcutHandlers.onOpenFormatBar ?? shortcutHandlers.openFormatBar,
+    openShortcuts: shortcutHandlers.onOpenShortcuts ?? shortcutHandlers.openShortcuts,
+    openFind: shortcutHandlers.onOpenFind ?? shortcutHandlers.openFind,
+    openLink: shortcutHandlers.onOpenLink ?? shortcutHandlers.openLink,
+    openQuickSwitcher: shortcutHandlers.onOpenQuickSwitcher ?? shortcutHandlers.openQuickSwitcher,
+    insertMathInline: shortcutHandlers.onInsertMathInline ?? shortcutHandlers.insertMathInline,
+    insertMathBlock: shortcutHandlers.onInsertMathBlock ?? shortcutHandlers.insertMathBlock,
+  }
+}
+
 /**
- * Keyboard shortcuts for fast RemNote-style writing:
- * Tab/Shift+Tab indent/outdent (list & task items), Alt+↑/↓ move block,
- * Ctrl/Cmd+Alt+1..4 headings, Ctrl/Cmd+Enter toggle task, Ctrl/Cmd+/ shortcuts dialog,
- * Ctrl/Cmd+F find bar (only when focused inside the editor).
+ * Structural keyboard shortcuts (Tab / Shift+Tab indentation and Mod+F editor-scoped find).
+ * All formatting, color, size, alignment, block, math, and navigation shortcuts are handled
+ * by the single rebindable `ShortcutRegistryExtension`.
  */
 export const EditorShortcutsExtension = Extension.create({
   name: 'mynotaShortcuts',
@@ -42,17 +54,6 @@ export const EditorShortcutsExtension = Extension.create({
           return editor.chain().focus().liftListItem('listItem').run()
         }
         return false
-      },
-      'Alt-ArrowUp': ({ editor }) => moveBlockUp(editor),
-      'Alt-ArrowDown': ({ editor }) => moveBlockDown(editor),
-      'Mod-Alt-1': ({ editor }) => editor.chain().focus().toggleHeading({ level: 1 }).run(),
-      'Mod-Alt-2': ({ editor }) => editor.chain().focus().toggleHeading({ level: 2 }).run(),
-      'Mod-Alt-3': ({ editor }) => editor.chain().focus().toggleHeading({ level: 3 }).run(),
-      'Mod-Alt-4': ({ editor }) => editor.chain().focus().toggleHeading({ level: 4 }).run(),
-      'Mod-Enter': ({ editor }) => toggleTodoChecked(editor),
-      'Mod-/': () => {
-        shortcutHandlers.onOpenShortcuts?.()
-        return true
       },
       'Mod-f': ({ editor }) => {
         if (!editor.isFocused) return false

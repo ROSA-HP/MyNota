@@ -185,6 +185,13 @@ export const router = createBrowserRouter([
                   Component: m.NotebookGalleryPage,
                 })),
             },
+            {
+              path: '/dev/layout',
+              lazy: () =>
+                import('@/features/dev/LayoutGalleryPage').then((m) => ({
+                  Component: m.LayoutGalleryPage,
+                })),
+            },
           ]
         : []),
       { path: '*', element: <NotFoundPage /> },

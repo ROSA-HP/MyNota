@@ -5,19 +5,55 @@ import { MAX_CACHED_PAGES, touchPageCacheLru } from './pageCacheLru'
 import type { PageSnapshotPayload } from './types'
 
 export const PAGE_COLUMNS =
+  'id, map_id, parent_id, sort_order, kind, title, icon, settings, outline, body_text, content_json, word_count, created_by, updated_by, created_at, updated_at, deleted_at'
+
+const PAGE_COLUMNS_LEGACY =
   'id, map_id, parent_id, sort_order, kind, title, icon, settings, outline, body_text, content_json, word_count, created_by, updated_by, created_at, updated_at'
 
+function isMissingDeletedAtError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const e = err as { code?: string; message?: string }
+  return e.code === '42703' || (typeof e.message === 'string' && e.message.includes('deleted_at'))
+}
+
 export async function fetchPages(mapId: string, userId?: string | null): Promise<PageRow[]> {
+  const res = await supabase
+    .from('pages')
+    .select(PAGE_COLUMNS)
+    .eq('map_id', mapId)
+    .is('deleted_at', null)
+    .order('sort_order')
+    .order('created_at')
+  if (res.error) {
+    if (!isMissingDeletedAtError(res.error)) throw res.error
+    const fallback = await supabase
+      .from('pages')
+      .select(PAGE_COLUMNS_LEGACY)
+      .eq('map_id', mapId)
+      .order('sort_order')
+      .order('created_at')
+    if (fallback.error) throw fallback.error
+    const rows = (fallback.data ?? []) as PageRow[]
+    if (userId) void cachePages(mapId, userId, rows)
+    return rows
+  }
+  const rows = ((res.data ?? []) as PageRow[]).filter((r) => !r.deleted_at)
+  if (userId) void cachePages(mapId, userId, rows)
+  return rows
+}
+
+export async function fetchDeletedPages(mapId: string): Promise<PageRow[]> {
   const { data, error } = await supabase
     .from('pages')
     .select(PAGE_COLUMNS)
     .eq('map_id', mapId)
-    .order('sort_order')
-    .order('created_at')
-  if (error) throw error
-  const rows = (data ?? []) as PageRow[]
-  if (userId) void cachePages(mapId, userId, rows)
-  return rows
+    .not('deleted_at', 'is', null)
+    .order('deleted_at', { ascending: false })
+  if (error) {
+    if (isMissingDeletedAtError(error)) return []
+    throw error
+  }
+  return ((data ?? []) as PageRow[]).filter((r) => Boolean(r.deleted_at))
 }
 
 export async function cachePages(mapId: string, userId: string, rows: PageRow[]): Promise<void> {
@@ -167,6 +203,28 @@ export async function savePageSnapshotRow(snapshot: PageSnapshotPayload): Promis
     })
     .eq('id', snapshot.id)
   if (error) throw error
+}
+
+export async function softDeletePageRows(ids: string[], deletedAt: string): Promise<boolean> {
+  if (!ids.length) return true
+  const { error } = await supabase.from('pages').update({ deleted_at: deletedAt }).in('id', ids)
+  if (error) {
+    if (isMissingDeletedAtError(error)) return false
+    throw error
+  }
+  return true
+}
+
+export async function restorePageRows(ids: string[]): Promise<void> {
+  if (!ids.length) return
+  const { error } = await supabase.from('pages').update({ deleted_at: null }).in('id', ids)
+  if (error && !isMissingDeletedAtError(error)) throw error
+}
+
+export async function purgeExpiredDeletedPages(mapId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('purge_expired_deleted_pages', { p_map: mapId })
+  if (error) return 0
+  return typeof data === 'number' ? data : 0
 }
 
 export async function deletePageRows(ids: string[]): Promise<void> {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { InputRule, mergeAttributes, type Editor } from '@tiptap/core'
 import { BlockMath, InlineMath } from '@tiptap/extension-mathematics'
 import type { Node as PmNode } from '@tiptap/pm/model'
@@ -9,6 +10,9 @@ import {
   type NodeViewProps,
 } from '@tiptap/react'
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   Check,
   Copy,
   Hash,
@@ -27,10 +31,19 @@ import { FormulaResponseSchema } from '@/ai/schemas/formula'
 import { generateStructured } from '@/ai/structured'
 import { useAiKey } from '@/features/settings/aiKeyStore'
 import { cn } from '@/lib/cn'
+import {
+  deleteEmptyPair,
+  filterLatexCommands,
+  findNextBraceStop,
+  getActiveLatexToken,
+  getAutoCloseInsertion,
+  shouldOvertypeClosing,
+} from './mathAutocomplete'
 import { SymbolPalette } from './SymbolPalette'
 import { TEXT_INKS, type TextInkToken } from './tokens'
 
 export type MathBoxStyle = 'none' | 'box' | 'underline'
+export type MathBlockAlign = 'start' | 'center' | 'end'
 
 export interface MathErrorInfo {
   message: string
@@ -63,6 +76,7 @@ const MOBILE_MATH_KEYS: ReadonlyArray<{ label: string; insert: string }> = [
 export function isLikelyInlineMath(inner: string): boolean {
   if (!inner || /^\s|\s$/.test(inner)) return false
   if (inner.includes('$')) return false
+  if (/^\d+(?:[.,]\d+)?$/.test(inner)) return false
   if (/^\d+(?:[.,]\d+)?\s+[A-Za-z]/.test(inner) && !/[\\^_{}=+\-*/<>|]/.test(inner)) {
     return false
   }
@@ -80,16 +94,34 @@ export function formatFriendlyKatexError(err: unknown): MathErrorInfo {
 }
 
 /** Renders LaTeX safely with KaTeX + mhchem (`trust: false`, `throwOnError: false`). */
-export function renderKatexHtml(latex: string, displayMode: boolean): string {
-  const source = latex.trim() || '\\square'
-  return katex.renderToString(source, {
-    displayMode,
-    throwOnError: false,
-    output: 'htmlAndMathml',
-    trust: false,
-    strict: 'ignore',
-    errorColor: '#c2261d',
-  })
+export function renderKatexHtml(latex: string, displayMode: boolean, displayStyleInline = false): string {
+  const trimmed = latex.trim()
+  const source = trimmed
+    ? !displayMode && displayStyleInline && !trimmed.startsWith('\\displaystyle')
+      ? `\\displaystyle ${trimmed}`
+      : !displayMode && !displayStyleInline && !trimmed.startsWith('\\textstyle') && !trimmed.startsWith('\\displaystyle')
+        ? `\\textstyle ${trimmed}`
+        : trimmed
+    : '\\square'
+  try {
+    return katex.renderToString(source, {
+      displayMode,
+      throwOnError: true,
+      output: 'htmlAndMathml',
+      trust: false,
+      strict: 'ignore',
+      errorColor: '#c2261d',
+    })
+  } catch {
+    return katex.renderToString(trimmed || '\\square', {
+      displayMode,
+      throwOnError: false,
+      output: 'htmlAndMathml',
+      trust: false,
+      strict: 'ignore',
+      errorColor: '#c2261d',
+    })
+  }
 }
 
 /** Validates LaTeX syntax and returns a friendly error if malformed, or null when valid. */
@@ -155,6 +187,8 @@ export interface MathEditorTarget {
   ink: TextInkToken
   box: MathBoxStyle
   label: boolean
+  displayStyle?: boolean
+  blockAlign?: MathBlockAlign
   rect?: DOMRect | null
 }
 
@@ -201,15 +235,27 @@ function normalizeInk(raw: unknown): TextInkToken {
   return MATH_COLORS.includes(raw as TextInkToken) ? (raw as TextInkToken) : 'default'
 }
 
+function normalizeBlockAlign(raw: unknown): MathBlockAlign {
+  return raw === 'start' || raw === 'end' ? raw : 'center'
+}
+
 function MathInlineView({ node, editor, getPos, selected }: NodeViewProps) {
   const { t } = useTranslation()
   const latex = String(node.attrs.latex ?? '')
   const ink = normalizeInk(node.attrs.ink)
   const box = normalizeBox(node.attrs.box)
+  const displayStyle = Boolean(node.attrs.displayStyle)
   const wrapRef = useRef<HTMLSpanElement>(null)
 
-  const html = useMemo(() => renderKatexHtml(latex, false), [latex])
+  const html = useMemo(() => renderKatexHtml(latex, false, displayStyle), [latex, displayStyle])
   const isEmpty = !latex.trim()
+
+  const selectNode = () => {
+    const pos = typeof getPos === 'function' ? getPos() : undefined
+    if (typeof pos !== 'number') return
+    const tr = editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos))
+    editor.view.dispatch(tr)
+  }
 
   const openEditor = () => {
     if (!editor.isEditable) return
@@ -222,6 +268,7 @@ function MathInlineView({ node, editor, getPos, selected }: NodeViewProps) {
       ink,
       box,
       label: false,
+      displayStyle,
       rect: wrapRef.current?.getBoundingClientRect() ?? null,
     })
   }
@@ -234,8 +281,19 @@ function MathInlineView({ node, editor, getPos, selected }: NodeViewProps) {
       data-math-inline=""
       data-latex={latex}
       data-math-box={box}
+      data-display-style={displayStyle ? 'true' : undefined}
       data-text-ink={ink !== 'default' ? ink : undefined}
       onClick={(e: React.MouseEvent) => {
+        if (!editor.isEditable) return
+        e.preventDefault()
+        e.stopPropagation()
+        if (selected) {
+          openEditor()
+        } else {
+          selectNode()
+        }
+      }}
+      onDoubleClick={(e: React.MouseEvent) => {
         if (!editor.isEditable) return
         e.preventDefault()
         e.stopPropagation()
@@ -262,6 +320,7 @@ function MathBlockView({ node, editor, getPos, selected }: NodeViewProps) {
   const ink = normalizeInk(node.attrs.ink)
   const box = normalizeBox(node.attrs.box)
   const numbered = Boolean(node.attrs.label)
+  const blockAlign = normalizeBlockAlign(node.attrs.blockAlign)
   const uid = typeof node.attrs.uid === 'string' ? node.attrs.uid : ''
   const wrapRef = useRef<HTMLDivElement>(null)
 
@@ -275,6 +334,12 @@ function MathBlockView({ node, editor, getPos, selected }: NodeViewProps) {
   const html = useMemo(() => renderKatexHtml(latex, true), [latex])
   const isEmpty = !latex.trim()
 
+  const selectNode = () => {
+    if (typeof pos !== 'number') return
+    const tr = editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos))
+    editor.view.dispatch(tr)
+  }
+
   const openEditor = () => {
     if (!editor.isEditable || typeof pos !== 'number') return
     mathEditorBridge.open({
@@ -284,6 +349,7 @@ function MathBlockView({ node, editor, getPos, selected }: NodeViewProps) {
       ink,
       box,
       label: numbered,
+      blockAlign,
       rect: wrapRef.current?.getBoundingClientRect() ?? null,
     })
   }
@@ -296,8 +362,19 @@ function MathBlockView({ node, editor, getPos, selected }: NodeViewProps) {
       data-math-block=""
       data-latex={latex}
       data-math-box={box}
+      data-block-align={blockAlign}
       data-text-ink={ink !== 'default' ? ink : undefined}
       onClick={(e: React.MouseEvent) => {
+        if (!editor.isEditable) return
+        e.preventDefault()
+        e.stopPropagation()
+        if (selected) {
+          openEditor()
+        } else {
+          selectNode()
+        }
+      }}
+      onDoubleClick={(e: React.MouseEvent) => {
         if (!editor.isEditable) return
         e.preventDefault()
         e.stopPropagation()
@@ -343,6 +420,8 @@ function openSelectedMathNode(editor: Editor): boolean {
     ink: normalizeInk(node.attrs.ink),
     box: normalizeBox(node.attrs.box),
     label: Boolean(node.attrs.label),
+    displayStyle: Boolean(node.attrs.displayStyle),
+    blockAlign: normalizeBlockAlign(node.attrs.blockAlign),
     rect,
   })
   return true
@@ -371,7 +450,17 @@ export const MathInlineNode = InlineMath.extend({
         renderHTML: (attrs) =>
           attrs.box && attrs.box !== 'none' ? { 'data-math-box': String(attrs.box) } : {},
       },
+      displayStyle: {
+        default: false,
+        parseHTML: (el) => el.getAttribute('data-display-style') === 'true',
+        renderHTML: (attrs) => (attrs.displayStyle ? { 'data-display-style': 'true' } : {}),
+      },
     }
+  },
+
+  renderText({ node }) {
+    const latex = String(node.attrs.latex ?? '').trim()
+    return latex ? `$${latex}$` : ''
   },
 
   parseHTML() {
@@ -429,6 +518,31 @@ export const MathInlineNode = InlineMath.extend({
   addKeyboardShortcuts() {
     return {
       Enter: () => openSelectedMathNode(this.editor),
+      Backspace: () => {
+        const { state, view } = this.editor
+        const { selection } = state
+        if (!selection.empty) return false
+        const $from = selection.$from
+        const nodeBefore = $from.nodeBefore
+        if (nodeBefore && nodeBefore.type.name === 'mathInline') {
+          const pos = $from.pos - nodeBefore.nodeSize
+          view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, pos)))
+          return true
+        }
+        return false
+      },
+      Delete: () => {
+        const { state, view } = this.editor
+        const { selection } = state
+        if (!selection.empty) return false
+        const $from = selection.$from
+        const nodeAfter = $from.nodeAfter
+        if (nodeAfter && nodeAfter.type.name === 'mathInline') {
+          view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, $from.pos)))
+          return true
+        }
+        return false
+      },
     }
   },
 
@@ -465,7 +579,20 @@ export const MathBlockNode = BlockMath.extend({
         renderHTML: (attrs) =>
           attrs.box && attrs.box !== 'none' ? { 'data-math-box': String(attrs.box) } : {},
       },
+      blockAlign: {
+        default: 'center',
+        parseHTML: (el) => normalizeBlockAlign(el.getAttribute('data-block-align')),
+        renderHTML: (attrs) =>
+          attrs.blockAlign && attrs.blockAlign !== 'center'
+            ? { 'data-block-align': String(attrs.blockAlign) }
+            : {},
+      },
     }
+  },
+
+  renderText({ node }) {
+    const latex = String(node.attrs.latex ?? '').trim()
+    return latex ? `$$\n${latex}\n$$` : ''
   },
 
   parseHTML() {
@@ -529,31 +656,57 @@ export const MathBlockNode = BlockMath.extend({
         if (openSelectedMathNode(this.editor)) return true
         const { state, view } = this.editor
         const { $from } = state.selection
-        if (
-          !state.selection.empty ||
-          $from.parent.type.name !== 'paragraph' ||
-          $from.parent.textContent.trim() !== '$$'
-        ) {
+        if (!state.selection.empty || $from.parent.type.name !== 'paragraph') {
           return false
         }
-        const blockPos = $from.before()
-        const blockEnd = $from.after()
+        const parentText = $from.parent.textContent
+        const isWholeDollarBlock = parentText.trim() === '$$'
+        const textBeforeCursor = state.doc.textBetween($from.start(), $from.pos, '', '')
+        const isTrailingDollarBlock = textBeforeCursor.endsWith('$$') && !isWholeDollarBlock
+
+        if (!isWholeDollarBlock && !isTrailingDollarBlock) {
+          return false
+        }
         if (!$from.node(-1).canReplaceWith($from.index(-1), $from.indexAfter(-1), this.type)) {
           return false
         }
-        const node = this.type.create({ latex: '' })
-        const tr = state.tr.replaceWith(blockPos, blockEnd, node)
-        tr.setSelection(NodeSelection.create(tr.doc, blockPos))
-        view.dispatch(tr)
+
+        const blockPos = $from.before()
+        const blockEnd = $from.after()
+        const mathNode = this.type.create({ latex: '' })
+        let insertedPos = blockPos
+
+        if (isWholeDollarBlock) {
+          const tr = state.tr.replaceWith(blockPos, blockEnd, mathNode)
+          tr.setSelection(NodeSelection.create(tr.doc, blockPos))
+          view.dispatch(tr)
+        } else {
+          // Split mid-sentence paragraph around `$$` into [before, mathBlock, after]
+          const paraType = state.schema.nodes.paragraph
+          if (!paraType) return false
+          const beforeContent = $from.parent.content.cut(0, Math.max(0, $from.parentOffset - 2))
+          const afterContent = $from.parent.content.cut($from.parentOffset)
+          const replacement: PmNode[] = []
+          if (beforeContent.size > 0) replacement.push(paraType.create($from.parent.attrs, beforeContent))
+          const beforeSize = replacement[0]?.nodeSize ?? 0
+          insertedPos = blockPos + beforeSize
+          replacement.push(mathNode)
+          if (afterContent.size > 0) replacement.push(paraType.create($from.parent.attrs, afterContent))
+          const tr = state.tr.replaceWith(blockPos, blockEnd, replacement)
+          tr.setSelection(NodeSelection.create(tr.doc, insertedPos))
+          view.dispatch(tr)
+        }
+
         window.setTimeout(() => {
-          const dom = view.nodeDOM(blockPos)
+          const dom = view.nodeDOM(insertedPos)
           mathEditorBridge.open({
-            pos: blockPos,
+            pos: insertedPos,
             kind: 'mathBlock',
             latex: '',
             ink: 'default',
             box: 'none',
             label: false,
+            blockAlign: 'center',
             rect: dom instanceof HTMLElement ? dom.getBoundingClientRect() : null,
           })
         }, 10)
@@ -577,9 +730,13 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
   const [ink, setInk] = useState<TextInkToken>('default')
   const [box, setBox] = useState<MathBoxStyle>('none')
   const [numbered, setNumbered] = useState(false)
+  const [displayStyle, setDisplayStyle] = useState(false)
+  const [blockAlign, setBlockAlign] = useState<MathBlockAlign>('center')
   const [copied, setCopied] = useState(false)
   const [symbolsOpen, setSymbolsOpen] = useState(false)
   const [isTouch, setIsTouch] = useState(false)
+  const [caretPos, setCaretPos] = useState(0)
+  const [acIndex, setAcIndex] = useState(0)
 
   // Optional AI helper state
   const [aiDesc, setAiDesc] = useState('')
@@ -606,6 +763,7 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
       setAiDesc('')
       setAiPreview(null)
       setAiError(null)
+      setAcIndex(0)
       if (next) {
         initialRef.current = { ...next }
         setDraft(next.latex)
@@ -613,6 +771,9 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
         setInk(next.ink)
         setBox(next.box)
         setNumbered(next.label)
+        setDisplayStyle(Boolean(next.displayStyle))
+        setBlockAlign(next.blockAlign ?? 'center')
+        setCaretPos(next.latex.length)
         window.setTimeout(() => {
           inputRef.current?.focus()
           inputRef.current?.select()
@@ -629,6 +790,9 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
     nextInk: TextInkToken,
     nextBox: MathBoxStyle,
     nextLabel: boolean,
+    nextDisplayStyle: boolean,
+    nextBlockAlign: MathBlockAlign,
+    recordHistory = false,
   ): number | null => {
     if (!target) return null
     const { state, view } = editor
@@ -640,11 +804,15 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
       latex: nextLatex,
       ink: nextInk,
       box: nextBox,
-      ...(nextKind === 'mathBlock' ? { label: nextLabel } : {}),
+      ...(nextKind === 'mathBlock'
+        ? { label: nextLabel, blockAlign: nextBlockAlign }
+        : { displayStyle: nextDisplayStyle }),
     }
 
     if (node.type.name === nextKind) {
-      view.dispatch(state.tr.setNodeMarkup(target.pos, undefined, attrs))
+      const tr = state.tr.setNodeMarkup(target.pos, undefined, attrs)
+      if (!recordHistory) tr.setMeta('addToHistory', false)
+      view.dispatch(tr)
       return target.pos
     }
 
@@ -652,22 +820,32 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
     if (!newType) return null
     const newNode = newType.create(
       nextKind === 'mathBlock'
-        ? { latex: nextLatex, ink: nextInk, box: nextBox, label: nextLabel }
-        : { latex: nextLatex, ink: nextInk, box: nextBox },
+        ? { latex: nextLatex, ink: nextInk, box: nextBox, label: nextLabel, blockAlign: nextBlockAlign }
+        : { latex: nextLatex, ink: nextInk, box: nextBox, displayStyle: nextDisplayStyle },
     )
     const tr = state.tr
+    if (!recordHistory) tr.setMeta('addToHistory', false)
+
     if (nextKind === 'mathBlock') {
       const $pos = state.doc.resolve(target.pos)
-      // If converting inline inside a paragraph that only holds this node, replace the paragraph
-      if ($pos.parent.type.name === 'paragraph' && $pos.parent.childCount === 1) {
+      if ($pos.parent.type.name === 'paragraph') {
         const pFrom = $pos.before()
         const pTo = $pos.after()
-        tr.replaceWith(pFrom, pTo, newNode)
+        // Split paragraph around the inline node into [before, mathBlock, after]
+        const beforeSlice = $pos.parent.content.cut(0, $pos.parentOffset)
+        const afterSlice = $pos.parent.content.cut(
+          Math.min($pos.parent.content.size, $pos.parentOffset + node.nodeSize),
+        )
+        const replacement: PmNode[] = []
+        if (beforeSlice.size > 0) replacement.push($pos.parent.type.create($pos.parent.attrs, beforeSlice))
+        const blockInsertPos = pFrom + (replacement[0]?.nodeSize ?? 0)
+        replacement.push(newNode)
+        if (afterSlice.size > 0) replacement.push($pos.parent.type.create($pos.parent.attrs, afterSlice))
+        tr.replaceWith(pFrom, pTo, replacement)
         view.dispatch(tr)
-        setTarget((cur) => (cur ? { ...cur, pos: pFrom, kind: nextKind } : null))
-        return pFrom
+        setTarget((cur) => (cur ? { ...cur, pos: blockInsertPos, kind: nextKind } : null))
+        return blockInsertPos
       }
-      // Insert block after current block & remove inline node
       const afterBlock = $pos.after()
       tr.delete(target.pos, target.pos + node.nodeSize)
       const mapped = tr.mapping.map(afterBlock)
@@ -688,10 +866,14 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
     return inlinePos
   }
 
-  const handleToggleKind = () => {
-    const nextKind = kind === 'mathBlock' ? 'mathInline' : 'mathBlock'
+  const handleSetKind = (nextKind: 'mathInline' | 'mathBlock') => {
+    if (nextKind === kind) return
     setKind(nextKind)
-    applyUpdate(draft, nextKind, ink, box, numbered)
+    applyUpdate(draft, nextKind, ink, box, numbered, displayStyle, blockAlign, true)
+  }
+
+  const handleToggleKind = () => {
+    handleSetKind(kind === 'mathBlock' ? 'mathInline' : 'mathBlock')
   }
 
   const handleCancel = () => {
@@ -701,14 +883,64 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
     }
     const init = initialRef.current
     if (init && target) {
-      applyUpdate(init.latex, init.kind, init.ink, init.box, init.label)
+      applyUpdate(
+        init.latex,
+        init.kind,
+        init.ink,
+        init.box,
+        init.label,
+        Boolean(init.displayStyle),
+        init.blockAlign ?? 'center',
+        false,
+      )
     }
     mathEditorBridge.close()
     editor.commands.focus()
   }
 
   const handleDone = () => {
-    applyUpdate(draft, kind, ink, box, numbered)
+    const init = initialRef.current
+    if (init && target) {
+      const changed =
+        init.latex !== draft ||
+        init.kind !== kind ||
+        init.ink !== ink ||
+        init.box !== box ||
+        init.label !== numbered ||
+        Boolean(init.displayStyle) !== displayStyle ||
+        (init.blockAlign ?? 'center') !== blockAlign
+      if (changed) {
+        // Restore initial snapshot without history so the final commit forms exactly one Undo step.
+        const restoredPos = applyUpdate(
+          init.latex,
+          init.kind,
+          init.ink,
+          init.box,
+          init.label,
+          Boolean(init.displayStyle),
+          init.blockAlign ?? 'center',
+          false,
+        )
+        if (restoredPos !== null) {
+          const { state, view } = editor
+          const node = state.doc.nodeAt(restoredPos)
+          if (node && node.type.name === kind) {
+            const tr = state.tr.setNodeMarkup(restoredPos, undefined, {
+              ...node.attrs,
+              latex: draft,
+              ink,
+              box,
+              ...(kind === 'mathBlock'
+                ? { label: numbered, blockAlign }
+                : { displayStyle }),
+            })
+            view.dispatch(tr)
+          } else if (node) {
+            applyUpdate(draft, kind, ink, box, numbered, displayStyle, blockAlign, true)
+          }
+        }
+      }
+    }
     mathEditorBridge.close()
     editor.commands.focus()
   }
@@ -729,13 +961,42 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
     const end = el?.selectionEnd ?? draft.length
     const { nextValue, nextCaret } = insertSnippetAtCursor(draft, start, end, snippet)
     setDraft(nextValue)
-    applyUpdate(nextValue, kind, ink, box, numbered)
+    setCaretPos(nextCaret)
+    applyUpdate(nextValue, kind, ink, box, numbered, displayStyle, blockAlign, false)
     window.setTimeout(() => {
       if (inputRef.current) {
         inputRef.current.focus()
         inputRef.current.setSelectionRange(nextCaret, nextCaret)
       }
     }, 5)
+  }
+
+  const activeLatexToken = useMemo(
+    () => getActiveLatexToken(draft, caretPos),
+    [draft, caretPos],
+  )
+  const acItems = useMemo(
+    () => (activeLatexToken ? filterLatexCommands(activeLatexToken.token, 8) : []),
+    [activeLatexToken],
+  )
+  const clampedAcIndex = acItems.length === 0 ? 0 : Math.min(acIndex, acItems.length - 1)
+
+  const applyAutocomplete = (entryIdx: number) => {
+    const entry = acItems[entryIdx]
+    if (!entry || !activeLatexToken) return false
+    const nextValue = `${draft.slice(0, activeLatexToken.start)}${entry.insert}${draft.slice(caretPos)}`
+    const nextCaret = activeLatexToken.start + entry.caretOffset
+    setDraft(nextValue)
+    setCaretPos(nextCaret)
+    setAcIndex(0)
+    applyUpdate(nextValue, kind, ink, box, numbered, displayStyle, blockAlign, false)
+    window.setTimeout(() => {
+      if (inputRef.current) {
+        inputRef.current.focus()
+        inputRef.current.setSelectionRange(nextCaret, nextCaret)
+      }
+    }, 5)
+    return true
   }
 
   const handleAiGenerate = async () => {
@@ -770,13 +1031,16 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
   const acceptAiPreview = () => {
     if (!aiPreview) return
     setDraft(aiPreview)
-    applyUpdate(aiPreview, kind, ink, box, numbered)
+    applyUpdate(aiPreview, kind, ink, box, numbered, displayStyle, blockAlign, false)
     setAiPreview(null)
     setAiDesc('')
     inputRef.current?.focus()
   }
 
-  const previewHtml = useMemo(() => renderKatexHtml(draft, kind === 'mathBlock'), [draft, kind])
+  const previewHtml = useMemo(
+    () => renderKatexHtml(draft, kind === 'mathBlock', displayStyle),
+    [draft, kind, displayStyle],
+  )
   const syntaxError = useMemo(
     () => validateKatexSyntax(draft, kind === 'mathBlock'),
     [draft, kind],
@@ -792,9 +1056,9 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
     !isTouch && target.rect
       ? {
           position: 'fixed',
-          top: Math.min(Math.max(16, target.rect.bottom + 8), Math.max(16, window.innerHeight - 430)),
+          top: Math.min(Math.max(16, target.rect.bottom + 8), Math.max(16, window.innerHeight - 460)),
           left: Math.min(Math.max(12, target.rect.left), Math.max(12, window.innerWidth - 440)),
-          zIndex: 55,
+          zIndex: 'var(--z-dialog, 50)',
         }
       : undefined
 
@@ -804,54 +1068,138 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
         type="button"
         aria-label={t('common.close')}
         onClick={handleDone}
-        className="mynota-print-hide fixed inset-0 z-50 bg-scrim sm:bg-transparent"
+        className="mynota-print-hide fixed inset-0 z-[var(--z-dialog,50)] bg-scrim sm:bg-transparent"
       />
       <div
         role="dialog"
         aria-label={t('pages.math.editorTitle')}
         style={popoverStyle}
+        onKeyDown={(e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+            e.preventDefault()
+            e.stopPropagation()
+            handleDone()
+          } else if (e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
+            handleCancel()
+          }
+        }}
         className={cn(
-          'mynota-print-hide z-55 flex flex-col border-2 border-line bg-surface text-ink neo-shadow-lg',
+          'mynota-print-hide z-[var(--z-dialog,50)] flex flex-col border-2 border-line bg-surface text-ink neo-shadow-lg',
           isTouch
             ? 'fixed inset-x-0 bottom-0 max-h-[84vh] rounded-t-neo-lg'
             : 'fixed w-[420px] max-w-[94vw] rounded-neo-lg',
         )}
       >
         {/* Sticky Live KaTeX Preview */}
-        <div className="sticky top-0 z-10 border-b border-line-subtle bg-paper px-3.5 py-2.5 rounded-t-neo-lg">
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold tracking-wide text-ink-faint uppercase">
-              {t('pages.math.preview')}
-            </span>
-            <div className="flex items-center gap-1">
+        <div className="sticky top-0 z-[var(--z-sticky,10)] rounded-t-neo-lg border-b border-line-subtle bg-paper px-3.5 py-2.5">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+            {/* Inline / Block segmented control */}
+            <div
+              role="group"
+              aria-label={t('pages.math.editorTitle')}
+              className="inline-flex overflow-hidden rounded border border-line-soft bg-surface"
+            >
               <button
                 type="button"
-                onClick={handleToggleKind}
-                title="Alt+B"
-                className="h-6 cursor-pointer rounded border border-line-soft bg-surface px-2 text-[11px] font-bold hover:border-line"
+                aria-pressed={kind === 'mathInline'}
+                onClick={() => handleSetKind('mathInline')}
+                className={cn(
+                  'h-6 cursor-pointer px-2 text-[11px] font-bold transition-colors',
+                  kind === 'mathInline'
+                    ? 'bg-selected text-selected-ink'
+                    : 'text-ink-muted hover:bg-paper-sunken',
+                )}
               >
-                {kind === 'mathBlock' ? t('pages.math.blockMode') : t('pages.math.inlineMode')}
+                {t('pages.math.inlineMode')}
               </button>
-              {kind === 'mathBlock' && (
+              <button
+                type="button"
+                aria-pressed={kind === 'mathBlock'}
+                onClick={() => handleSetKind('mathBlock')}
+                className={cn(
+                  'h-6 cursor-pointer border-s border-line-soft px-2 text-[11px] font-bold transition-colors',
+                  kind === 'mathBlock'
+                    ? 'bg-selected text-selected-ink'
+                    : 'text-ink-muted hover:bg-paper-sunken',
+                )}
+              >
+                {t('pages.math.blockMode')}
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1">
+              {kind === 'mathInline' && (
                 <button
                   type="button"
+                  aria-pressed={displayStyle}
                   onClick={() => {
-                    const next = !numbered
-                    setNumbered(next)
-                    applyUpdate(draft, kind, ink, box, next)
+                    const next = !displayStyle
+                    setDisplayStyle(next)
+                    applyUpdate(draft, kind, ink, box, numbered, next, blockAlign, false)
                   }}
-                  aria-pressed={numbered}
-                  title={t('pages.math.numberEq')}
+                  title={t('pages.math.displayStyle')}
                   className={cn(
-                    'inline-flex h-6 cursor-pointer items-center gap-0.5 rounded border px-2 text-[11px] font-bold',
-                    numbered
+                    'h-6 cursor-pointer rounded border px-2 text-[11px] font-bold',
+                    displayStyle
                       ? 'border-line bg-selected text-selected-ink'
-                      : 'border-line-soft bg-surface hover:border-line',
+                      : 'border-line-soft bg-surface text-ink-muted hover:border-line',
                   )}
                 >
-                  <Hash size={11} aria-hidden />
-                  <span>(1)</span>
+                  {t('pages.math.displayStyleShort')}
                 </button>
+              )}
+              {kind === 'mathBlock' && (
+                <>
+                  <div className="inline-flex overflow-hidden rounded border border-line-soft bg-surface">
+                    {(['start', 'center', 'end'] as const).map((al) => (
+                      <button
+                        key={al}
+                        type="button"
+                        aria-pressed={blockAlign === al}
+                        aria-label={al}
+                        onClick={() => {
+                          setBlockAlign(al)
+                          applyUpdate(draft, kind, ink, box, numbered, displayStyle, al, false)
+                        }}
+                        className={cn(
+                          'inline-flex h-6 w-6 cursor-pointer items-center justify-center',
+                          blockAlign === al
+                            ? 'bg-selected text-selected-ink'
+                            : 'text-ink-muted hover:bg-paper-sunken',
+                        )}
+                      >
+                        {al === 'start' ? (
+                          <AlignLeft size={12} aria-hidden />
+                        ) : al === 'end' ? (
+                          <AlignRight size={12} aria-hidden />
+                        ) : (
+                          <AlignCenter size={12} aria-hidden />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !numbered
+                      setNumbered(next)
+                      applyUpdate(draft, kind, ink, box, next, displayStyle, blockAlign, false)
+                    }}
+                    aria-pressed={numbered}
+                    title={t('pages.math.numberEq')}
+                    className={cn(
+                      'inline-flex h-6 cursor-pointer items-center gap-0.5 rounded border px-2 text-[11px] font-bold',
+                      numbered
+                        ? 'border-line bg-selected text-selected-ink'
+                        : 'border-line-soft bg-surface hover:border-line',
+                    )}
+                  >
+                    <Hash size={11} aria-hidden />
+                    <span>(1)</span>
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -872,7 +1220,7 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
 
         {/* LaTeX Editor Body */}
         <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3.5">
-          <div className="space-y-1">
+          <div className="relative space-y-1">
             <div className="flex items-center justify-between">
               <label htmlFor="mynota-latex-input" className="text-xs font-bold text-ink-muted">
                 LaTeX / mhchem
@@ -893,12 +1241,32 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
               rows={kind === 'mathBlock' ? 3 : 2}
               value={draft}
               placeholder="\frac{a}{b}  or  \ce{H2O}"
+              onSelect={(e) => setCaretPos(e.currentTarget.selectionStart ?? 0)}
               onChange={(e) => {
                 const v = e.target.value
                 setDraft(v)
-                applyUpdate(v, kind, ink, box, numbered)
+                setCaretPos(e.target.selectionStart ?? v.length)
+                setAcIndex(0)
+                applyUpdate(v, kind, ink, box, numbered, displayStyle, blockAlign, false)
               }}
               onKeyDown={(e) => {
+                if (acItems.length > 0) {
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault()
+                    setAcIndex((i) => (i + 1) % acItems.length)
+                    return
+                  }
+                  if (e.key === 'ArrowUp') {
+                    e.preventDefault()
+                    setAcIndex((i) => (i - 1 + acItems.length) % acItems.length)
+                    return
+                  }
+                  if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
+                    e.preventDefault()
+                    applyAutocomplete(clampedAcIndex)
+                    return
+                  }
+                }
                 if (e.altKey && (e.key === 'b' || e.key === 'B')) {
                   e.preventDefault()
                   handleToggleKind()
@@ -911,13 +1279,93 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
                     setAiPreview(null)
                     return
                   }
-                  handleDone()
+                  handleCancel()
                   return
                 }
                 if (e.key === 'Tab' && aiPreview) {
                   e.preventDefault()
                   acceptAiPreview()
                   return
+                }
+                if (e.key === 'Tab' && !e.shiftKey) {
+                  const el = e.currentTarget
+                  const nextStop = findNextBraceStop(draft, el.selectionEnd ?? 0)
+                  if (nextStop !== null) {
+                    e.preventDefault()
+                    el.setSelectionRange(nextStop, nextStop)
+                    setCaretPos(nextStop)
+                    return
+                  }
+                }
+                if (e.key === '{' || e.key === '(' || e.key === '[') {
+                  const el = e.currentTarget
+                  const pair = getAutoCloseInsertion(
+                    draft,
+                    el.selectionStart ?? draft.length,
+                    el.selectionEnd ?? draft.length,
+                    e.key,
+                  )
+                  if (pair) {
+                    e.preventDefault()
+                    flushSync(() => {
+                      setDraft(pair.nextValue)
+                      setCaretPos(pair.caretStart)
+                    })
+                    el.setSelectionRange(pair.caretStart, pair.caretEnd)
+                    applyUpdate(
+                      pair.nextValue,
+                      kind,
+                      ink,
+                      box,
+                      numbered,
+                      displayStyle,
+                      blockAlign,
+                      false,
+                    )
+                    return
+                  }
+                }
+                if (e.key === '}' || e.key === ')' || e.key === ']') {
+                  const el = e.currentTarget
+                  const advance = shouldOvertypeClosing(
+                    draft,
+                    el.selectionStart ?? 0,
+                    el.selectionEnd ?? 0,
+                    e.key,
+                  )
+                  if (advance !== null) {
+                    e.preventDefault()
+                    el.setSelectionRange(advance, advance)
+                    setCaretPos(advance)
+                    return
+                  }
+                }
+                if (e.key === 'Backspace') {
+                  const el = e.currentTarget
+                  const deleted = deleteEmptyPair(
+                    draft,
+                    el.selectionStart ?? 0,
+                    el.selectionEnd ?? 0,
+                  )
+                  if (deleted) {
+                    e.preventDefault()
+                    flushSync(() => {
+                      setDraft(deleted.nextValue)
+                      setCaretPos(deleted.caret)
+                    })
+                    el.setSelectionRange(deleted.caret, deleted.caret)
+                    applyUpdate(
+                      deleted.nextValue,
+                      kind,
+                      ink,
+                      box,
+                      numbered,
+                      displayStyle,
+                      blockAlign,
+                      false,
+                    )
+                    return
+                  }
                 }
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault()
@@ -926,6 +1374,34 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
               }}
               className="w-full resize-y rounded-neo border-2 border-line bg-input-bg px-2.5 py-2 font-mono text-xs leading-relaxed text-ink focus:outline-none"
             />
+            {acItems.length > 0 && (
+              <div
+                role="listbox"
+                aria-label="LaTeX autocomplete"
+                dir="ltr"
+                className="flex flex-wrap gap-1 rounded-neo border border-line-soft bg-surface-overlay p-1.5 shadow-sm"
+              >
+                {acItems.map((entry, idx) => (
+                  <button
+                    key={entry.cmd}
+                    type="button"
+                    role="option"
+                    aria-selected={idx === clampedAcIndex}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => applyAutocomplete(idx)}
+                    className={cn(
+                      'inline-flex cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px]',
+                      idx === clampedAcIndex
+                        ? 'border-line bg-selected font-bold text-selected-ink'
+                        : 'border-line-subtle bg-paper text-ink hover:border-line',
+                    )}
+                  >
+                    <span className="font-sans font-semibold opacity-80">{entry.preview}</span>
+                    <span>{entry.cmd}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Mobile Math Quick Key Row */}
@@ -952,7 +1428,7 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
                   type="button"
                   onClick={() => {
                     setBox(b)
-                    applyUpdate(draft, kind, ink, b, numbered)
+                    applyUpdate(draft, kind, ink, b, numbered, displayStyle, blockAlign, false)
                   }}
                   className={cn(
                     'h-7 cursor-pointer rounded px-2 text-[11px] font-bold',
@@ -971,7 +1447,7 @@ export function MathEditorPopover({ editor }: { editor: Editor }) {
                   aria-label={item.token}
                   onClick={() => {
                     setInk(item.token)
-                    applyUpdate(draft, kind, item.token, box, numbered)
+                    applyUpdate(draft, kind, item.token, box, numbered, displayStyle, blockAlign, false)
                   }}
                   style={{ color: item.cssVar }}
                   className={cn(

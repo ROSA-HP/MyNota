@@ -48,7 +48,7 @@ export function TablePickerPopover({
         type="button"
         aria-label={t('common.close')}
         onClick={onClose}
-        className="mynota-print-hide fixed inset-0 z-50 bg-scrim sm:bg-transparent"
+        className="mynota-print-hide fixed inset-0 z-[var(--z-dialog,50)] bg-scrim sm:bg-transparent"
       />
       <div
         role="dialog"

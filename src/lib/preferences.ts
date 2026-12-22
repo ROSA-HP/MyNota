@@ -96,12 +96,21 @@ const AUTO_PEN_TOOLBAR_KEY = 'mynota.notes.autoPenToolbar'
 const CARD_SYNTAX_KEY = 'mynota.notes.cardSyntax'
 const DEFAULT_LOOK_KEY = 'mynota.notes.defaultLook'
 const SPELLCHECK_LANG_KEY = 'mynota.notes.spellcheckLang'
+const DEFAULT_DENSITY_KEY = 'mynota.notes.defaultDensity'
+const REMNOTE_TYPING_KEY = 'mynota.notes.remnoteTyping'
+const MATH_SIZE_KEY = 'mynota.notes.mathSize'
 
 export type ArrowFlipPref = 'auto' | 'off'
 export const ArrowFlipSchema = z.enum(['auto', 'off'])
 
 export type SpellcheckLangPref = '' | 'en' | 'ar' | 'de'
 export const SpellcheckLangSchema = z.enum(['', 'en', 'ar', 'de'])
+
+export type DensityPref = 'compact' | 'normal' | 'relaxed'
+export const DensityPrefSchema = z.enum(['compact', 'normal', 'relaxed'])
+
+export type MathSizePref = 'small' | 'normal' | 'large'
+export const MathSizePrefSchema = z.enum(['small', 'normal', 'large'])
 
 export interface NotesPreferences {
   smartSymbols: boolean
@@ -113,6 +122,9 @@ export interface NotesPreferences {
   cardSyntax: boolean
   defaultLook: string
   spellcheckLang: SpellcheckLangPref
+  defaultDensity: DensityPref
+  remnoteTyping: boolean
+  mathSize: MathSizePref
 }
 
 export function getStoredNotesPreferences(): NotesPreferences {
@@ -124,6 +136,8 @@ export function getStoredNotesPreferences(): NotesPreferences {
   const rawLook = read(DEFAULT_LOOK_KEY) ?? ''
   const rawSpell = read(SPELLCHECK_LANG_KEY) ?? ''
   const spellParsed = SpellcheckLangSchema.safeParse(rawSpell)
+  const densityParsed = DensityPrefSchema.safeParse(read(DEFAULT_DENSITY_KEY))
+  const mathSizeParsed = MathSizePrefSchema.safeParse(read(MATH_SIZE_KEY))
   return {
     smartSymbols: rawSmart === 'false' ? false : true,
     arrowFlip: flipParsed.success ? flipParsed.data : 'auto',
@@ -134,6 +148,9 @@ export function getStoredNotesPreferences(): NotesPreferences {
     cardSyntax: read(CARD_SYNTAX_KEY) === 'false' ? false : true,
     defaultLook: rawLook.slice(0, 40),
     spellcheckLang: spellParsed.success ? spellParsed.data : '',
+    defaultDensity: densityParsed.success ? densityParsed.data : 'normal',
+    remnoteTyping: read(REMNOTE_TYPING_KEY) === 'true',
+    mathSize: mathSizeParsed.success ? mathSizeParsed.data : 'normal',
   }
 }
 
@@ -141,6 +158,10 @@ export function saveStoredNotesPreferences(next: Partial<NotesPreferences>): Not
   const cur = getStoredNotesPreferences()
   const spellParsed =
     next.spellcheckLang !== undefined ? SpellcheckLangSchema.safeParse(next.spellcheckLang) : null
+  const densityParsed =
+    next.defaultDensity !== undefined ? DensityPrefSchema.safeParse(next.defaultDensity) : null
+  const mathSizeParsed =
+    next.mathSize !== undefined ? MathSizePrefSchema.safeParse(next.mathSize) : null
   const merged: NotesPreferences = {
     smartSymbols: typeof next.smartSymbols === 'boolean' ? next.smartSymbols : cur.smartSymbols,
     arrowFlip: next.arrowFlip === 'off' || next.arrowFlip === 'auto' ? next.arrowFlip : cur.arrowFlip,
@@ -156,6 +177,9 @@ export function saveStoredNotesPreferences(next: Partial<NotesPreferences>): Not
     defaultLook:
       typeof next.defaultLook === 'string' ? next.defaultLook.slice(0, 40) : cur.defaultLook,
     spellcheckLang: spellParsed?.success ? spellParsed.data : cur.spellcheckLang,
+    defaultDensity: densityParsed?.success ? densityParsed.data : cur.defaultDensity,
+    remnoteTyping: typeof next.remnoteTyping === 'boolean' ? next.remnoteTyping : cur.remnoteTyping,
+    mathSize: mathSizeParsed?.success ? mathSizeParsed.data : cur.mathSize,
   }
   write(SMART_SYMBOLS_KEY, String(merged.smartSymbols))
   write(ARROW_FLIP_KEY, merged.arrowFlip)
@@ -166,5 +190,8 @@ export function saveStoredNotesPreferences(next: Partial<NotesPreferences>): Not
   write(CARD_SYNTAX_KEY, String(merged.cardSyntax))
   write(DEFAULT_LOOK_KEY, merged.defaultLook)
   write(SPELLCHECK_LANG_KEY, merged.spellcheckLang)
+  write(DEFAULT_DENSITY_KEY, merged.defaultDensity)
+  write(REMNOTE_TYPING_KEY, String(merged.remnoteTyping))
+  write(MATH_SIZE_KEY, merged.mathSize)
   return merged
 }

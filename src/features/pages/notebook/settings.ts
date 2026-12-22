@@ -4,6 +4,7 @@ import type {
   PageArrowFlip,
   PageBorder,
   PageBulletStyle,
+  PageDensity,
   PageFontPair,
   PagePalette,
   PagePaper,
@@ -25,23 +26,43 @@ export const PAGE_PALETTES = [
 ] as const
 export const PAGE_FONT_PAIRS = ['pencil', 'pen', 'script', 'clean'] as const
 export const PAGE_RINGS = ['none', 'binder', 'spiral'] as const
-export const PAGE_WIDTHS = ['a4', 'wide', 'fluid'] as const
+export const PAGE_WIDTHS = ['a4', 'wide', 'full', 'fluid'] as const
+export const PAGE_DENSITIES = ['compact', 'normal', 'relaxed'] as const
 export const PAGE_TITLE_STYLES = ['brush', 'ribbon', 'tape', 'outline', 'plain'] as const
 export const PAGE_BULLET_STYLES = ['dot', 'dash', 'arrow', 'star', 'heart', 'check'] as const
 export const PAGE_BORDERS = ['none', 'line', 'double', 'dashed', 'corners'] as const
 export const PAGE_ARROW_FLIPS = ['auto', 'off'] as const
 export const PAGE_CANVAS_MODES = ['paged', 'infinite'] as const
 
+export const DENSITY_LINE_STEPS: Record<PageDensity, number> = {
+  compact: 26,
+  normal: 30,
+  relaxed: 36,
+}
+
+export const SHEET_WIDTH_PX: Record<PageWidth, number | null> = {
+  a4: 794,
+  wide: 1100,
+  full: null,
+  fluid: null,
+}
+
+export const A4_HEIGHT_PX = 1123
+export const SHEET_MIN_HEIGHT_PX = A4_HEIGHT_PX * 2
+
 export const paperSchema = z.enum(PAGE_PAPERS)
 export const paletteSchema = z.enum(PAGE_PALETTES)
 export const fontPairSchema = z.enum(PAGE_FONT_PAIRS)
 export const ringsSchema = z.enum(PAGE_RINGS)
 export const widthSchema = z.enum(PAGE_WIDTHS)
+export const densitySchema = z.enum(PAGE_DENSITIES)
 export const titleStyleSchema = z.enum(PAGE_TITLE_STYLES)
 export const bulletStyleSchema = z.enum(PAGE_BULLET_STYLES)
 export const borderSchema = z.enum(PAGE_BORDERS)
 export const arrowFlipSchema = z.enum(PAGE_ARROW_FLIPS)
 export const canvasModeSchema = z.enum(PAGE_CANVAS_MODES)
+export const PAGE_MATH_SIZES = ['small', 'normal', 'large'] as const
+export const mathSizeSchema = z.enum(PAGE_MATH_SIZES)
 export const langSchema = z.enum(['en', 'ar', 'de'])
 
 export interface NotebookSettings {
@@ -50,6 +71,7 @@ export interface NotebookSettings {
   fontPair: PageFontPair
   rings: PageRings
   width: PageWidth
+  density: PageDensity
   titleStyle: PageTitleStyle
   bulletStyle: PageBulletStyle
   border: PageBorder
@@ -60,6 +82,8 @@ export interface NotebookSettings {
   moveDoneToBottom?: boolean
   canvas?: 'paged' | 'infinite'
   pageCount?: number
+  lineStep?: number
+  mathSize?: 'small' | 'normal' | 'large'
 }
 
 export const DEFAULT_NOTEBOOK_SETTINGS: NotebookSettings = {
@@ -67,7 +91,8 @@ export const DEFAULT_NOTEBOOK_SETTINGS: NotebookSettings = {
   palette: 'mint-teal',
   fontPair: 'pencil',
   rings: 'none',
-  width: 'a4',
+  width: 'full',
+  density: 'normal',
   titleStyle: 'brush',
   bulletStyle: 'dot',
   border: 'none',
@@ -82,6 +107,7 @@ export const notebookLookSchema = z.object({
   fontPair: fontPairSchema.default(DEFAULT_NOTEBOOK_SETTINGS.fontPair),
   rings: ringsSchema.default(DEFAULT_NOTEBOOK_SETTINGS.rings),
   width: widthSchema.default(DEFAULT_NOTEBOOK_SETTINGS.width),
+  density: densitySchema.default(DEFAULT_NOTEBOOK_SETTINGS.density),
   titleStyle: titleStyleSchema.default(DEFAULT_NOTEBOOK_SETTINGS.titleStyle),
   bulletStyle: bulletStyleSchema.default(DEFAULT_NOTEBOOK_SETTINGS.bulletStyle),
   border: borderSchema.default(DEFAULT_NOTEBOOK_SETTINGS.border),
@@ -95,11 +121,26 @@ export const pageSettingsSchema = notebookLookSchema.extend({
   moveDoneToBottom: z.boolean().optional(),
   canvas: canvasModeSchema.optional(),
   pageCount: z.number().int().min(1).max(20).optional(),
+  lineStep: z.number().finite().min(20).max(56).optional(),
+  mathSize: mathSizeSchema.optional(),
 })
 
 function safeEnum<T extends string>(schema: z.ZodType<T>, value: unknown, fallback: T): T {
   const parsed = schema.safeParse(value)
   return parsed.success ? parsed.data : fallback
+}
+
+/**
+ * Resolves the effective ruled-line step (px). Existing pages that saved an explicit
+ * `lineStep` keep it until the user picks a density preset.
+ */
+export function resolveLineStep(
+  settings: Pick<NotebookSettings, 'density' | 'lineStep'>,
+): number {
+  if (typeof settings.lineStep === 'number' && Number.isFinite(settings.lineStep)) {
+    return Math.max(20, Math.min(56, Math.round(settings.lineStep)))
+  }
+  return DENSITY_LINE_STEPS[settings.density] ?? DENSITY_LINE_STEPS.normal
 }
 
 /**
@@ -116,6 +157,7 @@ export function normalizeNotebookSettings(
   const baseFont = safeEnum(fontPairSchema, fallback.fontPair, DEFAULT_NOTEBOOK_SETTINGS.fontPair)
   const baseRings = safeEnum(ringsSchema, fallback.rings, DEFAULT_NOTEBOOK_SETTINGS.rings)
   const baseWidth = safeEnum(widthSchema, fallback.width, DEFAULT_NOTEBOOK_SETTINGS.width)
+  const baseDensity = safeEnum(densitySchema, fallback.density, DEFAULT_NOTEBOOK_SETTINGS.density)
   const baseTitle = safeEnum(
     titleStyleSchema,
     fallback.titleStyle,
@@ -146,6 +188,11 @@ export function normalizeNotebookSettings(
   const pageCountRaw = typeof obj.pageCount === 'number' && Number.isFinite(obj.pageCount)
     ? Math.max(1, Math.min(20, Math.round(obj.pageCount)))
     : undefined
+  const lineStepRaw =
+    typeof obj.lineStep === 'number' && Number.isFinite(obj.lineStep)
+      ? Math.max(20, Math.min(56, Math.round(obj.lineStep)))
+      : undefined
+  const mathSizeParsed = mathSizeSchema.safeParse(obj.mathSize)
 
   return {
     paper: safeEnum(paperSchema, obj.paper, basePaper),
@@ -153,6 +200,7 @@ export function normalizeNotebookSettings(
     fontPair: safeEnum(fontPairSchema, obj.fontPair, baseFont),
     rings: safeEnum(ringsSchema, obj.rings, baseRings),
     width: safeEnum(widthSchema, obj.width, baseWidth),
+    density: safeEnum(densitySchema, obj.density, baseDensity),
     titleStyle: safeEnum(titleStyleSchema, obj.titleStyle, baseTitle),
     bulletStyle: safeEnum(bulletStyleSchema, obj.bulletStyle, baseBullet),
     border: safeEnum(borderSchema, obj.border, baseBorder),
@@ -163,6 +211,8 @@ export function normalizeNotebookSettings(
     ...(moveDone !== undefined ? { moveDoneToBottom: moveDone } : {}),
     ...(canvasParsed.success ? { canvas: canvasParsed.data } : {}),
     ...(pageCountRaw !== undefined ? { pageCount: pageCountRaw } : {}),
+    ...(lineStepRaw !== undefined ? { lineStep: lineStepRaw } : {}),
+    ...(mathSizeParsed.success ? { mathSize: mathSizeParsed.data } : {}),
   }
 }
 
@@ -181,6 +231,8 @@ export function sanitizeLookPatch(raw: unknown): NotebookLookSettings {
   if (r.success) out.rings = r.data
   const w = widthSchema.safeParse(obj.width)
   if (w.success) out.width = w.data
+  const d = densitySchema.safeParse(obj.density)
+  if (d.success) out.density = d.data
   const ts = titleStyleSchema.safeParse(obj.titleStyle)
   if (ts.success) out.titleStyle = ts.data
   const bs = bulletStyleSchema.safeParse(obj.bulletStyle)
@@ -202,6 +254,7 @@ export function extractLookFromSettings(settings: PageSettings | null | undefine
     fontPair: norm.fontPair,
     rings: norm.rings,
     width: norm.width,
+    density: norm.density,
     titleStyle: norm.titleStyle,
     bulletStyle: norm.bulletStyle,
     border: norm.border,
@@ -211,8 +264,8 @@ export function extractLookFromSettings(settings: PageSettings | null | undefine
   }
 }
 
-export const ZOOM_MIN = 80
-export const ZOOM_MAX = 140
+export const ZOOM_MIN = 50
+export const ZOOM_MAX = 200
 export const ZOOM_STEP = 10
 export const ZOOM_DEFAULT = 100
 
@@ -221,6 +274,59 @@ const ZOOM_STORAGE_KEY = 'mynota.pages.zoom'
 export function clampZoom(value: number): number {
   if (!Number.isFinite(value)) return ZOOM_DEFAULT
   return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(value / ZOOM_STEP) * ZOOM_STEP))
+}
+
+export function computeFitWidthZoom(
+  viewportWidth: number,
+  sheetBaseWidth: number,
+  gutter = 48,
+): number {
+  if (!Number.isFinite(viewportWidth) || !Number.isFinite(sheetBaseWidth) || sheetBaseWidth <= 0) {
+    return ZOOM_DEFAULT
+  }
+  const usable = Math.max(120, viewportWidth - gutter)
+  return clampZoom((usable / sheetBaseWidth) * 100)
+}
+
+export function computeFitPageZoom(
+  viewportWidth: number,
+  viewportHeight: number,
+  sheetBaseWidth: number,
+  sheetBaseHeight = A4_HEIGHT_PX,
+  gutter = 48,
+): number {
+  if (
+    !Number.isFinite(viewportWidth) ||
+    !Number.isFinite(viewportHeight) ||
+    !Number.isFinite(sheetBaseWidth) ||
+    !Number.isFinite(sheetBaseHeight) ||
+    sheetBaseWidth <= 0 ||
+    sheetBaseHeight <= 0
+  ) {
+    return ZOOM_DEFAULT
+  }
+  const wScale = (Math.max(120, viewportWidth - gutter) / sheetBaseWidth) * 100
+  const hScale = (Math.max(120, viewportHeight - gutter) / sheetBaseHeight) * 100
+  return clampZoom(Math.min(wScale, hScale))
+}
+
+export function computeZoomCenteredScroll(input: {
+  scrollTop: number
+  scrollLeft: number
+  viewportHeight: number
+  viewportWidth: number
+  prevZoom: number
+  nextZoom: number
+}): { scrollTop: number; scrollLeft: number } {
+  const prev = Math.max(ZOOM_MIN, input.prevZoom)
+  const next = Math.max(ZOOM_MIN, input.nextZoom)
+  const ratio = next / prev
+  const centerY = input.scrollTop + input.viewportHeight / 2
+  const centerX = input.scrollLeft + input.viewportWidth / 2
+  return {
+    scrollTop: Math.max(0, Math.round(centerY * ratio - input.viewportHeight / 2)),
+    scrollLeft: Math.max(0, Math.round(centerX * ratio - input.viewportWidth / 2)),
+  }
 }
 
 export function readStoredZoom(): number {

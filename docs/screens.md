@@ -70,3 +70,12 @@
 - Offline (working from local copy)
 - No permission (shared map you can't edit)
 - Expired or reset share link
+
+
+## Pages Workspace (V2 Layout)
+
+- **Pages sidebar**: 2-row header (title + Filter/Trash/Collapse; split `New page ▾` CTA), resizable `240–420px` (double-click resets to `300px`), collapsible with desktop reopen tab, Favourites & Recent groups, persisted folder expansion, keyboard arrow nav (RTL-safe), and 30-day Trash dialog.
+- **Page header & desk**: Single non-wrapping `h-11` bar with inline rename, pluralized Study chip (`1 card`, `1 due`), Style toggle, and `⋯` overflow menu; no utility strip above the first paragraph; bottom-end sticky Zoom pill (`50–200%`, Fit width, Fit page); slim word-count line below the sheet.
+- **Sketch page**: 2-row CSS grid keeping canvas controls in Row 1 and the dockable `DrawingToolbar` strictly inside Row 2's canvas viewport on a crisp `--nb-paper` sheet.
+- **Quick switcher**: `Ctrl+Alt+P` / `Cmd+Alt+P` fuzzy title dialog prioritizing recent pages.
+- **DEV layout gallery**: `/dev/layout` (dev builds only) previews the Pages shell across `360–1920px` in light/dark and LTR/RTL.

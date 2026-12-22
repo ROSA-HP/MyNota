@@ -6,12 +6,16 @@ import { sanitizeLookPatch } from './notebook/settings'
 import {
   cachePage,
   deletePageRows,
+  fetchDeletedPages,
   fetchPages,
   insertPageRow,
   insertPageRows,
+  purgeExpiredDeletedPages,
   readCachedPages,
   removeCachedPages,
+  restorePageRows,
   savePageSnapshotRow,
+  softDeletePageRows,
   syncPageRefsDiff,
   updatePageOrders,
   updatePageRow,
@@ -186,6 +190,7 @@ interface PagesStoreState {
   status: PagesLoadStatus
   fromCache: boolean
   pages: Record<string, PageRow>
+  trashPages: PageRow[]
   saveState: PageSaveState
   canEdit: boolean
   deletedPageNotice: string | null
@@ -218,6 +223,10 @@ interface PagesStoreState {
   ) => Promise<boolean>
   duplicateEntry: (id: string, copySuffix: string) => Promise<PageRow | null>
   deleteEntry: (id: string) => Promise<boolean>
+  softDeleteEntry: (id: string) => Promise<PageRow[] | null>
+  restoreEntry: (ids: string[]) => Promise<boolean>
+  deleteForever: (id: string) => Promise<boolean>
+  loadTrash: () => Promise<void>
 
   scheduleSnapshot: (
     input: { id: string; title: string; contentJson: PageRow['content_json'] },
@@ -245,6 +254,7 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
   status: 'idle',
   fromCache: false,
   pages: {},
+  trashPages: [],
   saveState: 'saved',
   canEdit: false,
   deletedPageNotice: null,
@@ -349,6 +359,7 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
       status: 'idle',
       fromCache: false,
       pages: {},
+      trashPages: [],
       saveState: 'saved',
       canEdit: false,
       deletedPageNotice: null,
@@ -376,7 +387,14 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
         ? NOTEBOOK_LOOKS.find((l) => l.id === notesPrefs.defaultLook)?.settings ?? null
         : null
     const defaultLook = kind === 'folder' ? null : resolveMapDefaultLook(pages) ?? userLook
-    const baseSettings: PageSettings = defaultLook ? { ...defaultLook } : {}
+    const baseSettings: PageSettings =
+      kind === 'folder'
+        ? {}
+        : {
+            width: 'full',
+            density: notesPrefs.defaultDensity,
+            ...(defaultLook ?? {}),
+          }
     if (kind !== 'folder' && notesPrefs.spellcheckLang && !settings?.lang) {
       baseSettings.lang = notesPrefs.spellcheckLang
     }
@@ -648,6 +666,101 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
     } catch {
       set({ pages: prevPages })
       return false
+    }
+  },
+
+  softDeleteEntry: async (id) => {
+    const { mapId, canEdit, pages } = get()
+    if (!mapId || !canEdit || !pages[id]) return null
+    const ids = collectPageDescendants(pages, id)
+    const deletedAt = new Date().toISOString()
+    const removedRows = ids
+      .map((rid) => pages[rid])
+      .filter((r): r is PageRow => Boolean(r))
+      .map((r) => ({ ...r, deleted_at: deletedAt }))
+    const prevPages = { ...pages }
+    const nextPages = { ...pages }
+    for (const rid of ids) Reflect.deleteProperty(nextPages, rid)
+    set((s) => ({
+      pages: nextPages,
+      trashPages: [...removedRows, ...s.trashPages.filter((t) => !ids.includes(t.id))],
+    }))
+    try {
+      const supported = await softDeletePageRows(ids, deletedAt)
+      if (!supported) {
+        await deletePageRows([id])
+      }
+      void removeCachedPages(ids)
+      treeBroadcastHook?.()
+      return removedRows
+    } catch {
+      set({ pages: prevPages })
+      return null
+    }
+  },
+
+  restoreEntry: async (ids) => {
+    const { mapId, userId, canEdit, pages, trashPages } = get()
+    if (!mapId || !canEdit || !ids.length) return false
+    const idSet = new Set(ids)
+    const toRestore = trashPages
+      .filter((t) => idSet.has(t.id))
+      .map((t) => ({ ...t, deleted_at: null }))
+    if (!toRestore.length) return false
+    const nextPages = { ...pages }
+    for (const r of toRestore) {
+      // If original parent is missing or still deleted, attach to root.
+      const parentAlive = r.parent_id && (nextPages[r.parent_id] || idSet.has(r.parent_id))
+      nextPages[r.id] = parentAlive ? r : { ...r, parent_id: null }
+    }
+    set({
+      pages: nextPages,
+      trashPages: trashPages.filter((t) => !idSet.has(t.id)),
+    })
+    try {
+      await restorePageRows(ids)
+      for (const r of toRestore) {
+        const finalRow = nextPages[r.id]
+        if (finalRow && finalRow.parent_id !== r.parent_id) {
+          await updatePageRow(finalRow.id, { parent_id: null })
+        }
+        if (userId && finalRow) void cachePage(userId, finalRow)
+      }
+      treeBroadcastHook?.()
+      return true
+    } catch {
+      return false
+    }
+  },
+
+  deleteForever: async (id) => {
+    const { mapId, canEdit, trashPages } = get()
+    if (!mapId || !canEdit) return false
+    const byIdMap = Object.fromEntries(trashPages.map((t) => [t.id, t]))
+    const ids = collectPageDescendants(byIdMap, id)
+    const idSet = new Set(ids)
+    const prevTrash = trashPages
+    set({ trashPages: trashPages.filter((t) => !idSet.has(t.id)) })
+    try {
+      await deletePageRows([id])
+      void removeCachedPages(ids)
+      return true
+    } catch {
+      set({ trashPages: prevTrash })
+      return false
+    }
+  },
+
+  loadTrash: async () => {
+    const { mapId } = get()
+    if (!mapId) return
+    try {
+      await purgeExpiredDeletedPages(mapId)
+      const rows = await fetchDeletedPages(mapId)
+      if (get().mapId !== mapId) return
+      set({ trashPages: rows })
+    } catch {
+      /* ignore transient failure */
     }
   },
 

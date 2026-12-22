@@ -14,11 +14,11 @@ import { tableNodeToMarkdown } from '../markdown'
 import type { TableCardsMode, TableStyleVariant } from './TablePresets'
 
 export type TableCellBg = 'none' | 'palette' | ChapterColor
-export type TableCellAlign = 'start' | 'center' | 'end'
+export type TableCellAlign = 'start' | 'center' | 'end' | 'justify'
 export type TableCellValign = 'top' | 'middle' | 'bottom'
 
 export const TABLE_STYLES: readonly TableStyleVariant[] = ['grid', 'bands', 'sketch', 'minimal']
-export const TABLE_CELL_ALIGNS: readonly TableCellAlign[] = ['start', 'center', 'end']
+export const TABLE_CELL_ALIGNS: readonly TableCellAlign[] = ['start', 'center', 'end', 'justify']
 export const TABLE_CELL_VALIGNS: readonly TableCellValign[] = ['top', 'middle', 'bottom']
 
 /**
@@ -427,7 +427,9 @@ function cellCustomAttributes() {
       default: 'start',
       parseHTML: (el: HTMLElement) => {
         const attr = el.getAttribute('data-cell-align') ?? el.style.textAlign
-        return attr === 'center' || attr === 'end' || attr === 'right' ? (attr === 'right' ? 'end' : attr) : 'start'
+        if (attr === 'center' || attr === 'end' || attr === 'justify') return attr
+        if (attr === 'right') return 'end'
+        return 'start'
       },
       renderHTML: (attrs: Record<string, unknown>) =>
         attrs.align && attrs.align !== 'start' ? { 'data-cell-align': String(attrs.align) } : {},

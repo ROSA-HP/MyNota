@@ -6,7 +6,7 @@ export interface NotebookLookPreset {
   id: string
   labelKey: ParseKeys
   descKey: ParseKeys
-  settings: Omit<Required<NotebookLookSettings>, 'smartSymbols' | 'arrowFlip'>
+  settings: Omit<Required<NotebookLookSettings>, 'smartSymbols' | 'arrowFlip' | 'density'>
 }
 
 export const NOTEBOOK_LOOKS: readonly NotebookLookPreset[] = [

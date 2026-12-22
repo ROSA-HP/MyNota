@@ -10,12 +10,13 @@ import {
   DEFAULT_NOTEBOOK_SETTINGS,
   PAGE_BORDERS,
   PAGE_BULLET_STYLES,
+  PAGE_DENSITIES,
   PAGE_FONT_PAIRS,
+  PAGE_MATH_SIZES,
   PAGE_PALETTES,
   PAGE_PAPERS,
   PAGE_RINGS,
   PAGE_TITLE_STYLES,
-  PAGE_WIDTHS,
   extractLookFromSettings,
   normalizeNotebookSettings,
 } from './settings'
@@ -27,7 +28,7 @@ interface StylePanelProps {
   settings: PageSettings | null | undefined
   canEdit: boolean
   onClose: () => void
-  onUpdateSettings: (patch: Partial<NotebookLookSettings>) => void
+  onUpdateSettings: (patch: Partial<PageSettings>) => void
   onApplyAllPages?: (look: NotebookLookSettings) => void
   onSetMapDefault?: (look: NotebookLookSettings) => void
 }
@@ -82,11 +83,11 @@ export function StylePanel({
         type="button"
         aria-label={t('common.close')}
         onClick={onClose}
-        className="mynota-print-hide fixed inset-0 z-30 bg-scrim sm:bg-transparent"
+        className="mynota-print-hide fixed inset-0 z-[var(--z-toolbar,30)] bg-scrim sm:bg-transparent"
       />
       <aside
         aria-label={t('pages.style.title')}
-        className="mynota-style-sheet mynota-sheet mynota-print-hide fixed inset-y-0 end-0 z-40 flex w-full max-w-[360px] flex-col border-s-2 border-line bg-surface text-ink neo-shadow-lg max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[82dvh] max-sm:max-w-none max-sm:rounded-t-neo-lg max-sm:border-s-0 max-sm:border-t-2"
+        className="mynota-style-sheet mynota-sheet mynota-print-hide fixed inset-y-0 end-0 z-[var(--z-popover,40)] flex w-full max-w-[360px] flex-col border-s-2 border-line bg-surface text-ink neo-shadow-lg max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[82dvh] max-sm:max-w-none max-sm:rounded-t-neo-lg max-sm:border-s-0 max-sm:border-t-2"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b-2 border-line-subtle px-4 py-3">
@@ -190,6 +191,33 @@ export function StylePanel({
                   </button>
                 )
               })}
+
+              <div className="mt-4 border-t border-line-subtle pt-4">
+                <h3 className="mb-2 text-xs font-bold text-ink-faint uppercase">
+                  {t('pages.math.sizeLabel')}
+                </h3>
+                <div className="grid grid-cols-3 gap-2">
+                  {PAGE_MATH_SIZES.map((sz) => {
+                    const active = (nb.mathSize ?? 'normal') === sz
+                    return (
+                      <button
+                        key={sz}
+                        type="button"
+                        disabled={!canEdit}
+                        onClick={() => onUpdateSettings({ mathSize: sz })}
+                        className={cn(
+                          'cursor-pointer rounded-neo border-2 px-2.5 py-2 text-xs font-bold transition-colors disabled:cursor-default',
+                          active
+                            ? 'border-line bg-selected text-selected-ink'
+                            : 'border-line-soft bg-paper hover:border-line',
+                        )}
+                      >
+                        {t(`pages.math.sizes.${sz}`)}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
             </div>
           )}
 
@@ -262,8 +290,8 @@ export function StylePanel({
                   {t('pages.style.widthLabel')}
                 </h3>
                 <div className="grid grid-cols-3 gap-2">
-                  {PAGE_WIDTHS.map((width) => {
-                    const active = nb.width === width
+                  {(['a4', 'wide', 'full'] as const).map((width) => {
+                    const active = nb.width === width || (width === 'full' && nb.width === 'fluid')
                     return (
                       <button
                         key={width}
@@ -278,6 +306,38 @@ export function StylePanel({
                         )}
                       >
                         {t(`pages.style.widths.${width}`)}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="mb-2 text-xs font-bold text-ink-faint uppercase">
+                  {t('pages.style.densityLabel')}
+                </h3>
+                <div className="grid grid-cols-3 gap-2">
+                  {PAGE_DENSITIES.map((density) => {
+                    const active = nb.density === density
+                    return (
+                      <button
+                        key={density}
+                        type="button"
+                        disabled={!canEdit}
+                        onClick={() =>
+                          onUpdateSettings({
+                            density,
+                            lineStep: undefined,
+                          } as Partial<NotebookLookSettings>)
+                        }
+                        className={cn(
+                          'cursor-pointer rounded-neo border-2 px-2.5 py-2 text-xs font-bold transition-colors disabled:cursor-default',
+                          active
+                            ? 'border-line bg-selected text-selected-ink'
+                            : 'border-line-soft bg-paper hover:border-line',
+                        )}
+                      >
+                        {t(`pages.style.densities.${density}`)}
                       </button>
                     )
                   })}
@@ -579,7 +639,7 @@ export function StylePanel({
             </div>
             <button
               type="button"
-              onClick={() => onUpdateSettings(DEFAULT_NOTEBOOK_SETTINGS)}
+              onClick={() => onUpdateSettings(DEFAULT_NOTEBOOK_SETTINGS as Partial<PageSettings>)}
               className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-neo py-1.5 text-xs font-semibold text-ink-muted hover:bg-paper hover:text-ink"
             >
               <RotateCcw size={12} aria-hidden />

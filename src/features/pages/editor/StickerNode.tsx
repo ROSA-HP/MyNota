@@ -115,7 +115,7 @@ function StickerNodeView({ node, selected, editor, updateAttributes }: NodeViewP
       {menuOpen && editor.isEditable && (
         <span
           contentEditable={false}
-          className="absolute bottom-full start-1/2 z-50 mb-1.5 flex -translate-x-1/2 items-center gap-1 rounded-neo border-2 border-line bg-surface-overlay p-1.5 text-xs text-ink neo-shadow rtl:translate-x-1/2"
+          className="absolute bottom-full start-1/2 z-[var(--z-popover,40)] mb-1.5 flex -translate-x-1/2 items-center gap-1 rounded-neo border-2 border-line bg-surface-overlay p-1.5 text-xs text-ink neo-shadow rtl:translate-x-1/2"
         >
           {[1, 1.5, 2, 2.5].map((s) => (
             <button

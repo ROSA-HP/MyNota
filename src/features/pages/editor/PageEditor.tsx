@@ -5,12 +5,14 @@ import { DragHandle } from '@tiptap/extension-drag-handle-react'
 import type { TableOfContentData } from '@tiptap/extension-table-of-contents'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
   ArrowDownUp,
   Crosshair,
   GripVertical,
-  Keyboard,
   Plus,
-  Search,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type * as Y from 'yjs'
@@ -46,6 +48,22 @@ import { TemplateGalleryDialog } from '../templates/TemplateGalleryDialog'
 import { SuggestionPopover } from './SlashMenu'
 import { buildCornellTemplateNode } from './CornellNodes'
 import { MathEditorPopover } from './MathNodes'
+import {
+  BLOCK_ALIGN_NODE_TYPES,
+  TEXT_ALIGN_NODE_TYPES,
+  getActiveBlockDir,
+  physicalToLogicalAlign,
+  type BlockAlignValue,
+  type TextAlignValue,
+} from './formattingExtensions'
+import { FormatCommandBar } from '../shortcuts/FormatCommandBar'
+import { setRemnoteTypingEnabledGetter } from '../shortcuts/remnoteTyping'
+import { setShortcutOverridesGetter } from '../shortcuts/ShortcutExtension'
+import {
+  loadShortcutOverrides,
+  type ShortcutOverrides,
+} from '../shortcuts/registry'
+import { openMathNodeFromEditor } from './slashRegistry'
 import { SymbolPalette } from './SymbolPalette'
 import { TablePickerPopover } from './TablePickerPopover'
 import { TableToolbar } from './TableToolbar'
@@ -85,6 +103,7 @@ interface PageEditorProps {
     initialAction?: PageAiAction,
   ) => void
   onApplyTemplateSettings?: (settings: Partial<PageSettings>) => void
+  onRegisterActions?: (actions: { openFind: () => void; openShortcuts: () => void }) => void
 }
 
 const INITIAL_FIND_STATE: FindState = {
@@ -117,10 +136,15 @@ export function PageEditor({
   onSendSelectionToMap,
   onOpenAiTools,
   onApplyTemplateSettings,
+  onRegisterActions,
 }: PageEditorProps) {
   const { t, i18n } = useTranslation()
   const cardSyntax = usePreferences((s) => s.cardSyntax)
+  const remnoteTyping = usePreferences((s) => s.remnoteTyping)
   const cardSyntaxRef = useRef(cardSyntax)
+  const remnoteTypingRef = useRef(remnoteTyping)
+  const shortcutOverridesRef = useRef<ShortcutOverrides>(loadShortcutOverrides())
+  const editorRef = useRef<Editor | null>(null)
   const onJsonChangeRef = useRef(onJsonChange)
   const canEditRef = useRef(canEdit)
   const onTocUpdateRef = useRef(onTocUpdate)
@@ -137,6 +161,12 @@ export function PageEditor({
   const [findOpen, setFindOpen] = useState(false)
   const [findState, setFindState] = useState<FindState>(INITIAL_FIND_STATE)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [formatBarOpen, setFormatBarOpen] = useState(false)
+  const [formatBarRect, setFormatBarRect] = useState<DOMRect | null>(null)
+  const [shortcutOverrides, setShortcutOverrides] = useState<ShortcutOverrides>(() =>
+    loadShortcutOverrides(),
+  )
+  const [openLinkSignal, setOpenLinkSignal] = useState(0)
   const [stickerOpen, setStickerOpen] = useState(false)
   const [symbolOpen, setSymbolOpen] = useState(false)
   const [tablePickerOpen, setTablePickerOpen] = useState(false)
@@ -150,6 +180,8 @@ export function PageEditor({
     type: string
     deco?: HeadingDeco
     hrStyle?: DividerStyle
+    align?: TextAlignValue | null
+    blockAlign?: BlockAlignValue | null
   } | null>(null)
   const [handleMenuOpen, setHandleMenuOpen] = useState(false)
 
@@ -161,6 +193,43 @@ export function PageEditor({
     cardSyntaxRef.current = cardSyntax
     setCardSyntaxEnabledGetter(() => cardSyntaxRef.current)
   }, [cardSyntax])
+
+  useEffect(() => {
+    remnoteTypingRef.current = remnoteTyping
+    setRemnoteTypingEnabledGetter(() => remnoteTypingRef.current)
+  }, [remnoteTyping])
+
+  useEffect(() => {
+    const syncOverrides = () => {
+      const next = loadShortcutOverrides()
+      shortcutOverridesRef.current = next
+      setShortcutOverrides(next)
+    }
+    setShortcutOverridesGetter(() => shortcutOverridesRef.current)
+    window.addEventListener('mynota:shortcuts-changed', syncOverrides)
+    return () => window.removeEventListener('mynota:shortcuts-changed', syncOverrides)
+  }, [])
+
+  // Open shortcuts cheatsheet with bare `?` when not typing inside an editable field.
+  useEffect(() => {
+    const onQuestionKey = (e: KeyboardEvent) => {
+      if (e.key !== '?' || e.metaKey || e.ctrlKey || e.altKey) return
+      const target = e.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return
+      }
+      e.preventDefault()
+      setShortcutsOpen(true)
+    }
+    window.addEventListener('keydown', onQuestionKey)
+    return () => window.removeEventListener('keydown', onQuestionKey)
+  }, [])
 
   useEffect(() => {
     onJsonChangeRef.current = onJsonChange
@@ -188,6 +257,38 @@ export function PageEditor({
     setShortcutHandlers({
       onOpenShortcuts: () => setShortcutsOpen(true),
       onOpenFind: () => setFindOpen(true),
+      onOpenFormatBar: () => {
+        const ed = editorRef.current
+        if (!ed || ed.isDestroyed) return
+        try {
+          const coords = ed.view.coordsAtPos(ed.state.selection.from)
+          setFormatBarRect(new DOMRect(coords.left, coords.top, 0, coords.bottom - coords.top))
+        } catch {
+          setFormatBarRect(null)
+        }
+        setFormatBarOpen(true)
+      },
+      onOpenLink: () => {
+        const ed = editorRef.current
+        if (!ed || ed.isDestroyed) return
+        if (!ed.state.selection.empty) {
+          setOpenLinkSignal((n) => n + 1)
+        }
+      },
+      onInsertMathInline: () => {
+        const ed = editorRef.current
+        if (!ed || ed.isDestroyed) return
+        const { from, to } = ed.state.selection
+        const selected = ed.state.doc.textBetween(from, to, ' ').trim()
+        openMathNodeFromEditor(ed, 'mathInline', selected)
+      },
+      onInsertMathBlock: () => {
+        const ed = editorRef.current
+        if (!ed || ed.isDestroyed) return
+        const { from, to } = ed.state.selection
+        const selected = ed.state.doc.textBetween(from, to, ' ').trim()
+        openMathNodeFromEditor(ed, 'mathBlock', selected)
+      },
     })
     setSlashStickerOpener(() => setStickerOpen(true))
     setSlashSymbolOpener(() => setSymbolOpen(true))
@@ -250,8 +351,12 @@ export function PageEditor({
   )
 
   useEffect(() => {
+    editorRef.current = editor ?? null
     onEditorReady?.(editor ?? null)
-    return () => onEditorReady?.(null)
+    return () => {
+      editorRef.current = null
+      onEditorReady?.(null)
+    }
   }, [editor, onEditorReady])
 
   // Interleaved dual-stack undo across editor text and `ann` Y.Map annotations.
@@ -395,54 +500,29 @@ export function PageEditor({
     },
   })
 
+  useEffect(() => {
+    onRegisterActions?.({
+      openFind: () => setFindOpen(true),
+      openShortcuts: () => setShortcutsOpen(true),
+    })
+  }, [onRegisterActions])
+
   return (
     <div className="mynota-editor relative">
-      {/* Subtle utility actions — calm & uncluttered */}
-      <div className="mynota-editor-utility mynota-print-hide mb-2 flex items-center justify-end gap-1">
-        {focusedUid && (
+      {focusedUid && (
+        <div className="mynota-print-hide mb-2 flex items-center">
           <button
             type="button"
             onClick={() => setFocusedUid(null)}
-            className="me-auto inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-neo border border-[var(--nb-a,#121c1b22)] bg-[var(--nb-b,#f2ecdf)] px-2.5 text-xs font-bold text-[var(--nb-ink,#121c1b)] hover:bg-[var(--nb-hl,#fde68a)]"
+            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-neo border border-[var(--nb-a,#121c1b22)] bg-[var(--nb-b,#f2ecdf)] px-2.5 text-xs font-bold text-[var(--nb-ink,#121c1b)] hover:bg-[var(--nb-hl,#fde68a)]"
           >
             <Crosshair size={12} aria-hidden />
             <span className="max-w-44 truncate">
               {t('pages.editor.exitFocus', { block: focusedLabel || t('pages.slash.text') })}
             </span>
           </button>
-        )}
-        {canEdit && editorMeta?.hasTaskList && editor && (
-          <button
-            type="button"
-            onClick={() => moveDoneTodosToBottom(editor)}
-            title={t('pages.editor.moveDoneBottom')}
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-semibold text-[var(--nb-ink-muted,#5c6865)] hover:bg-[var(--nb-b,#f2ecdf)] hover:text-[var(--nb-ink,#121c1b)]"
-          >
-            <ArrowDownUp size={13} aria-hidden />
-            <span className="hidden sm:inline">{t('pages.editor.moveDoneBottom')}</span>
-          </button>
-        )}
-        {editor && (
-          <button
-            type="button"
-            onClick={() => setFindOpen((o) => !o)}
-            title={`${t('pages.find.label')} (Ctrl+F)`}
-            aria-label={t('pages.find.label')}
-            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-[var(--nb-ink-muted,#5c6865)] hover:bg-[var(--nb-b,#f2ecdf)] hover:text-[var(--nb-ink,#121c1b)]"
-          >
-            <Search size={14} aria-hidden />
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setShortcutsOpen(true)}
-          title={`${t('pages.shortcuts.title')} (Ctrl+/)`}
-          aria-label={t('pages.shortcuts.title')}
-          className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-[var(--nb-ink-muted,#5c6865)] hover:bg-[var(--nb-b,#f2ecdf)] hover:text-[var(--nb-ink,#121c1b)]"
-        >
-          <Keyboard size={14} aria-hidden />
-        </button>
-      </div>
+        </div>
+      )}
 
       {editor && (
         <FindBar
@@ -483,6 +563,8 @@ export function PageEditor({
                 type: node.type.name,
                 deco: (node.attrs?.deco as HeadingDeco | undefined) ?? 'none',
                 hrStyle: (node.attrs?.style as DividerStyle | undefined) ?? 'line',
+                align: (node.attrs?.align as TextAlignValue | null | undefined) ?? null,
+                blockAlign: (node.attrs?.blockAlign as BlockAlignValue | null | undefined) ?? null,
               })
             }}
           >
@@ -503,11 +585,11 @@ export function PageEditor({
                     aria-hidden
                     tabIndex={-1}
                     onClick={() => setHandleMenuOpen(false)}
-                    className="fixed inset-0 z-30 cursor-default"
+                    className="fixed inset-0 z-[var(--z-toolbar,30)] cursor-default"
                   />
                   <div
                     role="menu"
-                    className="absolute start-0 top-8 z-40 w-44 rounded-neo border-2 border-line bg-surface-overlay p-1 text-ink neo-shadow"
+                    className="absolute start-0 top-8 z-[var(--z-popover,40)] w-44 rounded-neo border-2 border-line bg-surface-overlay p-1 text-ink neo-shadow"
                   >
                     {hoveredBlock.uid && (
                       <button
@@ -606,6 +688,81 @@ export function PageEditor({
                         </div>
                       </div>
                     )}
+                    {(TEXT_ALIGN_NODE_TYPES as readonly string[]).includes(hoveredBlock.type) && (
+                      <div className="mt-1 border-t border-line-subtle pt-1">
+                        <div className="grid grid-cols-4 gap-0.5 px-1 pb-1">
+                          {(
+                            [
+                              { key: 'left', icon: AlignLeft, label: t('pages.format.alignLeft') },
+                              { key: 'center', icon: AlignCenter, label: t('pages.format.alignCenter') },
+                              { key: 'right', icon: AlignRight, label: t('pages.format.alignRight') },
+                              { key: 'justify', icon: AlignJustify, label: t('pages.format.alignJustify') },
+                            ] as const
+                          ).map(({ key, icon: Icon, label }) => {
+                            const logical = physicalToLogicalAlign(key, getActiveBlockDir(editor))
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                aria-label={label}
+                                title={label}
+                                onClick={() => {
+                                  const node = editor.state.doc.nodeAt(hoveredBlock.pos)
+                                  if (node) {
+                                    editor.view.dispatch(
+                                      editor.state.tr.setNodeMarkup(hoveredBlock.pos, undefined, {
+                                        ...node.attrs,
+                                        align: logical,
+                                      }),
+                                    )
+                                  }
+                                  setHandleMenuOpen(false)
+                                }}
+                                className={
+                                  hoveredBlock.align === logical
+                                    ? 'flex h-7 cursor-pointer items-center justify-center rounded bg-selected text-selected-ink'
+                                    : 'flex h-7 cursor-pointer items-center justify-center rounded hover:bg-paper-sunken'
+                                }
+                              >
+                                <Icon size={13} aria-hidden />
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {(BLOCK_ALIGN_NODE_TYPES as readonly string[]).includes(hoveredBlock.type) && (
+                      <div className="mt-1 border-t border-line-subtle pt-1">
+                        <div className="grid grid-cols-4 gap-0.5 px-1 pb-1">
+                          {(['start', 'center', 'end', 'full'] as const).map((ba) => (
+                            <button
+                              key={ba}
+                              type="button"
+                              onClick={() => {
+                                const node = editor.state.doc.nodeAt(hoveredBlock.pos)
+                                if (node) {
+                                  editor.view.dispatch(
+                                    editor.state.tr.setNodeMarkup(hoveredBlock.pos, undefined, {
+                                      ...node.attrs,
+                                      blockAlign: ba === hoveredBlock.blockAlign ? null : ba,
+                                    }),
+                                  )
+                                }
+                                setHandleMenuOpen(false)
+                              }}
+                              className={
+                                hoveredBlock.blockAlign === ba
+                                  ? 'h-7 cursor-pointer rounded bg-selected text-[10px] font-bold text-selected-ink capitalize'
+                                  : 'h-7 cursor-pointer rounded text-[10px] font-semibold capitalize hover:bg-paper-sunken'
+                              }
+                            >
+                              {ba}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </>
               )}
@@ -614,6 +771,8 @@ export function PageEditor({
 
           <SelectionToolbar
             editor={editor}
+            overrides={shortcutOverrides}
+            openLinkSignal={openLinkSignal}
             onSendToMap={onSendSelectionToMap}
             onOpenAiTools={onOpenAiTools}
           />
@@ -626,7 +785,33 @@ export function PageEditor({
       {canEdit && editor && <TableToolbar editor={editor} />}
       <EditorContent editor={editor} />
       <SuggestionPopover />
-      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <ShortcutsDialog
+        open={shortcutsOpen}
+        overrides={shortcutOverrides}
+        onClose={() => setShortcutsOpen(false)}
+      />
+      <FormatCommandBar
+        open={formatBarOpen}
+        editor={editor}
+        anchorRect={formatBarRect}
+        overrides={shortcutOverrides}
+        context={{
+          openFind: () => setFindOpen(true),
+          openShortcuts: () => setShortcutsOpen(true),
+          openLink: () => setOpenLinkSignal((n) => n + 1),
+          insertMathInline: () => {
+            if (!editor || editor.isDestroyed) return
+            const { from, to } = editor.state.selection
+            openMathNodeFromEditor(editor, 'mathInline', editor.state.doc.textBetween(from, to, ' ').trim())
+          },
+          insertMathBlock: () => {
+            if (!editor || editor.isDestroyed) return
+            const { from, to } = editor.state.selection
+            openMathNodeFromEditor(editor, 'mathBlock', editor.state.doc.textBetween(from, to, ' ').trim())
+          },
+        }}
+        onClose={() => setFormatBarOpen(false)}
+      />
       {editor && <MathEditorPopover editor={editor} />}
       {editor && (
         <SymbolPalette

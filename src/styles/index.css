@@ -99,7 +99,58 @@
   --ink-orange: #b45309;
   --ink-grey: #525c5a;
 
+  /* Z-index layering scale (shared across Pages, toolbars, popovers, dialogs, toasts). */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-panel: 20;
+  --z-toolbar: 30;
+  --z-popover: 40;
+  --z-dialog: 50;
+  --z-toast: 60;
+
   color-scheme: light;
+}
+
+.mynota-portal-popover {
+  position: fixed;
+}
+
+/* Slim rounded scrollbars across Pages */
+.mynota-pages-scroll,
+.mynota-nb-desk,
+.mynota-pages-shell * {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ink-faint) 42%, transparent) transparent;
+}
+.mynota-pages-scroll::-webkit-scrollbar,
+.mynota-nb-desk::-webkit-scrollbar,
+.mynota-pages-shell *::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.mynota-pages-scroll::-webkit-scrollbar-track,
+.mynota-nb-desk::-webkit-scrollbar-track,
+.mynota-pages-shell *::-webkit-scrollbar-track {
+  background: transparent;
+}
+.mynota-pages-scroll::-webkit-scrollbar-thumb,
+.mynota-nb-desk::-webkit-scrollbar-thumb,
+.mynota-pages-shell *::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--ink-faint) 38%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.mynota-pages-scroll::-webkit-scrollbar-thumb:hover,
+.mynota-nb-desk::-webkit-scrollbar-thumb:hover,
+.mynota-pages-shell *::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--ink-muted) 60%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mynota-pages-shell * {
+    scroll-behavior: auto !important;
+  }
 }
 
 /*

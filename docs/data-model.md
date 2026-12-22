@@ -154,3 +154,10 @@ As built in Phase 7.1 (`20261101090000_admin.sql`): `audit_log` (also `details` 
 - `card_progress`, `review_logs`: only the user themself (and only for maps they can open); review logs are never changed, and only deleted by undo within an hour (`20261031130000_review_undo.sql`).
 - Admin tables and admin reads: role = `admin` verified in the database.
 - Every admin read of map content writes an `audit_log` row.
+
+
+### Pages Soft Delete & Density Settings (`20261223090000_pages_soft_delete.sql`)
+
+- **`pages.deleted_at`** (`timestamptz default null`): nullable soft-delete timestamp for 30-day Trash retention with partial indexes `pages_map_active_idx` and `pages_map_deleted_idx`. Active tree queries filter `deleted_at IS NULL`; clients gracefully fall back to legacy column lists when running against an unmigrated database.
+- **`public.purge_expired_deleted_pages(p_map uuid)`**: removes pages whose `deleted_at` is older than 30 days.
+- **`pages.settings` additions**: `width: 'full'` (new default, `'fluid'` still accepted), `density: 'compact' | 'normal' | 'relaxed'` (default `'normal'`), and optional legacy `lineStep` (20–56 px) preserved until the user picks a density preset.
