@@ -495,9 +495,54 @@
 
 .mynota-sheet-paper {
   position: relative;
-  min-height: max(100%, 2246px);
+  /* The paper is as tall as the text plus room to scroll past its end: it never "ends". */
+  min-height: 100vh;
+  padding-block-end: 40vh;
   background-color: var(--nb-paper);
   border-radius: 9px;
+}
+
+/* No bottom edge in either writing mode: the paper runs off the screen. */
+.mynota-nb-container[data-page-mode] > .mynota-page-sheet {
+  border-block-end: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+.mynota-nb-container[data-page-mode] .mynota-sheet-paper {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+.mynota-nb-container[data-page-mode='continuous'] .mynota-sheet-border-layer {
+  border-block-end: 0;
+  inset-block-end: 0;
+}
+
+/* Sheets mode: A4 guides. An overlay only; text and blocks may cross a guide. */
+.mynota-sheet-guides {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: calc(var(--z-base, 0) + 1);
+}
+.mynota-sheet-guide {
+  position: absolute;
+  inset-inline: 0;
+  border-block-start: 1.5px dashed color-mix(in srgb, var(--nb-ink) 30%, transparent);
+}
+.mynota-sheet-guide-label {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 6px;
+  color: color-mix(in srgb, var(--nb-ink) 62%, var(--nb-paper));
+  font-family: 'Space Mono', ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  writing-mode: vertical-rl;
+}
+.mynota-sheet-guide-label:lang(ar) {
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
 }
 
 .mynota-sheet-paper[data-nb-paper='blank'] {
@@ -1736,7 +1781,25 @@
 
 @media print {
   @page {
+    size: A4;
     margin: 12mm;
+  }
+  /* Both writing modes flow onto A4: no scroll room, no screen zoom, no guides. */
+  .mynota-sheet-paper {
+    min-height: 0 !important;
+    padding-block-end: 0 !important;
+  }
+  .mynota-sheet-inner,
+  .mynota-prosemirror {
+    min-height: 0 !important;
+  }
+  .mynota-page-sheet {
+    --zoom: 1 !important;
+  }
+  .mynota-image-block,
+  .mynota-chart-block,
+  .mynota-toggle > summary {
+    break-inside: avoid;
   }
   body {
     background: #ffffff !important;

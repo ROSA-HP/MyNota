@@ -2016,6 +2016,18 @@ export const ar: Messages = {
     declined: 'رُفضت الدعوة',
   },
   pages: {
+    mode: {
+      title: 'وضع الصفحة',
+      pageLabel: 'صفحة {{n}}',
+      sheets: 'أوراق',
+      sheetsHint: 'خطوط A4 توضّح نهاية كل صفحة',
+      continuous: 'متصل',
+      continuousHint: 'ورقة واحدة لا تنتهي',
+      board: 'لوحة',
+      boardHint: 'ضع النصوص والصور والأسهم في أي مكان',
+      addTextBoxes: 'إضافة مربعات نص',
+      addTextBoxesHint: 'يحوّل هذا الرسم إلى لوحة، ويبقى رسمك في مكانه.',
+    },
     untitled: 'بلا عنوان',
     copySuffix: '(نسخة)',
     titleLabel: 'عنوان الصفحة',
