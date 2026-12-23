@@ -184,6 +184,8 @@ describe('pages RLS & hierarchy', () => {
         )
       ).rows[0].id
 
+      // A failed statement ends the transaction, so each one gets a savepoint.
+      await db.query('savepoint s')
       expect(
         await errorCode(
           db.query(
@@ -193,12 +195,14 @@ describe('pages RLS & hierarchy', () => {
         ),
       ).toBe('23514')
 
+      await db.query('rollback to savepoint s')
       expect(
         await errorCode(
           db.query(`update public.pages set parent_id = $1 where id = $2`, [f2, folderId]),
         ),
       ).toBe('23514')
 
+      await db.query('rollback to savepoint s')
       await db.query(`delete from public.pages where id = $1`, [f2])
     })
   })
@@ -218,16 +222,14 @@ describe('pages topic & sharing', () => {
     expect(payload.pages).toHaveLength(2)
     expect(payload.pages.map((p) => p.title)).toEqual(['Week 1', 'Membranes'])
 
-    const copyRes = await asUser(stranger, (db) =>
-      db.query(`select public.copy_map(null, $1) as id`, [token]),
-    )
-    const copiedMapId = copyRes.rows[0].id as string
-    const copiedPages = await asUser(stranger, (db) =>
-      db.query(
+    // One transaction: asUser() rolls back at the end, copy included.
+    const copiedPages = await asUser(stranger, async (db) => {
+      const copyRes = await db.query(`select public.copy_map(null, $1) as id`, [token])
+      return db.query(
         `select id, parent_id, kind, title, body_text from public.pages where map_id = $1 order by kind desc`,
-        [copiedMapId],
-      ),
-    )
+        [copyRes.rows[0].id],
+      )
+    })
     expect(copiedPages.rowCount).toBe(2)
     const copiedFolder = copiedPages.rows.find((p) => p.kind === 'folder')
     const copiedPage = copiedPages.rows.find((p) => p.kind === 'page')

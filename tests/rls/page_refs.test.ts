@@ -61,6 +61,13 @@ describe('page_refs RLS and page_backlinks()', () => {
       )
     })
 
+    // asUser() rolls back at the end, so the row the viewer reads is saved here.
+    await admin(
+      `insert into public.page_refs (map_id, page_id, target_kind, target_id, target_uid)
+       values ($1, $2, 'page', $3, '')`,
+      [mapId, pageB, pageA],
+    )
+
     await asUser(viewer, async (c) => {
       const bl = await c.query<{ page_id: string }>(
         `select page_id from public.page_backlinks($1, 'page', $2, '')`,
