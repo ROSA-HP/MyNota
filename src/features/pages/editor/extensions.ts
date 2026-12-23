@@ -1,3 +1,5 @@
+import { Extension } from '@tiptap/core'
+import { Plugin } from '@tiptap/pm/state'
 import { ReactNodeViewRenderer, getSchema, type Extensions } from '@tiptap/react'
 import CharacterCount from '@tiptap/extension-character-count'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
@@ -111,11 +113,17 @@ const CustomCodeBlock = CodeBlockLowlight.extend({
   },
 })
 
-export function createBasePageExtensions(opts?: { withNodeViews?: boolean }): Extensions {
+export function createBasePageExtensions(opts?: {
+  withNodeViews?: boolean
+  /** A view of someone's text that must never write to the shared document by itself. */
+  passive?: boolean
+}): Extensions {
   const withViews = opts?.withNodeViews ?? true
+  const passive = opts?.passive ?? false
   return [
     StarterKit.configure({
       undoRedo: false,
+      ...(passive ? { trailingNode: false as const } : {}),
       heading: false,
       paragraph: {
         HTMLAttributes: { dir: 'auto' },
@@ -216,12 +224,42 @@ export function createBasePageExtensions(opts?: { withNodeViews?: boolean }): Ex
       types: BLOCK_TYPES,
       generateID: () => crypto.randomUUID(),
       filterTransaction: (tr) => !isChangeOrigin(tr),
+      updateDocument: !passive,
     }),
   ]
 }
 
 export function getPageSchema() {
   return getSchema(createBasePageExtensions({ withNodeViews: false }))
+}
+
+/** A live, read-only view of one card: follows the shared text, writes nothing. */
+export function createCardViewExtensions(fragment: Y.XmlFragment): Extensions {
+  return [
+    ...createBasePageExtensions({ passive: true }),
+    CardSyntaxExtension,
+    Collaboration.configure({ fragment }),
+  ]
+}
+
+/** Refuses edits that would push a text card past its limit; deleting always works. */
+function charLimitExtension(limit: number, onLimit?: () => void): Extension {
+  return Extension.create({
+    name: 'cardCharLimit',
+    addProseMirrorPlugins() {
+      return [
+        new Plugin({
+          filterTransaction: (tr) => {
+            if (!tr.docChanged || isChangeOrigin(tr)) return true
+            const next = tr.doc.textContent.length
+            if (next <= limit || next <= tr.before.textContent.length) return true
+            onLimit?.()
+            return false
+          },
+        }),
+      ]
+    },
+  })
 }
 
 let tocCallbacks: {
@@ -262,6 +300,8 @@ export function createPageEditorExtensions(options: {
   isRemnoteTypingEnabled?: () => boolean
   onOpenEmojiPicker?: () => void
   onOpenRefPicker?: () => void
+  charLimit?: number
+  onCharLimit?: () => void
 }): Extensions {
   const extensions = createBasePageExtensions({ withNodeViews: true })
 
@@ -302,6 +342,7 @@ export function createPageEditorExtensions(options: {
     }),
   )
 
+  if (options.charLimit) extensions.push(charLimitExtension(options.charLimit, options.onCharLimit))
   if (options.fragment) {
     extensions.push(
       Collaboration.configure({
