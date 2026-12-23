@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import type { Editor } from '@tiptap/core'
 import { useTranslation } from 'react-i18next'
 import type * as Y from 'yjs'
@@ -42,6 +43,33 @@ export function getAnnotationBridge(): AnnotationBridge | null {
   return activeBridge
 }
 
+export interface AnnotationBoard {
+  itemRects: ReadonlyMap<string, RectBox>
+  /** The card that holds a block, for blocks whose card is not drawn right now. */
+  cardOfBlock: (uid: string) => string | undefined
+  viewCentre: () => { x: number; y: number }
+  /** Toolbars live outside the zoomed board. */
+  chrome: HTMLElement | null
+}
+
+/** Rect of an anchor: the block itself, or the card around it when the block is not on screen. */
+function rectOf(
+  anchor: AnnotationAnchor | undefined,
+  blocks: ReadonlyMap<string, RectBox>,
+  board: AnnotationBoard | undefined,
+): RectBox | undefined {
+  if (!anchor?.uid) return undefined
+  if (anchor.kind === 'card') return board?.itemRects.get(anchor.uid)
+  const block = blocks.get(anchor.uid)
+  if (block || !board) return block
+  const card = board.cardOfBlock(anchor.uid)
+  return card ? board.itemRects.get(card) : undefined
+}
+
+function isAttached(anchor: AnnotationAnchor | undefined): boolean {
+  return Boolean(anchor?.uid) && (anchor?.kind === 'block' || anchor?.kind === 'card')
+}
+
 interface AnnotationOverlayProps {
   doc: Y.Doc | null
   editor: Editor | null
@@ -50,6 +78,8 @@ interface AnnotationOverlayProps {
   zoom?: number
   /** The overlay already sits inside a scaled container (Board), so it must not scale itself. */
   insideScaled?: boolean
+  /** Board only: where cards are, how to find a block's card, and where new items go. */
+  board?: AnnotationBoard
   penOverlayActive?: boolean
   penTool?: StrokeTool
   penColor?: string
@@ -98,6 +128,7 @@ export function AnnotationOverlay({
   sheetRef,
   zoom = 100,
   insideScaled = false,
+  board,
   penOverlayActive = false,
   penTool = 'pen',
   penColor = 'palette',
@@ -169,23 +200,36 @@ export function AnnotationOverlay({
     }
   }, [sheetRef, editor])
 
+  const zoomRef = useRef(zoomScale)
+  useEffect(() => {
+    zoomRef.current = zoomScale
+  }, [zoomScale])
+  // On a board the measured positions do not depend on the zoom, so zooming needs no new measuring.
+  const measureKey = insideScaled ? 1 : zoomScale
+  const itemRects = board?.itemRects
+
   const [blockRects, setBlockRects] = useState<Map<string, RectBox>>(() => new Map())
 
   useEffect(() => {
     void rectsTick
+    void measureKey
+    void itemRects
     const sheet = sheetRef.current
     const map = new Map<string, RectBox>()
-    if (sheet) {
+    const needed = new Set<string>()
+    for (const it of items)
+      for (const a of [it.from, it.to, it.anchor]) if (a?.uid && a.kind !== 'card') needed.add(a.uid)
+    if (sheet && needed.size) {
       const nodes = sheet.querySelectorAll<HTMLElement>('[data-uid], [data-id], [uid]')
       nodes.forEach((el) => {
         const uid = el.getAttribute('data-uid') || el.getAttribute('data-id') || el.getAttribute('uid')
-        if (uid && !map.has(uid)) {
-          map.set(uid, getRelativeRect(el, sheet, zoomScale))
+        if (uid && needed.has(uid) && !map.has(uid)) {
+          map.set(uid, getRelativeRect(el, sheet, zoomRef.current))
         }
       })
     }
     setBlockRects(map)
-  }, [sheetRef, rectsTick, zoomScale])
+  }, [sheetRef, rectsTick, measureKey, items, itemRects])
 
   // Track orphans (annotations whose anchored block UID no longer exists in DOM).
   useEffect(() => {
@@ -196,15 +240,15 @@ export function AnnotationOverlay({
     const missing: string[] = []
     for (const it of items) {
       if (it.type === 'arrow') {
-        const fOk = !it.from?.uid || blockRects.has(it.from.uid)
-        const tOk = !it.to?.uid || blockRects.has(it.to.uid)
+        const fOk = !it.from?.uid || rectOf(it.from, blockRects, board)
+        const tOk = !it.to?.uid || rectOf(it.to, blockRects, board)
         if (!fOk || !tOk) missing.push(it.id)
-      } else if (it.anchor?.kind === 'block' && it.anchor.uid && !blockRects.has(it.anchor.uid)) {
+      } else if (isAttached(it.anchor) && !rectOf(it.anchor, blockRects, board)) {
         missing.push(it.id)
       }
     }
     setOrphanIds(missing)
-  }, [items, blockRects, setOrphanIds])
+  }, [items, blockRects, board, setOrphanIds])
 
   const updateItem = useCallback(
     (id: string, patch: Partial<AnnotationItem>) => {
@@ -229,9 +273,10 @@ export function AnnotationOverlay({
     (partial: Omit<AnnotationItem, 'id' | 'z' | 'createdAt' | 'updatedAt' | 'locked' | 'size' | 'rotation' | 'width'> & Partial<AnnotationItem>) => {
       if (!doc || !canEdit) return
       const sheet = sheetRef.current
-      const centerX = sheet ? (sheet.clientWidth / zoomScale) * 0.55 : 220
-      const centerY = sheet ? Math.min(260, (sheet.clientHeight / zoomScale) * 0.35) : 140
-      const nearest = sheet ? findNearestBlockUid(sheet, centerX, centerY, zoomScale) : null
+      const centre = board?.viewCentre()
+      const centerX = centre ? centre.x : sheet ? (sheet.clientWidth / zoomScale) * 0.55 : 220
+      const centerY = centre ? centre.y : sheet ? Math.min(260, (sheet.clientHeight / zoomScale) * 0.35) : 140
+      const nearest = sheet && !board ? findNearestBlockUid(sheet, centerX, centerY, zoomScale) : null
       const anchor: AnnotationAnchor = partial.anchor ?? (nearest
         ? { kind: 'block', uid: nearest.uid, side: 'auto', dx: centerX - nearest.rect.x, dy: centerY - nearest.rect.y }
         : { kind: 'point', side: 'auto', dx: 0, dy: 0, x: centerX, y: centerY })
@@ -251,7 +296,7 @@ export function AnnotationOverlay({
       upsertAnnotation(doc, item)
       setSelectedId(item.id)
     },
-    [doc, canEdit, items, sheetRef, zoomScale, setSelectedId],
+    [doc, canEdit, items, sheetRef, zoomScale, setSelectedId, board],
   )
 
   const addInkOverlayStroke = useCallback(
@@ -301,7 +346,7 @@ export function AnnotationOverlay({
       for (let i = items.length - 1; i >= 0; i--) {
         const it = items[i]
         if (!it || it.type !== 'ink' || !it.stroke) continue
-        const originRect = it.anchor?.uid ? blockRects.get(it.anchor.uid) : undefined
+        const originRect = rectOf(it.anchor, blockRects, board)
         const ox = originRect ? originRect.x : (it.anchor?.x ?? 0)
         const oy = originRect ? originRect.y : (it.anchor?.y ?? 0)
         const rendered = getCachedStrokeRender(it.stroke)
@@ -312,7 +357,7 @@ export function AnnotationOverlay({
         }
       }
     },
-    [doc, canEdit, items, blockRects],
+    [doc, canEdit, items, blockRects, board],
   )
 
   // Register bridge for SelectionToolbar, SlashMenu, StickerPicker, and PagesView.
@@ -374,10 +419,16 @@ export function AnnotationOverlay({
     const sheet = sheetRef.current
     if (!sheet || !canEdit || (!reattachId && tool !== 'arrow')) return
     const onClick = (e: MouseEvent) => {
-      const target = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-uid], [data-id], [uid]')
-      if (!target) return
-      const uid = target.getAttribute('data-uid') || target.getAttribute('data-id') || target.getAttribute('uid')
+      const hit = e.target as HTMLElement | null
+      const block = hit?.closest<HTMLElement>('[data-uid], [data-id], [uid]')
+      const card = board ? hit?.closest<HTMLElement>('[data-board-item]') : null
+      // On a board a click means the whole card; Alt picks the line inside it.
+      const useCard = Boolean(card) && !(e.altKey && block)
+      const uid = useCard
+        ? card?.getAttribute('data-board-item')
+        : block?.getAttribute('data-uid') || block?.getAttribute('data-id') || block?.getAttribute('uid')
       if (!uid) return
+      const picked: AnnotationAnchor = { kind: useCard ? 'card' : 'block', uid, side: 'auto', dx: 0, dy: 0 }
       e.preventDefault()
       e.stopPropagation()
 
@@ -385,9 +436,9 @@ export function AnnotationOverlay({
         const item = items.find((i) => i.id === reattachId)
         if (item) {
           if (item.type === 'arrow') {
-            upsertAnnotation(doc, { ...item, to: { kind: 'block', uid, side: 'auto', dx: 0, dy: 0 } })
+            upsertAnnotation(doc, { ...item, to: picked })
           } else {
-            upsertAnnotation(doc, { ...item, anchor: { kind: 'block', uid, side: 'auto', dx: 24, dy: 12 } })
+            upsertAnnotation(doc, { ...item, anchor: { ...picked, dx: 24, dy: 12 } })
           }
         }
         setReattachId(null)
@@ -396,7 +447,9 @@ export function AnnotationOverlay({
 
       if (tool === 'arrow') {
         if (!pendingFrom) {
-          setPendingFrom({ kind: 'block', uid, side: 'auto', dx: 0, dy: 0 })
+          setPendingFrom(picked)
+        } else if (pendingFrom.kind === picked.kind && pendingFrom.uid === uid) {
+          return
         } else if (doc) {
           const now = Date.now()
           const id = crypto.randomUUID()
@@ -410,7 +463,7 @@ export function AnnotationOverlay({
             rotation: 0,
             width: 180,
             from: pendingFrom,
-            to: { kind: 'block', uid, side: 'auto', dx: 0, dy: 0 },
+            to: picked,
             style: DEFAULT_ARROW_STYLE,
             createdAt: now,
             updatedAt: now,
@@ -423,10 +476,10 @@ export function AnnotationOverlay({
     }
     sheet.addEventListener('click', onClick, true)
     return () => sheet.removeEventListener('click', onClick, true)
-  }, [sheetRef, canEdit, tool, reattachId, pendingFrom, doc, items, setTool, setReattachId, setSelectedId])
+  }, [sheetRef, canEdit, tool, reattachId, pendingFrom, doc, items, setTool, setReattachId, setSelectedId, board])
 
   const selectedItem = items.find((i) => i.id === selectedId) ?? null
-  const isDrawingOverlay = canEdit && (penOverlayActive || tool === 'pen')
+  const isDrawingOverlay = canEdit && !board && (penOverlayActive || tool === 'pen')
 
   const getLocalPt = (e: React.PointerEvent<HTMLDivElement>): StrokePoint => {
     const base = sheetRef.current?.getBoundingClientRect()
@@ -486,6 +539,7 @@ export function AnnotationOverlay({
   const draftPath =
     draftPoints.length > 1 ? buildStrokeOutlinePath(draftPoints, penTool, penSize, false) : ''
   const draftStyle = styleForTool(penTool, penColor, penSize)
+  const inChrome = (node: ReactNode) => (board?.chrome ? createPortal(node, board.chrome) : node)
 
   return (
     <div
@@ -511,7 +565,7 @@ export function AnnotationOverlay({
       aria-label={t('pages.ann.layerLabel')}
     >
       {/* Inline hint banner when connecting an arrow or re-attaching an orphan */}
-      {(tool === 'arrow' || reattachId) && canEdit && (
+      {(tool === 'arrow' || reattachId) && canEdit && inChrome(
         <div className="mynota-print-hide pointer-events-auto sticky top-2 z-[var(--z-toolbar,30)] mx-auto mt-2 flex w-fit items-center gap-2 rounded-full border-2 border-line bg-surface-overlay px-3 py-1 text-xs font-bold text-ink neo-shadow">
           <span>
             {reattachId
@@ -519,6 +573,7 @@ export function AnnotationOverlay({
               : pendingFrom
                 ? t('pages.ann.pickTarget')
                 : t('pages.ann.pickSource')}
+            {board && ` ${t('pages.board.arrowHint')}`}
           </span>
           <button
             type="button"
@@ -531,7 +586,7 @@ export function AnnotationOverlay({
           >
             {t('common.cancel')}
           </button>
-        </div>
+        </div>,
       )}
 
       {/* SVG Layer: connector arrows + anchored freehand ink overlay strokes */}
@@ -553,8 +608,8 @@ export function AnnotationOverlay({
 
         {items.map((it) => {
           if (it.type === 'arrow') {
-            const fromRect = it.from?.uid ? blockRects.get(it.from.uid) : undefined
-            const toRect = it.to?.uid ? blockRects.get(it.to.uid) : undefined
+            const fromRect = rectOf(it.from, blockRects, board)
+            const toRect = rectOf(it.to, blockRects, board)
             if (!fromRect || !toRect) return null
             const sides = bestAnchorSides(fromRect, toRect)
             const fSide: AnchorSide = it.from?.side && it.from.side !== 'auto' ? it.from.side : sides.from
@@ -614,8 +669,8 @@ export function AnnotationOverlay({
           }
 
           if (it.type === 'ink' && it.stroke) {
-            const originRect = it.anchor?.uid ? blockRects.get(it.anchor.uid) : undefined
-            if (it.anchor?.kind === 'block' && it.anchor.uid && !originRect) return null
+            const originRect = rectOf(it.anchor, blockRects, board)
+            if (isAttached(it.anchor) && !originRect) return null
             const ox = originRect ? originRect.x : (it.anchor?.x ?? 0)
             const oy = originRect ? originRect.y : (it.anchor?.y ?? 0)
             const rendered = getCachedStrokeRender(it.stroke)
@@ -673,8 +728,8 @@ export function AnnotationOverlay({
       <div className="mynota-ann-html pointer-events-none absolute inset-0 overflow-visible">
         {items.map((it) => {
           if (it.type === 'arrow' || it.type === 'ink') return null
-          const originRect = it.anchor?.uid ? blockRects.get(it.anchor.uid) : undefined
-          if (it.anchor?.kind === 'block' && it.anchor.uid && !originRect) return null
+          const originRect = rectOf(it.anchor, blockRects, board)
+          if (isAttached(it.anchor) && !originRect) return null
           const left = originRect ? originRect.x + (it.anchor?.dx ?? 0) : (it.anchor?.x ?? 120)
           const top = originRect ? originRect.y + (it.anchor?.dy ?? 0) : (it.anchor?.y ?? 120)
           const isSel = selectedId === it.id
@@ -690,8 +745,8 @@ export function AnnotationOverlay({
               id: it.id,
               startX: e.clientX,
               startY: e.clientY,
-              origDx: it.anchor?.kind === 'block' ? (it.anchor.dx ?? 0) : (it.anchor?.x ?? 0),
-              origDy: it.anchor?.kind === 'block' ? (it.anchor.dy ?? 0) : (it.anchor?.y ?? 0),
+              origDx: isAttached(it.anchor) ? (it.anchor?.dx ?? 0) : (it.anchor?.x ?? 0),
+              origDy: isAttached(it.anchor) ? (it.anchor?.dy ?? 0) : (it.anchor?.y ?? 0),
             }
             e.currentTarget.setPointerCapture(e.pointerId)
           }
@@ -700,7 +755,7 @@ export function AnnotationOverlay({
             if (!d || d.id !== it.id) return
             const dx = d.origDx + (e.clientX - d.startX) / zoomScale
             const dy = d.origDy + (e.clientY - d.startY) / zoomScale
-            if (it.anchor?.kind === 'block') {
+            if (it.anchor && isAttached(it.anchor)) {
               updateItem(it.id, { anchor: { ...it.anchor, dx, dy } })
             } else {
               updateItem(it.id, {
@@ -826,7 +881,7 @@ export function AnnotationOverlay({
       )}
 
       {/* Selected item toolbar */}
-      {canEdit && selectedItem && !isDrawingOverlay && (
+      {canEdit && selectedItem && !isDrawingOverlay && inChrome(
         <div className="mynota-print-hide pointer-events-auto sticky bottom-3 z-[var(--z-popover,40)] mx-auto w-fit">
           <AnnotationToolbar
             item={selectedItem}
@@ -849,7 +904,7 @@ export function AnnotationOverlay({
             onBringForward={() => updateItem(selectedItem.id, { z: nextAnnotationZ(items) })}
             onSendBack={() => updateItem(selectedItem.id, { z: Math.max(0, selectedItem.z - 1) })}
           />
-        </div>
+        </div>,
       )}
     </div>
   )
