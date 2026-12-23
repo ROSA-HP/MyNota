@@ -2,6 +2,7 @@ import type { Schema } from '@tiptap/pm/model'
 import { prosemirrorJSONToYXmlFragment, yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap'
 import * as Y from 'yjs'
 import type { PageJsonContent, PageRow, PageSettings } from '@/lib/database.types'
+import { seedBoardFromJson } from '../board/boardSnapshot'
 import { EMPTY_PAGE_DOC } from '../types'
 
 export const PAGE_CONTENT_FRAGMENT = 'content'
@@ -101,7 +102,7 @@ export function pageDocToJson(doc: Y.Doc): PageJsonContent {
 export function seedPageDocFromRow(
   doc: Y.Doc,
   schema: Schema,
-  row: Pick<PageRow, 'id' | 'title' | 'icon' | 'settings' | 'content_json'>,
+  row: Pick<PageRow, 'id' | 'title' | 'icon' | 'settings' | 'content_json' | 'board_json'>,
 ): void {
   const tmp = new Y.Doc({ gc: false })
   tmp.clientID = pageSeedClientId(row.id)
@@ -115,6 +116,7 @@ export function seedPageDocFromRow(
       prosemirrorJSONToYXmlFragment(schema, row.content_json, fragment)
     }
   })
+  if (row.board_json) seedBoardFromJson(tmp, schema, row.board_json)
   Y.applyUpdate(doc, Y.encodeStateAsUpdate(tmp), PAGE_SEED)
   tmp.destroy()
 }

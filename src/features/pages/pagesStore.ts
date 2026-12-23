@@ -27,6 +27,8 @@ import {
   extractBodyText,
   extractOutline,
   extractPageRefs,
+  pageRowDoc,
+  wholePageDoc,
   snapshotFingerprint,
   type ExtractedRef,
 } from './snapshot'
@@ -229,11 +231,16 @@ interface PagesStoreState {
   loadTrash: () => Promise<void>
 
   scheduleSnapshot: (
-    input: { id: string; title: string; contentJson: PageRow['content_json'] },
+    input: {
+      id: string
+      title: string
+      contentJson: PageRow['content_json']
+      boardJson?: PageRow['board_json']
+    },
     onSaved?: () => void,
   ) => void
   flushSnapshot: () => Promise<void>
-  seedFingerprint: (row: Pick<PageRow, 'id' | 'title' | 'outline' | 'body_text' | 'content_json' | 'word_count'>) => void
+  seedFingerprint: (row: Pick<PageRow, 'id' | 'title' | 'outline' | 'body_text' | 'content_json' | 'board_json' | 'word_count'>) => void
   setSaveState: (state: PageSaveState) => void
 }
 
@@ -296,10 +303,11 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
             outline: r.outline,
             body_text: r.body_text,
             content_json: r.content_json,
+            ...(r.board_json ? { board_json: r.board_json } : {}),
             word_count: r.word_count,
           }),
         )
-        lastSavedRefs.set(r.id, extractPageRefs(r.content_json))
+        lastSavedRefs.set(r.id, extractPageRefs(pageRowDoc(r)))
       }
       set({ status: 'ready', fromCache: false, pages: byId(rows) })
     } catch {
@@ -801,7 +809,9 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
       lastSavedFingerprints.set(snap.id, fp)
       const mapId = get().mapId
       if (mapId) {
-        const nextRefs = extractPageRefs(snap.content_json)
+        const nextRefs = extractPageRefs(
+          wholePageDoc(snap.content_json, snap.board_json ?? get().pages[snap.id]?.board_json),
+        )
         const prevRefs = lastSavedRefs.get(snap.id) ?? []
         const { toAdd, toRemove } = diffPageRefs(prevRefs, nextRefs)
         if (toAdd.length > 0 || toRemove.length > 0) {
@@ -822,6 +832,7 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
           outline: snap.outline,
           body_text: snap.body_text,
           content_json: snap.content_json,
+          ...(snap.board_json !== undefined ? { board_json: snap.board_json } : {}),
           word_count: snap.word_count,
           updated_at: new Date().toISOString(),
         }
@@ -849,10 +860,11 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
         outline: row.outline,
         body_text: row.body_text,
         content_json: row.content_json,
+        ...(row.board_json ? { board_json: row.board_json } : {}),
         word_count: row.word_count,
       }),
     )
-    lastSavedRefs.set(row.id, extractPageRefs(row.content_json))
+    lastSavedRefs.set(row.id, extractPageRefs(pageRowDoc(row)))
   },
 
   setSaveState: (saveState) => set({ saveState }),

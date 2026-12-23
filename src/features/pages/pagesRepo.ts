@@ -4,40 +4,55 @@ import { supabase } from '@/lib/supabase'
 import { MAX_CACHED_PAGES, touchPageCacheLru } from './pageCacheLru'
 import type { PageSnapshotPayload } from './types'
 
-export const PAGE_COLUMNS =
-  'id, map_id, parent_id, sort_order, kind, title, icon, settings, outline, body_text, content_json, word_count, created_by, updated_by, created_at, updated_at, deleted_at'
-
 const PAGE_COLUMNS_LEGACY =
   'id, map_id, parent_id, sort_order, kind, title, icon, settings, outline, body_text, content_json, word_count, created_by, updated_by, created_at, updated_at'
 
+export const PAGE_COLUMNS = `${PAGE_COLUMNS_LEGACY}, deleted_at, board_json`
+
+/** Columns this database does not have yet (its newest migrations are not applied). */
+const missing = { deletedAt: false, boardJson: false }
+
+function pageColumns(): string {
+  return [
+    PAGE_COLUMNS_LEGACY,
+    ...(missing.deletedAt ? [] : ['deleted_at']),
+    ...(missing.boardJson ? [] : ['board_json']),
+  ].join(', ')
+}
+
+function errorText(err: unknown): { code: string; message: string } {
+  const e = (err ?? {}) as { code?: string; message?: string }
+  return { code: e.code ?? '', message: typeof e.message === 'string' ? e.message : '' }
+}
+
 function isMissingDeletedAtError(err: unknown): boolean {
-  if (!err || typeof err !== 'object') return false
-  const e = err as { code?: string; message?: string }
-  return e.code === '42703' || (typeof e.message === 'string' && e.message.includes('deleted_at'))
+  const { code, message } = errorText(err)
+  return message.includes('deleted_at') || (code === '42703' && !message.includes('board_json'))
+}
+
+function isMissingBoardJsonError(err: unknown): boolean {
+  return errorText(err).message.includes('board_json')
+}
+
+/** Remembers which column the database lacks. True when the request is worth repeating. */
+function noteMissingColumn(err: unknown): boolean {
+  if (!missing.boardJson && isMissingBoardJsonError(err)) return (missing.boardJson = true)
+  if (!missing.deletedAt && isMissingDeletedAtError(err)) return (missing.deletedAt = true)
+  return false
 }
 
 export async function fetchPages(mapId: string, userId?: string | null): Promise<PageRow[]> {
-  const res = await supabase
-    .from('pages')
-    .select(PAGE_COLUMNS)
-    .eq('map_id', mapId)
-    .is('deleted_at', null)
-    .order('sort_order')
-    .order('created_at')
-  if (res.error) {
-    if (!isMissingDeletedAtError(res.error)) throw res.error
-    const fallback = await supabase
-      .from('pages')
-      .select(PAGE_COLUMNS_LEGACY)
-      .eq('map_id', mapId)
+  const query = () => {
+    const base = supabase.from('pages').select(pageColumns()).eq('map_id', mapId)
+    return (missing.deletedAt ? base : base.is('deleted_at', null))
       .order('sort_order')
       .order('created_at')
-    if (fallback.error) throw fallback.error
-    const rows = (fallback.data ?? []) as PageRow[]
-    if (userId) void cachePages(mapId, userId, rows)
-    return rows
   }
-  const rows = ((res.data ?? []) as PageRow[]).filter((r) => !r.deleted_at)
+  let res = await query()
+  // An older database: ask again without the column it does not know (at most two of them).
+  for (let i = 0; res.error && i < 2 && noteMissingColumn(res.error); i += 1) res = await query()
+  if (res.error) throw res.error
+  const rows = ((res.data ?? []) as unknown as PageRow[]).filter((r) => !r.deleted_at)
   if (userId) void cachePages(mapId, userId, rows)
   return rows
 }
@@ -45,7 +60,7 @@ export async function fetchPages(mapId: string, userId?: string | null): Promise
 export async function fetchDeletedPages(mapId: string): Promise<PageRow[]> {
   const { data, error } = await supabase
     .from('pages')
-    .select(PAGE_COLUMNS)
+    .select(pageColumns())
     .eq('map_id', mapId)
     .not('deleted_at', 'is', null)
     .order('deleted_at', { ascending: false })
@@ -53,7 +68,7 @@ export async function fetchDeletedPages(mapId: string): Promise<PageRow[]> {
     if (isMissingDeletedAtError(error)) return []
     throw error
   }
-  return ((data ?? []) as PageRow[]).filter((r) => Boolean(r.deleted_at))
+  return ((data ?? []) as unknown as PageRow[]).filter((r) => Boolean(r.deleted_at))
 }
 
 export async function cachePages(mapId: string, userId: string, rows: PageRow[]): Promise<void> {
@@ -126,7 +141,10 @@ export async function readCachedPages(mapId: string, userId: string): Promise<Pa
 export async function insertPageRow(
   row: Pick<PageRow, 'id' | 'map_id' | 'parent_id' | 'sort_order' | 'kind' | 'title'> &
     Partial<
-      Pick<PageRow, 'icon' | 'settings' | 'outline' | 'body_text' | 'content_json' | 'word_count'>
+      Pick<
+        PageRow,
+        'icon' | 'settings' | 'outline' | 'body_text' | 'content_json' | 'board_json' | 'word_count'
+      >
     >,
 ): Promise<PageRow> {
   const { data, error } = await supabase
@@ -143,12 +161,13 @@ export async function insertPageRow(
       outline: (row.outline ?? []) as PageOutlineItem[],
       body_text: row.body_text ?? '',
       content_json: row.content_json ?? null,
+      ...(row.board_json && !missing.boardJson ? { board_json: row.board_json } : {}),
       word_count: row.word_count ?? 0,
     })
-    .select(PAGE_COLUMNS)
+    .select(pageColumns())
     .single()
   if (error) throw error
-  return data as PageRow
+  return data as unknown as PageRow
 }
 
 export async function insertPageRows(rows: PageRow[]): Promise<void> {
@@ -165,6 +184,7 @@ export async function insertPageRows(rows: PageRow[]): Promise<void> {
     outline: r.outline,
     body_text: r.body_text,
     content_json: r.content_json,
+    ...(r.board_json && !missing.boardJson ? { board_json: r.board_json } : {}),
     word_count: r.word_count,
   }))
   const { error } = await supabase.from('pages').insert(payload)
@@ -192,16 +212,23 @@ export async function updatePageOrders(
 }
 
 export async function savePageSnapshotRow(snapshot: PageSnapshotPayload): Promise<void> {
-  const { error } = await supabase
-    .from('pages')
-    .update({
-      title: snapshot.title,
-      outline: snapshot.outline,
-      body_text: snapshot.body_text,
-      content_json: snapshot.content_json,
-      word_count: snapshot.word_count,
-    })
-    .eq('id', snapshot.id)
+  const save = () =>
+    supabase
+      .from('pages')
+      .update({
+        title: snapshot.title,
+        outline: snapshot.outline,
+        body_text: snapshot.body_text,
+        content_json: snapshot.content_json,
+        ...(snapshot.board_json !== undefined && !missing.boardJson
+          ? { board_json: snapshot.board_json }
+          : {}),
+        word_count: snapshot.word_count,
+      })
+      .eq('id', snapshot.id)
+  let { error } = await save()
+  // Never lose the page's text because one newer column is missing.
+  if (error && noteMissingColumn(error)) ({ error } = await save())
   if (error) throw error
 }
 

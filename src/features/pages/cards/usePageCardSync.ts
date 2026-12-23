@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useDeck } from '@/features/study/deckStore'
-import type { PageJsonContent } from '@/lib/database.types'
+import type { PageBoardJson, PageJsonContent } from '@/lib/database.types'
 import { pageCardDrafts } from './pageCardDrafts'
 
 const DEBOUNCE_MS = 2000
@@ -12,20 +12,22 @@ const DEBOUNCE_MS = 2000
 export function usePageCardSync(opts: {
   pageId: string | null
   contentJson: PageJsonContent | null | undefined
+  boardJson?: PageBoardJson | null
   canEdit: boolean
   enabled: boolean
   isSketch?: boolean
 }): void {
-  const { pageId, contentJson, canEdit, enabled, isSketch = false } = opts
+  const { pageId, contentJson, boardJson, canEdit, enabled, isSketch = false } = opts
   const deckStatus = useDeck((s) => s.status)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastSigRef = useRef<string>('')
 
   useEffect(() => {
-    if (!canEdit || !enabled || isSketch || !pageId || !contentJson || deckStatus !== 'ready') {
+    const nothing = !contentJson && !boardJson
+    if (!canEdit || !enabled || isSketch || !pageId || nothing || deckStatus !== 'ready') {
       return
     }
-    const drafts = pageCardDrafts(contentJson, pageId)
+    const drafts = pageCardDrafts(contentJson, pageId, boardJson)
     const sig = JSON.stringify(drafts)
     if (sig === lastSigRef.current) return
 
@@ -48,5 +50,5 @@ export function usePageCardSync(opts: {
         timerRef.current = null
       }
     }
-  }, [pageId, contentJson, canEdit, enabled, isSketch, deckStatus])
+  }, [pageId, contentJson, boardJson, canEdit, enabled, isSketch, deckStatus])
 }

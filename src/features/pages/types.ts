@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { PageJsonContent, PageKind, PageOutlineItem, PageRow, PageSettings } from '@/lib/database.types'
+import type { PageBoardJson, PageJsonContent, PageKind, PageOutlineItem, PageRow, PageSettings } from '@/lib/database.types'
 
 export const MAX_PAGE_DEPTH = 6
 export const MAX_PAGE_TITLE = 200
@@ -25,6 +25,8 @@ export interface PageSnapshotPayload {
   outline: PageOutlineItem[]
   body_text: string
   content_json: PageJsonContent | null
+  /** Undefined: leave the stored copy as it is. */
+  board_json?: PageBoardJson | null
   word_count: number
 }
 
@@ -48,6 +50,7 @@ export const pageRowSchema = z.object({
   outline: z.array(pageOutlineItemSchema),
   body_text: z.string(),
   content_json: z.record(z.string(), z.unknown()).nullable(),
+  board_json: z.record(z.string(), z.unknown()).nullable().optional(),
   word_count: z.number().int().min(0),
   created_by: z.string().uuid().nullable(),
   updated_by: z.string().uuid().nullable(),
