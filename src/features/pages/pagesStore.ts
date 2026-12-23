@@ -212,6 +212,7 @@ interface PagesStoreState {
     icon?: string | null
     settings?: Partial<PageSettings>
     contentJson?: PageRow['content_json']
+    boardJson?: PageRow['board_json']
   }) => Promise<PageRow | null>
   renameEntry: (id: string, title: string) => Promise<boolean>
   updateIcon: (id: string, icon: string | null) => Promise<boolean>
@@ -376,7 +377,7 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
 
   clearDeletedNotice: () => set({ deletedPageNotice: null }),
 
-  createEntry: async ({ id: forcedId, kind, parentId = null, title, icon = null, settings, contentJson = null }) => {
+  createEntry: async ({ id: forcedId, kind, parentId = null, title, icon = null, settings, contentJson = null, boardJson }) => {
     const { mapId, userId, canEdit, pages } = get()
     if (!mapId || !canEdit) return null
     const resolvedParent = parentId && pages[parentId]?.kind === 'folder' ? parentId : null
@@ -409,8 +410,9 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
     }
     const initialSettings: PageSettings = settings ? { ...baseSettings, ...settings } : baseSettings
 
-    const body_text = contentJson ? extractBodyText(contentJson) : ''
-    const outline = contentJson ? extractOutline(contentJson) : []
+    const whole = wholePageDoc(contentJson, boardJson)
+    const body_text = whole ? extractBodyText(whole) : ''
+    const outline = whole ? extractOutline(whole) : []
     const word_count = body_text ? countWords(body_text) : 0
 
     const optimistic: PageRow = {
@@ -425,6 +427,7 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
       outline,
       body_text,
       content_json: contentJson,
+      ...(boardJson ? { board_json: boardJson } : {}),
       word_count,
       created_by: userId,
       updated_by: userId,

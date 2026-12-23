@@ -1,7 +1,8 @@
 import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap'
 import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
-import type { PageJsonContent } from '@/lib/database.types'
+import '@/lib/i18n'
+import type { PageJsonContent, PageRow } from '@/lib/database.types'
 import { listAnnotations, upsertAnnotation } from '@/features/pages/annotations/annDoc'
 import { anchorPoint, bestAnchorSides, buildArrowPath } from '@/features/pages/annotations/geometry'
 import { DEFAULT_ARROW_STYLE } from '@/features/pages/annotations/schema'
@@ -19,6 +20,8 @@ import { buildBoardJson, touchesBoard } from '@/features/pages/board/boardSnapsh
 import { BoardUndo } from '@/features/pages/board/boardUndo'
 import { hasExtraCards, toBoard, toPage } from '@/features/pages/board/changeMode'
 import { getPageSchema } from '@/features/pages/editor/extensions'
+import { buildPageMarkdownWithTitle, pageExportDoc } from '@/features/pages/export/pageExport'
+import { importJsonPagesBackup } from '@/features/pages/export/pageImport'
 import { PAGE_CONTENT_FRAGMENT, PAGE_LOCAL } from '@/features/pages/live/pageDoc'
 
 const schema = getPageSchema()
@@ -178,7 +181,7 @@ describe('a large board', () => {
     })
     const list = time(() => listBoardItems(doc))
     const save = time(() => buildBoardJson(doc), 5)
-    console.info(
+    if (process.env.BENCH) console.warn(
       `board 200 cards / 300 arrows: cull ${cull.toFixed(2)} ms, arrows ${arrows.toFixed(2)} ms, ` +
         `read items ${list.toFixed(2)} ms, snapshot ${save.toFixed(1)} ms`,
     )
@@ -187,5 +190,34 @@ describe('a large board', () => {
     // One frame is 16 ms; the limits are wide so that a slow CI machine passes.
     expect(cull + arrows).toBeLessThan(50)
     expect(save).toBeLessThan(500)
+  })
+})
+
+describe('exports of a board', () => {
+  const row = (doc: Y.Doc): PageRow =>
+    ({
+      id: 'p1',
+      kind: 'page',
+      title: 'Optics',
+      parent_id: null,
+      settings: { canvas: 'board' },
+      content_json: cardJson(doc, MAIN_CARD_ID),
+      board_json: buildBoardJson(doc),
+    }) as unknown as PageRow
+
+  it('lists every card under a heading in Markdown and says that positions are lost', () => {
+    const { doc, board: json } = pageExportDoc(row(board()))
+    const md = buildPageMarkdownWithTitle(row(board()), doc, { isBoard: Boolean(json) })
+    expect(md).toContain('Main text')
+    expect(md).toMatch(/## Photon/)
+    expect(md).toContain('positions are not kept')
+  })
+
+  it('keeps cards in a backup file', () => {
+    const page = row(board())
+    const [draft] = importJsonPagesBackup(JSON.stringify({ pages: [page] }))
+    expect(draft?.boardJson).toEqual(page.board_json)
+    const [plain] = importJsonPagesBackup(JSON.stringify({ pages: [{ ...page, board_json: 'x' }] }))
+    expect(plain?.boardJson).toBeNull()
   })
 })

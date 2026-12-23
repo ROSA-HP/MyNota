@@ -1781,6 +1781,8 @@ export const de: Messages = {
   },
   pages: {
     board: {
+      markdownNote:
+        'Hinweis: Diese Seite ist eine Pinnwand. Die Karten stehen in Lesereihenfolge; Positionen gehen in Markdown verloren.',
       needsLive: 'Geh zuerst online; die Pinnwand entsteht aus der Live-Seite.',
       canvas: 'Pinnwand',
       hint: 'Diese Seite ist eine Pinnwand. Doppelklicke, um Text hinzuzufügen.',

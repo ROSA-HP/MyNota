@@ -7,6 +7,7 @@ import { useWorkspace } from '@/features/workspace/workspaceStore'
 import type { PageJsonContent, PageRefKind } from '@/lib/database.types'
 import { usePagesStore } from '../pagesStore'
 import { normalizeTagName, tagColorForName } from './tokens'
+import { pageRowDoc } from '../snapshot'
 
 export interface RefCallbacks {
   onOpenRef?: (kind: PageRefKind, id: string, uid?: string) => void
@@ -78,7 +79,7 @@ function RefChipView({ node }: NodeViewProps) {
           for (const child of n.content) walk(child)
         }
       }
-      walk(page.content_json ?? undefined)
+      walk(pageRowDoc(page) ?? undefined)
       if (foundLatex !== null) {
         const prefix = foundNum !== null ? `(${foundNum}) ` : ''
         const pageTitle = page.title.trim() || t('pages.untitled')

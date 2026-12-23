@@ -50,6 +50,7 @@ import {
 } from './slashRegistry'
 import { suggestionBridge, type SuggestionTriggerState } from './suggestionBridge'
 import type { RefPickPayload } from './suggestionExtensions'
+import { pageRowDoc } from '../snapshot'
 
 const ICON_MAP: Record<string, LucideIcon> = {
   Pilcrow,
@@ -272,7 +273,7 @@ export function SuggestionPopover() {
           for (const child of n.content) walk(child)
         }
       }
-      walk(p.content_json)
+      walk(pageRowDoc(p))
       if (equations.length >= 8) break
     }
     out.push(...equations)

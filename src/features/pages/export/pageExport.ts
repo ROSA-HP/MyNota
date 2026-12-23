@@ -1,8 +1,11 @@
 import { toPng } from 'html-to-image'
 import type * as Y from 'yjs'
 import { download, fileName } from '@/features/export/download'
-import type { PageJsonContent, PageRow } from '@/lib/database.types'
+import type { PageBoardJson, PageJsonContent, PageRow } from '@/lib/database.types'
+import i18n from '@/lib/i18n'
 import { getAnnMap } from '../annotations/annDoc'
+import { appendCardsAsSections } from '../board/boardConvert'
+import { boardJsonItems, buildBoardJson } from '../board/boardSnapshot'
 import { readDrawingStrokes, readSketchStrokes } from '../ink/inkDoc'
 import { drawingToSvg, pageStrokesToSvg, resolveCssColorForExport } from '../ink/strokeRender'
 import { toMarkdown } from '../markdown'
@@ -68,6 +71,24 @@ export function collectPagesForScope(
 
   walk(null)
   return out
+}
+
+/**
+ * What to export for a page: its text, and for a board every card below it in reading order with a
+ * heading each. Another page than the open one is read from its saved row.
+ */
+export function pageExportDoc(
+  page: PageRow,
+  active?: { content?: PageJsonContent | null; yDoc?: Y.Doc | null },
+): { doc: PageJsonContent | null; board: PageBoardJson | null } {
+  const main = active?.content ?? page.content_json
+  const board = active?.yDoc ? buildBoardJson(active.yDoc) : (page.board_json ?? null)
+  const items = boardJsonItems(board)
+  if (!items.length) return { doc: main, board }
+  return {
+    doc: appendCardsAsSections(main, items, { untitled: i18n.t('pages.board.emptyCard') }),
+    board,
+  }
 }
 
 /** Computes a folder-prefixed relative `.md` path inside a ZIP archive (unique across siblings). */
@@ -141,13 +162,14 @@ export function rewriteDrawingMarkdownLinks(
 export function buildPageMarkdownWithTitle(
   page: PageRow,
   contentJson: PageJsonContent | null | undefined,
-  opts?: { hasAnnotations?: boolean; drawingAssetPaths?: readonly string[] },
+  opts?: { hasAnnotations?: boolean; drawingAssetPaths?: readonly string[]; isBoard?: boolean },
 ): string {
   const title = page.title.trim() || 'Untitled'
   const rawBody = toMarkdown(contentJson, { hasAnnotations: opts?.hasAnnotations })
-  const body = opts?.drawingAssetPaths?.length
+  const linked = opts?.drawingAssetPaths?.length
     ? rewriteDrawingMarkdownLinks(rawBody, opts.drawingAssetPaths)
     : rawBody
+  const body = opts?.isBoard ? `${linked}\n\n*${i18n.t('pages.board.markdownNote')}*`.trim() : linked
   return body ? `# ${title}\n\n${body}` : `# ${title}`
 }
 
@@ -157,7 +179,8 @@ export function exportSinglePageMarkdown(
   yDoc?: Y.Doc | null,
 ): void {
   const hasAnnotations = Boolean(yDoc && getAnnMap(yDoc).size > 0)
-  const md = buildPageMarkdownWithTitle(page, contentJson, { hasAnnotations })
+  const { doc, board } = pageExportDoc(page, { content: contentJson, yDoc })
+  const md = buildPageMarkdownWithTitle(page, doc, { hasAnnotations, isBoard: Boolean(board) })
   download(fileName(page.title || 'Page', 'md'), new Blob([md], { type: 'text/markdown;charset=utf-8' }))
 }
 
@@ -175,10 +198,13 @@ export function exportPagesZipMarkdown(args: {
 
   for (const page of args.pages) {
     const isActive = page.id === args.activePageId
-    const contentJson = isActive && args.activeContent ? args.activeContent : page.content_json
     const yDoc = isActive ? args.activeYDoc : null
+    const { doc: contentJson, board } = pageExportDoc(
+      page,
+      isActive ? { content: args.activeContent, yDoc } : undefined,
+    )
 
-    if (page.kind === 'sketch') {
+    if (page.kind === 'sketch' && !board) {
       const mdPath = buildPageArchivePath(page, args.pagesMap, usedPaths, 'md')
       const svgPath = `drawings/sketch-${page.id.slice(0, 8)}.svg`
       if (yDoc) {
@@ -212,6 +238,7 @@ export function exportPagesZipMarkdown(args: {
     const md = buildPageMarkdownWithTitle(page, contentJson, {
       hasAnnotations,
       drawingAssetPaths: assetLinks,
+      isBoard: Boolean(board),
     })
     entries.push({ path: mdPath, data: md })
   }
@@ -238,13 +265,13 @@ export function exportPageSvgBundle(
   contentJson: PageJsonContent | null | undefined,
   yDoc?: Y.Doc | null,
 ): boolean {
-  if (page.kind === 'sketch' && yDoc) {
+  if (page.kind === 'sketch' && yDoc && !buildBoardJson(yDoc)) {
     const strokes = readSketchStrokes(yDoc)
     const svg = pageStrokesToSvg({ strokes, title: page.title || 'Sketch' })
     download(fileName(page.title || 'Sketch', 'svg'), new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }))
     return true
   }
-  const drawings = extractDrawingBlocks(contentJson, yDoc)
+  const drawings = extractDrawingBlocks(pageExportDoc(page, { content: contentJson, yDoc }).doc, yDoc)
   if (!drawings.length) return false
   if (drawings.length === 1 && drawings[0]) {
     download(
@@ -268,6 +295,7 @@ export function exportPagesJsonBackup(args: {
   mapTitle: string
   activePageId?: string | null
   activeContent?: PageJsonContent | null
+  activeYDoc?: Y.Doc | null
 }): void {
   const payload = {
     version: 1,
@@ -282,6 +310,8 @@ export function exportPagesJsonBackup(args: {
       settings: p.settings,
       content_json:
         p.id === args.activePageId && args.activeContent ? args.activeContent : p.content_json,
+      board_json:
+        p.id === args.activePageId && args.activeYDoc ? buildBoardJson(args.activeYDoc) : (p.board_json ?? null),
     })),
   }
   download(

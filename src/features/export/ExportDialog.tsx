@@ -4,7 +4,7 @@ import { Alert, Button, Dialog, SelectField, toast } from '@/components/ui'
 import { useDeck } from '@/features/study/deckStore'
 import { useWorkspace } from '@/features/workspace/workspaceStore'
 import { cn } from '@/lib/cn'
-import { buildPageMarkdownWithTitle, collectPagesForScope } from '@/features/pages/export/pageExport'
+import { buildPageMarkdownWithTitle, collectPagesForScope, pageExportDoc } from '@/features/pages/export/pageExport'
 import { usePagesStore } from '@/features/pages/pagesStore'
 import type { RelationRow } from '@/lib/database.types'
 import { download, fileName } from './download'
@@ -368,7 +368,10 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
           const leafPages = collectPagesForScope(pagesStoreMap, null, 'all')
           if (leafPages.length > 0) {
             const pagesSection = leafPages
-              .map((pg) => buildPageMarkdownWithTitle(pg, pg.content_json))
+              .map((pg) => {
+                const { doc, board } = pageExportDoc(pg)
+                return buildPageMarkdownWithTitle(pg, doc, { isBoard: Boolean(board) })
+              })
               .join('\n\n---\n\n')
             text = `${text}\n\n---\n\n# ${t('pages.tree.title')}\n\n${pagesSection}`
           }
