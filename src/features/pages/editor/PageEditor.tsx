@@ -14,6 +14,7 @@ import {
   GripVertical,
   Plus,
 } from 'lucide-react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type * as Y from 'yjs'
 import type { PageAiAction } from '@/ai/schemas/pageAi'
@@ -104,6 +105,13 @@ interface PageEditorProps {
   ) => void
   onApplyTemplateSettings?: (settings: Partial<PageSettings>) => void
   onRegisterActions?: (actions: { openFind: () => void; openShortcuts: () => void }) => void
+  /** The host (a board) keeps one undo history for all its cards. */
+  externalUndo?: boolean
+  /** Where menus and popovers go when the editor sits inside a zoomed board. */
+  overlayHost?: HTMLElement | null
+  /** An extra text card of a board: shorter, limited, and it does not own the page outline. */
+  charLimit?: number
+  onCharLimit?: () => void
 }
 
 const INITIAL_FIND_STATE: FindState = {
@@ -137,6 +145,10 @@ export function PageEditor({
   onOpenAiTools,
   onApplyTemplateSettings,
   onRegisterActions,
+  externalUndo = false,
+  overlayHost = null,
+  charLimit,
+  onCharLimit,
 }: PageEditorProps) {
   const { t, i18n } = useTranslation()
   const cardSyntax = usePreferences((s) => s.cardSyntax)
@@ -153,6 +165,7 @@ export function PageEditor({
   const onOpenDateRef = useRef(onOpenDate)
   const onApplyTemplateSettingsRef = useRef(onApplyTemplateSettings)
   const onScrollParentRef = useRef(onScrollParent)
+  const onCharLimitRef = useRef(onCharLimit)
   const undoCoordRef = useRef<PageUndoCoordinator | null>(null)
   const smartCfgRef = useRef({ smartSymbols, arrowFlip })
   const lastFlashedRef = useRef<string | null>(null)
@@ -233,6 +246,7 @@ export function PageEditor({
 
   useEffect(() => {
     onJsonChangeRef.current = onJsonChange
+    onCharLimitRef.current = onCharLimit
     canEditRef.current = canEdit
     onTocUpdateRef.current = onTocUpdate
     onOpenRefRef.current = onOpenRef
@@ -240,7 +254,7 @@ export function PageEditor({
     onOpenDateRef.current = onOpenDate
     onApplyTemplateSettingsRef.current = onApplyTemplateSettings
     onScrollParentRef.current = onScrollParent
-  }, [onJsonChange, canEdit, onTocUpdate, onOpenRef, onOpenTag, onOpenDate, onApplyTemplateSettings, onScrollParent])
+  }, [onJsonChange, onCharLimit, canEdit, onTocUpdate, onOpenRef, onOpenTag, onOpenDate, onApplyTemplateSettings, onScrollParent])
 
   useEffect(() => {
     setInlineNodeCallbacks({
@@ -319,6 +333,9 @@ export function PageEditor({
         yDoc,
         placeholder: canEdit ? t('pages.editor.placeholder') : undefined,
         onFindStateChange: (next) => setFindState(next),
+        charLimit,
+        onCharLimit: () => onCharLimitRef.current?.(),
+        ...(charLimit ? { onTocUpdate: () => undefined } : {}),
       }),
     // Rebuilt cleanly on page / mode switch via outer key & dependency list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -332,7 +349,9 @@ export function PageEditor({
       editable: canEdit,
       editorProps: {
         attributes: {
-          class: 'mynota-prosemirror focus:outline-none min-h-[52vh]',
+          class: externalUndo
+            ? 'mynota-prosemirror focus:outline-none'
+            : 'mynota-prosemirror focus:outline-none min-h-[52vh]',
           dir: 'auto',
           spellcheck: 'true',
           lang: spellLang,
@@ -361,7 +380,7 @@ export function PageEditor({
 
   // Interleaved dual-stack undo across editor text and `ann` Y.Map annotations.
   useEffect(() => {
-    if (!yDoc || !editor || editor.isDestroyed) {
+    if (!yDoc || !editor || editor.isDestroyed || externalUndo) {
       undoCoordRef.current = null
       return
     }
@@ -398,7 +417,7 @@ export function PageEditor({
       coord.destroy()
       if (undoCoordRef.current === coord) undoCoordRef.current = null
     }
-  }, [yDoc, editor])
+  }, [yDoc, editor, externalUndo])
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return
@@ -434,7 +453,7 @@ export function PageEditor({
 
   // Auto-insert a Cornell block when picking paper='cornell' on an empty page.
   useEffect(() => {
-    if (!editor || editor.isDestroyed || !canEdit || paper !== 'cornell') return
+    if (!editor || editor.isDestroyed || !canEdit || paper !== 'cornell' || externalUndo) return
     if (cornellInsertedForRef.current === pageId) return
     const doc = editor.state.doc
     const isEmpty =
@@ -444,7 +463,7 @@ export function PageEditor({
     if (!isEmpty) return
     cornellInsertedForRef.current = pageId
     editor.commands.setContent({ type: 'doc', content: [buildCornellTemplateNode()] })
-  }, [editor, canEdit, paper, pageId])
+  }, [editor, canEdit, paper, pageId, externalUndo])
 
   // Scroll to and briefly flash target block when opened via `#uid` deep link.
   useEffect(() => {
@@ -506,6 +525,101 @@ export function PageEditor({
       openShortcuts: () => setShortcutsOpen(true),
     })
   }, [onRegisterActions])
+
+  const overlays = (
+    <>
+      <SuggestionPopover />
+      <ShortcutsDialog
+        open={shortcutsOpen}
+        overrides={shortcutOverrides}
+        onClose={() => setShortcutsOpen(false)}
+      />
+      <FormatCommandBar
+        open={formatBarOpen}
+        editor={editor}
+        anchorRect={formatBarRect}
+        overrides={shortcutOverrides}
+        context={{
+          openFind: () => setFindOpen(true),
+          openShortcuts: () => setShortcutsOpen(true),
+          openLink: () => setOpenLinkSignal((n) => n + 1),
+          insertMathInline: () => {
+            if (!editor || editor.isDestroyed) return
+            const { from, to } = editor.state.selection
+            openMathNodeFromEditor(editor, 'mathInline', editor.state.doc.textBetween(from, to, ' ').trim())
+          },
+          insertMathBlock: () => {
+            if (!editor || editor.isDestroyed) return
+            const { from, to } = editor.state.selection
+            openMathNodeFromEditor(editor, 'mathBlock', editor.state.doc.textBetween(from, to, ' ').trim())
+          },
+        }}
+        onClose={() => setFormatBarOpen(false)}
+      />
+      {editor && <MathEditorPopover editor={editor} />}
+      {editor && (
+        <SymbolPalette
+          open={symbolOpen}
+          mode="text"
+          onClose={() => setSymbolOpen(false)}
+          onPickSymbol={(entry) => {
+            editor.chain().focus().insertContent(entry.glyph).run()
+            setSymbolOpen(false)
+          }}
+          onPickTemplate={(snippet) => {
+            editor.chain().focus().insertContent({ type: 'mathInline', attrs: { latex: snippet } }).run()
+            setSymbolOpen(false)
+          }}
+        />
+      )}
+      {editor && (
+        <TablePickerPopover
+          open={tablePickerOpen}
+          lang={spellLang}
+          onClose={() => setTablePickerOpen(false)}
+          onInsert={(tableNode) => {
+            editor.chain().focus().insertContent(tableNode).run()
+          }}
+        />
+      )}
+      {editor && (
+        <StickerPicker
+          open={stickerOpen}
+          onClose={() => setStickerOpen(false)}
+          onPick={(st) => {
+            editor
+              .chain()
+              .focus()
+              .insertContent([{ type: 'sticker', attrs: st }, { type: 'text', text: ' ' }])
+              .run()
+          }}
+          onPlaceOnPage={
+            yDoc
+              ? (st) => {
+                  getAnnotationBridge()?.placeSticker(st)
+                }
+              : undefined
+          }
+        />
+      )}
+      {editor && (
+        <TemplateGalleryDialog
+          open={templateOpen}
+          mode="insert"
+          onClose={() => setTemplateOpen(false)}
+          onApply={(payload) => {
+            const blocks = payload.contentJson.content ?? []
+            if (blocks.length > 0) {
+              editor.chain().focus().insertContent(blocks).run()
+            }
+            if (Object.keys(payload.settings).length > 0) {
+              onApplyTemplateSettingsRef.current?.(payload.settings)
+            }
+          }}
+        />
+      )}
+    </>
+  )
 
   return (
     <div className="mynota-editor relative">
@@ -784,96 +898,7 @@ export function PageEditor({
 
       {canEdit && editor && <TableToolbar editor={editor} />}
       <EditorContent editor={editor} />
-      <SuggestionPopover />
-      <ShortcutsDialog
-        open={shortcutsOpen}
-        overrides={shortcutOverrides}
-        onClose={() => setShortcutsOpen(false)}
-      />
-      <FormatCommandBar
-        open={formatBarOpen}
-        editor={editor}
-        anchorRect={formatBarRect}
-        overrides={shortcutOverrides}
-        context={{
-          openFind: () => setFindOpen(true),
-          openShortcuts: () => setShortcutsOpen(true),
-          openLink: () => setOpenLinkSignal((n) => n + 1),
-          insertMathInline: () => {
-            if (!editor || editor.isDestroyed) return
-            const { from, to } = editor.state.selection
-            openMathNodeFromEditor(editor, 'mathInline', editor.state.doc.textBetween(from, to, ' ').trim())
-          },
-          insertMathBlock: () => {
-            if (!editor || editor.isDestroyed) return
-            const { from, to } = editor.state.selection
-            openMathNodeFromEditor(editor, 'mathBlock', editor.state.doc.textBetween(from, to, ' ').trim())
-          },
-        }}
-        onClose={() => setFormatBarOpen(false)}
-      />
-      {editor && <MathEditorPopover editor={editor} />}
-      {editor && (
-        <SymbolPalette
-          open={symbolOpen}
-          mode="text"
-          onClose={() => setSymbolOpen(false)}
-          onPickSymbol={(entry) => {
-            editor.chain().focus().insertContent(entry.glyph).run()
-            setSymbolOpen(false)
-          }}
-          onPickTemplate={(snippet) => {
-            editor.chain().focus().insertContent({ type: 'mathInline', attrs: { latex: snippet } }).run()
-            setSymbolOpen(false)
-          }}
-        />
-      )}
-      {editor && (
-        <TablePickerPopover
-          open={tablePickerOpen}
-          lang={spellLang}
-          onClose={() => setTablePickerOpen(false)}
-          onInsert={(tableNode) => {
-            editor.chain().focus().insertContent(tableNode).run()
-          }}
-        />
-      )}
-      {editor && (
-        <StickerPicker
-          open={stickerOpen}
-          onClose={() => setStickerOpen(false)}
-          onPick={(st) => {
-            editor
-              .chain()
-              .focus()
-              .insertContent([{ type: 'sticker', attrs: st }, { type: 'text', text: ' ' }])
-              .run()
-          }}
-          onPlaceOnPage={
-            yDoc
-              ? (st) => {
-                  getAnnotationBridge()?.placeSticker(st)
-                }
-              : undefined
-          }
-        />
-      )}
-      {editor && (
-        <TemplateGalleryDialog
-          open={templateOpen}
-          mode="insert"
-          onClose={() => setTemplateOpen(false)}
-          onApply={(payload) => {
-            const blocks = payload.contentJson.content ?? []
-            if (blocks.length > 0) {
-              editor.chain().focus().insertContent(blocks).run()
-            }
-            if (Object.keys(payload.settings).length > 0) {
-              onApplyTemplateSettingsRef.current?.(payload.settings)
-            }
-          }}
-        />
-      )}
+      {overlayHost ? createPortal(overlays, overlayHost) : overlays}
     </div>
   )
 }
