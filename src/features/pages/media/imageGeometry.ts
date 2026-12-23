@@ -151,12 +151,39 @@ export function leaderPath(from: Pt, to: Pt): string {
 }
 const r1 = (n: number) => Math.round(n * 10) / 10
 
-/** Covers that hide each label's text, a little larger than the words. */
-export function coverForLabel(l: ImageLabel, id: string): ImageCover {
-  const scale = l.size === 'small' ? 0.8 : l.size === 'large' ? 1.3 : 1
-  const w = Math.min(0.5, (0.03 + Math.max(2, l.text.length) * 0.014) * scale)
-  const h = 0.07 * scale
-  const x = Math.max(0, Math.min(1 - w, l.tx - w / 2))
-  const y = Math.max(0, Math.min(1 - h, l.ty - h / 2))
-  return { id, shape: 'rect', x, y, w, h, fill: 'solid', opacity: 1 }
+/** Where a label's words (or its number) are, as shown. */
+export function labelSpot(l: ImageLabel, crop: Crop | null, rot: Rotation): Pt {
+  return toShown(l.style === 'box' || l.style === 'number' ? l : { x: l.tx, y: l.ty }, crop, rot)
+}
+
+/** A cover over the words of a label. Words stay upright, so the size is worked out as shown. */
+export function coverForLabel(
+  l: ImageLabel,
+  id: string,
+  crop: Crop | null,
+  rot: Rotation,
+  aspect: number,
+): ImageCover {
+  const scale = l.size === 'small' ? 0.8 : l.size === 'large' ? 1.4 : 1
+  const chars = l.style === 'number' ? 1.5 : Math.max(2, l.text.length)
+  const w = Math.min(0.5, (0.035 + chars * 0.0165) * scale)
+  const h = Math.min(0.5, 0.055 * scale * aspect * Math.ceil(chars / 28))
+  const at = labelSpot(l, crop, rot)
+  const x = Math.max(0, Math.min(1 - w, at.x - w / 2))
+  const y = Math.max(0, Math.min(1 - h, at.y - h / 2))
+  return { id, shape: 'rect', ...rectToOriginal({ x, y, w, h }, crop, rot), fill: 'solid', opacity: 1 }
+}
+
+const holds = (c: ImageCover, p: Pt) => p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h
+
+/** Labels whose words lie under one of these covers. */
+export function labelsUnder(labels: readonly ImageLabel[], covers: readonly ImageCover[]): Set<string> {
+  return new Set(
+    labels
+      .filter((l) => {
+        const at = l.style === 'box' || l.style === 'number' ? l : { x: l.tx, y: l.ty }
+        return covers.some((c) => holds(c, at))
+      })
+      .map((l) => l.id),
+  )
 }

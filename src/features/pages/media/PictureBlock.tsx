@@ -9,7 +9,7 @@ import { CoversLayer, coverFromDraw } from './CoversLayer'
 import { LabelsLayer } from './LabelsLayer'
 import { PictureImage } from './PictureImage'
 import { CoversBar, CropBar, LabelsBar, MainPictureBar, StudyBar, type PictureMode } from './PictureToolbar'
-import { coverForLabel, coverOrder, cropFromShown, rectToShown, shownAspect, simplifyPolygon, toOriginal, type Pt, type Rect } from './imageGeometry'
+import { coverForLabel, coverOrder, cropFromShown, labelsUnder, rectToShown, shownAspect, simplifyPolygon, toOriginal, type Pt, type Rect } from './imageGeometry'
 import { pickImages, readyAttrs, startImageUpload, useImageUploads } from './imageUploads'
 import { addCover, addLabel, patchCover, patchLabel, removeCovers, removeLabels, setCoverCards } from './imgxDoc'
 import { loadMedia, useMediaUrl } from './mediaClient'
@@ -26,6 +26,7 @@ import {
   type PictureLook,
   type Rotation,
 } from './mediaTypes'
+import { PAGE_LOCAL } from '../live/pageDoc'
 import { clamp, followPointer, pointIn } from './pictureDrag'
 import { problemText } from './problemText'
 import { useImageExtras, usePageMedia } from './pictureContext'
@@ -143,10 +144,8 @@ export function PictureBlock({
   const numbered = extras.labels.filter((l) => l.style === 'number')
   const activeLabel = extras.labels.find((l) => l.id === label) ?? null
   const activeCover = covers.find((c) => c.id === cover) ?? null
-  /** The list below must not give away what a closed cover hides. */
-  const isHidden = (l: ImageLabel) =>
-    active === 'view' &&
-    covers.some((c) => !revealed.has(c.id) && l.x >= c.x && l.x <= c.x + c.w && l.y >= c.y && l.y <= c.y + c.h)
+  /** Neither the picture nor the list below may give away what a closed cover hides. */
+  const hidden = labelsUnder(extras.labels, active === 'view' ? covers.filter((c) => !revealed.has(c.id)) : [])
   const openCount = covers.filter((c) => revealed.has(c.id)).length
 
   const leave = () => {
@@ -262,11 +261,15 @@ export function PictureBlock({
 
   const coverLabels = () => {
     if (!doc) return
-    const spots = extras.labels.map((l) => (l.style === 'pin' || l.style === 'arrow' ? l : { ...l, tx: l.x, ty: l.y }))
     let room = true
     doc.transact(() => {
-      for (const l of spots) room = addCover(doc, id, { ...coverForLabel(l, crypto.randomUUID()), note: l.text || undefined }) && room
-    })
+      const bare = labelsUnder(extras.labels, extras.covers)
+      for (const l of extras.labels) {
+        if (bare.has(l.id)) continue
+        const next = coverForLabel(l, crypto.randomUUID(), look.crop, look.rot, aspect)
+        room = addCover(doc, id, { ...next, note: l.text || undefined }) && room
+      }
+    }, PAGE_LOCAL)
     if (!room) toast(t('pages.img.coversFull'), 'danger')
   }
   const applyLabelLook = (next: Partial<typeof labelLook>) => {
@@ -425,6 +428,7 @@ export function PictureBlock({
             <>
               <LabelsLayer
                 labels={extras.labels}
+                hidden={hidden}
                 crop={crop}
                 rot={look.rot}
                 aspect={aspect}
@@ -508,7 +512,7 @@ export function PictureBlock({
                     {l.text || '…'}
                   </button>
                 ) : (
-                  <span>{isHidden(l) ? '…' : l.text}</span>
+                  <span>{hidden.has(l.id) ? '…' : l.text}</span>
                 )}
               </li>
             ))}

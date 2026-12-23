@@ -7,6 +7,7 @@ import {
   EyeOff,
   FileText,
   FolderInput,
+  Images,
   Keyboard,
   LayoutTemplate,
   Layers,
@@ -66,6 +67,7 @@ interface PageHeaderProps {
   onOpenSaveTemplate?: () => void
   onOpenExport?: () => void
   onOpenPrint?: () => void
+  onOpenPictures?: () => void
   onOpenFind?: () => void
   onOpenShortcuts?: () => void
   onRestoreSnapshot?: () => void
@@ -114,6 +116,7 @@ export function PageHeader({
   onOpenSaveTemplate,
   onOpenExport,
   onOpenPrint,
+  onOpenPictures,
   onOpenFind,
   onOpenShortcuts,
   onRestoreSnapshot,
@@ -820,6 +823,20 @@ export function PageHeader({
             >
               <Download size={14} aria-hidden />
               <span>{t('pages.export.menuItem')}</span>
+            </button>
+          )}
+          {onOpenPictures && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                onOpenPictures()
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              <Images size={14} aria-hidden />
+              <span>{t('pages.img.manage')}</span>
             </button>
           )}
           {onOpenPrint && (

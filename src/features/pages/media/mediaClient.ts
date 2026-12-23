@@ -219,8 +219,3 @@ export async function uploadImageFile(mapId: string, pageId: string, file: Blob)
   }
   return storeImage(mapId, pageId, image)
 }
-
-/** Asked when the owner opens the pages of a map; the server does it at most every six hours. */
-export function requestMediaCleanup(mapId: string): void {
-  void supabase.functions.invoke('media-gc', { body: { mapId } }).catch(() => undefined)
-}
