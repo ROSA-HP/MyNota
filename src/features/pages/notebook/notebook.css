@@ -2454,6 +2454,7 @@
 .mynota-picture-stage {
   position: relative;
   width: 100%;
+  z-index: var(--z-base, 0);
   container-type: inline-size;
   border-radius: 4px;
 }
@@ -2483,7 +2484,7 @@
 .mynota-picture-status {
   position: absolute;
   inset: auto 8px 8px;
-  z-index: 6;
+  z-index: calc(var(--z-base, 0) + 6);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2518,7 +2519,7 @@
 .mynota-picture-handle {
   position: absolute;
   top: 50%;
-  z-index: 7;
+  z-index: calc(var(--z-base, 0) + 7);
   width: 10px;
   height: 44px;
   margin-top: -22px;
@@ -2567,7 +2568,7 @@
   position: absolute;
   top: -4px;
   left: 50%;
-  z-index: 3;
+  z-index: calc(var(--z-base, 0) + 3);
   width: 92px;
   height: 24px;
   background: color-mix(in srgb, var(--nb-hl) 78%, transparent);
@@ -2584,7 +2585,7 @@
 }
 .mynota-label-pin {
   position: absolute;
-  z-index: 3;
+  z-index: calc(var(--z-base, 0) + 3);
   width: clamp(8px, 1.8cqw, 13px);
   aspect-ratio: 1;
   border: 2px solid var(--nb-paper);
@@ -2603,7 +2604,7 @@
 .mynota-label-text,
 .mynota-label-input {
   position: absolute;
-  z-index: 4;
+  z-index: calc(var(--z-base, 0) + 4);
   max-width: 46%;
   padding: 0.1em 0.45em;
   border: 1.5px solid;
@@ -2625,7 +2626,7 @@
   display: none;
 }
 .mynota-label-input {
-  z-index: 8;
+  z-index: calc(var(--z-base, 0) + 8);
   width: 11em;
   color: var(--nb-ink);
 }
@@ -2669,7 +2670,7 @@
 /* Covers */
 .mynota-cover {
   position: absolute;
-  z-index: 5;
+  z-index: calc(var(--z-base, 0) + 5);
   border: 1.5px solid color-mix(in srgb, var(--nb-ink) 65%, transparent);
   border-radius: 6px;
   background: var(--nb-a);
@@ -2717,7 +2718,7 @@
 .mynota-cover-handle,
 .mynota-crop > span {
   position: absolute;
-  z-index: 7;
+  z-index: calc(var(--z-base, 0) + 7);
   width: 14px;
   height: 14px;
   border: 2px solid var(--brand);
@@ -2729,7 +2730,7 @@
 }
 .mynota-cover-note {
   position: absolute;
-  z-index: 8;
+  z-index: calc(var(--z-base, 0) + 8);
   max-width: 60%;
   margin-top: 6px;
   padding: 3px 9px;
@@ -2749,7 +2750,7 @@
 }
 .mynota-crop {
   position: absolute;
-  z-index: 6;
+  z-index: calc(var(--z-base, 0) + 6);
   border: 2px solid var(--brand);
   box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.45);
   cursor: move;
@@ -2775,6 +2776,20 @@
 .mynota-crop > [data-corner='se'] {
   left: 100%;
   top: 100%;
+}
+/* A flashcard shows the picture outside a notebook, so it brings the colours itself. */
+.mynota-picture-study {
+  --nb-paper: var(--surface);
+  --nb-ink: var(--ink);
+  --nb-a: var(--brand);
+  --nb-hl: var(--color-ch-yellow);
+}
+.mynota-picture-study :is(.mynota-cover, .mynota-label) {
+  pointer-events: none;
+}
+.mynota-cover.is-asked {
+  outline: 3px solid var(--danger);
+  outline-offset: 2px;
 }
 @media (forced-colors: active) {
   .mynota-cover {

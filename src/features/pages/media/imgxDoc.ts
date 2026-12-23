@@ -200,7 +200,8 @@ export function extrasFromJson(raw: unknown, imageId: string): ImageExtras {
 export function seedExtras(doc: Y.Doc, raw: unknown): void {
   if (!raw || typeof raw !== 'object') return
   for (const id of Object.keys(raw)) {
-    if (getImgxMap(doc).has(id)) continue
+    const now = readExtras(doc, id)
+    if (now.labels.length || now.covers.length) continue
     const { labels, covers, cards } = extrasFromJson(raw, id)
     labels.forEach((l) => addLabel(doc, id, l))
     covers.forEach((c) => addCover(doc, id, c))
