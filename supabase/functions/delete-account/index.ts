@@ -1,7 +1,8 @@
 // Deletes the caller's own account and everything it owns (Phase 7.5, docs/security.md ›
 // Privacy and data rights). Deleting the auth user cascades in the database to the profile,
 // subjects, maps (with blocks, links, sources, cards, live documents), memberships, progress and
-// sign-in records; audit entries keep the action but lose the name.
+// sign-in records; audit entries keep the action but lose the name. The pictures on the pages of
+// those maps are removed from Storage too.
 //
 // Safety: the person must type their username, accounts with two-factor sign-in must be in a
 // two-factor session (aal2), and only the caller's own account can be deleted.
@@ -74,7 +75,20 @@ Deno.serve(async (req) => {
   })
   if (allowed === false) return reply(429, 'limit')
 
+  const { data: maps } = await admin.from('maps').select('id').eq('owner_id', user.id)
+  const mapIds = (maps ?? []).map((m: { id: string }) => m.id)
+
   const { error } = await admin.auth.admin.deleteUser(user.id)
   if (error) return reply(500, 'failed')
+
+  // The database put the files of the deleted maps in a queue. What cannot be removed now stays
+  // there for media-gc, so a storage problem never leaves an account half deleted.
+  for (const mapId of mapIds) {
+    const { data: rows } = await admin.rpc('media_gc_take', { p_map: mapId, p_limit: 1000 })
+    const paths = ((rows ?? []) as Array<{ path: string }>).map((r) => r.path)
+    if (!paths.length) continue
+    const { error: storageError } = await admin.storage.from('page-media').remove(paths)
+    if (!storageError) await admin.rpc('media_gc_done', { p_paths: paths })
+  }
   return reply(204)
 })
