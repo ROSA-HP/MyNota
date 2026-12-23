@@ -55,7 +55,7 @@ export function appendCardsAsSections(
       const head = blocks[0]
       // A heading or a plain first line is already the title: turn it into the section heading.
       if (head && (head.type === 'heading' || head.type === 'paragraph') && head.content?.length) {
-        const { cards: _c, level: _l, ...keep } = (head.attrs ?? {}) as Record<string, unknown>
+        const keep = (head.attrs ?? {}) as Record<string, unknown>
         out.push({
           type: 'heading',
           attrs: { ...(typeof keep.uid === 'string' ? { uid: keep.uid } : { uid: uid() }), level: 2 },

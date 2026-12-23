@@ -350,6 +350,9 @@ export type PageBoardJson = {
   ann?: unknown[]
   /** Labels and covers of the page's images, by image id. */
   imgx?: Record<string, unknown>
+  /** Free ink on the board, and the strokes of its drawing items by drawing id. */
+  strokes?: unknown[]
+  drawings?: Record<string, unknown[]>
 }
 
 export type PageRow = {
