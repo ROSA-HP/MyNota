@@ -48,6 +48,8 @@ interface AnnotationOverlayProps {
   canEdit: boolean
   sheetRef: RefObject<HTMLDivElement | null>
   zoom?: number
+  /** The overlay already sits inside a scaled container (Board), so it must not scale itself. */
+  insideScaled?: boolean
   penOverlayActive?: boolean
   penTool?: StrokeTool
   penColor?: string
@@ -95,6 +97,7 @@ export function AnnotationOverlay({
   canEdit,
   sheetRef,
   zoom = 100,
+  insideScaled = false,
   penOverlayActive = false,
   penTool = 'pen',
   penColor = 'palette',
@@ -103,7 +106,7 @@ export function AnnotationOverlay({
   penEraserActive = false,
 }: AnnotationOverlayProps) {
   const { t } = useTranslation()
-  const zoomScale = Math.max(0.25, zoom / 100)
+  const zoomScale = Math.max(0.1, zoom / 100)
 
   const tool = useAnnotationUi((s) => s.tool)
   const setTool = useAnnotationUi((s) => s.setTool)
@@ -490,6 +493,21 @@ export function AnnotationOverlay({
         'mynota-ann-layer pointer-events-none absolute inset-0 z-[var(--z-sticky,10)] overflow-visible',
         (tool === 'arrow' || reattachId) && 'mynota-ann-connecting',
       )}
+      // Positions are stored for 100 %. On a sheet the text zooms by font size, so the layer scales
+      // itself to stay on the text it is attached to.
+      style={
+        insideScaled || zoomScale === 1
+          ? undefined
+          : {
+              left: 0,
+              right: 'auto',
+              bottom: 'auto',
+              width: `${100 / zoomScale}%`,
+              height: `${100 / zoomScale}%`,
+              transform: `scale(${zoomScale})`,
+              transformOrigin: '0 0',
+            }
+      }
       aria-label={t('pages.ann.layerLabel')}
     >
       {/* Inline hint banner when connecting an arrow or re-attaching an orphan */}
