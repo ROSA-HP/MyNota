@@ -1744,6 +1744,8 @@ export const en = {
   },
   pages: {
     board: {
+      markdownNote:
+        'Note: this page is a board. Its cards are listed in reading order; positions are not kept in Markdown.',
       needsLive: 'Go online first; a board is built from the live page.',
       canvas: 'Board',
       hint: 'This page is a board. Double-click to add text.',

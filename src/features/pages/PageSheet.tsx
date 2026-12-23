@@ -904,6 +904,7 @@ export function PageSheet({
         onClose={() => setPrintPagesOpen(false)}
         activePage={page}
         activeContent={currentJson}
+        activeYDoc={yDoc}
         mapTitle={mapTitle}
       />
     </div>

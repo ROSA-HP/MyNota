@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import type { PageJsonContent, PageSettings } from '@/lib/database.types'
+import { fitBoardJson } from '../board/boardSnapshot'
+import type { PageBoardJson, PageJsonContent, PageSettings } from '@/lib/database.types'
 import { convertInlineMathInText, convertPlainMarkdownPaste, sanitizePastedHtml } from '../editor/paste'
 import { validateSafeUrl } from '../editor/url'
 import { MAX_PAGE_TITLE } from '../types'
@@ -10,6 +11,7 @@ export interface ImportedPageDraft {
   icon: string | null
   settings: Partial<PageSettings>
   contentJson: PageJsonContent
+  boardJson?: PageBoardJson | null
   skippedImagesCount: number
 }
 
@@ -213,6 +215,12 @@ const BackupPageSchema = z.object({
     .passthrough()
     .nullable()
     .optional(),
+  board_json: z
+    .object({ v: z.literal(1), items: z.array(z.unknown()).max(300) })
+    .passthrough()
+    .nullable()
+    .optional()
+    .catch(null),
 })
 
 const BackupPayloadSchema = z.union([
@@ -236,6 +244,7 @@ export function importJsonPagesBackup(rawJson: string): ImportedPageDraft[] {
         type: 'doc',
         content: [{ type: 'paragraph', content: [] }],
       },
+      boardJson: fitBoardJson((p.board_json as PageBoardJson | null | undefined) ?? null),
       skippedImagesCount: 0,
     }))
 }

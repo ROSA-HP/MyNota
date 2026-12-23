@@ -14,6 +14,7 @@ import {
   exportPageSvgBundle,
   exportSinglePageMarkdown,
   extractDrawingBlocks,
+  pageExportDoc,
   type PageExportFormat,
   type PageExportScope,
 } from './pageExport'
@@ -62,7 +63,10 @@ export function ExportPagesDialog({
   const currentDrawingsCount = activePage
     ? activePage.kind === 'sketch'
       ? 1
-      : extractDrawingBlocks(activeContent ?? activePage.content_json, activeYDoc).length
+      : extractDrawingBlocks(
+          pageExportDoc(activePage, { content: activeContent, yDoc: activeYDoc }).doc,
+          activeYDoc,
+        ).length
     : 0
 
   const handleExport = async () => {
@@ -107,6 +111,7 @@ export function ExportPagesDialog({
           mapTitle,
           activePageId: activePage?.id,
           activeContent,
+          activeYDoc,
         })
       }
       toast(t('export.done'), 'success')
@@ -141,6 +146,7 @@ export function ExportPagesDialog({
             title: draft.title,
             settings: draft.settings,
             contentJson: draft.contentJson,
+            boardJson: draft.boardJson,
           })
           if (row && !firstCreatedId) firstCreatedId = row.id
         }

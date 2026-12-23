@@ -3,36 +3,21 @@ import { Printer } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Alert, Button, Dialog } from '@/components/ui'
+import type * as Y from 'yjs'
 import { cn } from '@/lib/cn'
 import type { PageJsonContent, PageRow } from '@/lib/database.types'
+import { StaticPageContent } from '../editor/StaticPageContent'
+import { normalizeNotebookSettings } from '../notebook/settings'
 import { usePagesStore } from '../pagesStore'
-import { collectPagesForScope, type PageExportScope } from './pageExport'
+import { collectPagesForScope, pageExportDoc, type PageExportScope } from './pageExport'
 
 interface PrintPagesDialogProps {
   open: boolean
   onClose: () => void
   activePage: PageRow | null
   activeContent?: PageJsonContent | null
+  activeYDoc?: Y.Doc | null
   mapTitle: string
-}
-
-function renderSimplePrintText(node: PageJsonContent | null | undefined): string[] {
-  if (!node || !Array.isArray(node.content)) return []
-  const out: string[] = []
-  const walk = (n: PageJsonContent): string => {
-    if (typeof n.text === 'string') return n.text
-    if (n.type === 'mathInline' || n.type === 'mathBlock') return String(n.attrs?.latex ?? '')
-    if (n.type === 'ref') return String(n.attrs?.label ?? '')
-    if (n.type === 'tag') return `#${String(n.attrs?.name ?? '')}`
-    if (n.type === 'date') return String(n.attrs?.iso ?? '')
-    if (Array.isArray(n.content)) return n.content.map(walk).join('')
-    return ''
-  }
-  for (const block of node.content) {
-    const line = walk(block).trim()
-    if (line) out.push(line)
-  }
-  return out
 }
 
 export function PrintPagesDialog({
@@ -40,6 +25,7 @@ export function PrintPagesDialog({
   onClose,
   activePage,
   activeContent,
+  activeYDoc,
   mapTitle,
 }: PrintPagesDialogProps) {
   const { t } = useTranslation()
@@ -193,18 +179,19 @@ export function PrintPagesDialog({
               </div>
             )}
             {targetPages.map((pg) => {
-              const doc = pg.id === activePage?.id && activeContent ? activeContent : pg.content_json
-              const lines = renderSimplePrintText(doc)
+              const { doc } = pageExportDoc(pg, pg.id === activePage?.id ? { content: activeContent, yDoc: activeYDoc } : undefined)
+              const nb = normalizeNotebookSettings(pg.settings)
               return (
-                <article key={pg.id} className="mynota-print-page p-8">
+                <article
+                  key={pg.id}
+                  className="mynota-print-page p-8"
+                  data-nb-palette={nb.palette}
+                  data-nb-font={nb.fontPair}
+                >
                   <h2 dir="auto" className="mb-4 border-b border-line-subtle pb-2 text-2xl font-bold">
                     {pg.title.trim() || t('pages.untitled')}
                   </h2>
-                  {lines.map((line, i) => (
-                    <p key={i} dir="auto" className="mb-2 text-sm leading-relaxed">
-                      {line}
-                    </p>
-                  ))}
+                  <StaticPageContent json={doc} />
                 </article>
               )
             })}
