@@ -47,6 +47,13 @@ export const DENSITY_LINE_STEPS: Record<PageDensity, number> = {
   relaxed: 36,
 }
 
+/** A drawing page that has not been turned into a board (or a page) yet. */
+export function isSketchCanvas(page: { kind: string; settings?: PageSettings | null } | null | undefined): boolean {
+  if (page?.kind !== 'sketch') return false
+  const canvas = page.settings?.canvas
+  return !canvas || canvas === 'paged' || canvas === 'infinite'
+}
+
 export const SHEET_WIDTH_PX: Record<PageWidth, number | null> = {
   a4: 794,
   wide: 1100,
