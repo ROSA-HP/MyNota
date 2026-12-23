@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronRight, Download, Eye, Layers, PanelLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import type * as Y from 'yjs'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Badge, IconButton, Logo, Spinner, buttonClasses, toast } from '@/components/ui'
 import { useAuth } from '@/features/auth/authStore'
@@ -18,20 +19,29 @@ import { supabaseDocStore } from '@/features/workspace/live/transport'
 import { useWorkspace } from '@/features/workspace/workspaceStore'
 import { useAppSettings } from '@/lib/appSettings'
 import { cn } from '@/lib/cn'
-import type { PageJsonContent, PageRefKind, PageSettings, SubjectRow } from '@/lib/database.types'
+import type {
+  PageBoardJson,
+  PageJsonContent,
+  PageRefKind,
+  PageSettings,
+  SubjectRow,
+} from '@/lib/database.types'
 import { supabase } from '@/lib/supabase'
 import { usePreferences } from '@/features/settings/preferencesStore'
+import { BOARD_CONVERT } from './board/changeMode'
+import { buildBoardJson, touchesBoard } from './board/boardSnapshot'
 import { formatLocalDateIso, openOrCreateDailyPage } from './daily/dailyPage'
 import { maybeSeedWelcomePage } from './onboarding/welcomePage'
 import { usePageCardSync } from './cards/usePageCardSync'
 import { getPageSchema } from './editor/extensions'
 import { LivePage } from './live/livePage'
 import { pageDocToJson } from './live/pageDoc'
+import { isSketchCanvas } from './notebook/settings'
 import { openSupabasePagesChannel, type PagesChannel } from './live/pagesTransport'
 import { firstLeafPageId, registerTreeBroadcast, usePagesStore } from './pagesStore'
 import { PagesView } from './PagesView'
 import { QuickSwitcherDialog } from './QuickSwitcherDialog'
-import { countWords, extractBodyText } from './snapshot'
+import { countWords, extractBodyText, wholePageDoc } from './snapshot'
 import { ViewSwitch } from './ViewSwitch'
 
 function useSubject(subjectId: string | null | undefined) {
@@ -147,6 +157,9 @@ export function PagesRoute() {
   const [seenOpenId, setSeenOpenId] = useState<string | null>(null)
   const [dismissedDeletedId, setDismissedDeletedId] = useState<string | null>(null)
   const [syncJson, setSyncJson] = useState<PageJsonContent | null>(null)
+  const [syncBoard, setSyncBoard] = useState<{ pageId: string; json: PageBoardJson | null } | null>(
+    null,
+  )
   const cardSyntaxEnabled = usePreferences((s) => s.cardSyntax)
 
   const channelRef = useRef<PagesChannel | null>(null)
@@ -289,9 +302,11 @@ export function PagesRoute() {
   usePageCardSync({
     pageId: activePage?.id ?? null,
     contentJson: syncJson ?? activePage?.content_json ?? null,
+    boardJson:
+      syncBoard && syncBoard.pageId === activePage?.id ? syncBoard.json : activePage?.board_json,
     canEdit,
     enabled: cardSyntaxEnabled,
-    isSketch: activePage?.kind === 'sketch',
+    isSketch: isSketchCanvas(activePage),
   })
 
   useEffect(() => {
@@ -399,6 +414,37 @@ export function PagesRoute() {
     )
     livePageRef.current = lp
 
+    // Editors report their own page text; this covers everything else that is saved with the page:
+    // board items, the text of extra cards, annotations on a board, image labels and covers.
+    let boardTimer: ReturnType<typeof setTimeout> | null = null
+    let keepOldBoard = false
+    const saveBoard = () => {
+      boardTimer = null
+      if (!usePagesStore.getState().canEdit) return
+      const row = usePagesStore.getState().pages[target.id]
+      const json = pageDocToJson(lp.doc)
+      const boardJson = buildBoardJson(lp.doc)
+      lastJsonRef.current = json
+      setSyncJson(json)
+      setSyncBoard({ pageId: target.id, json: boardJson })
+      setLiveWords(countWords(extractBodyText(wholePageDoc(json, boardJson))))
+      usePagesStore.getState().scheduleSnapshot({
+        id: target.id,
+        title: titleRef.current || (row?.title ?? target.title),
+        contentJson: json,
+        // Right after a board became a page the row keeps the board, so it is not lost at once.
+        ...(keepOldBoard ? {} : { boardJson }),
+      })
+      keepOldBoard = false
+    }
+    const onAfterTransaction = (tr: Y.Transaction) => {
+      if (!tr.local || cancelled || !touchesBoard(lp.doc, tr)) return
+      if (tr.origin === BOARD_CONVERT) keepOldBoard = true
+      if (boardTimer) clearTimeout(boardTimer)
+      boardTimer = setTimeout(saveBoard, 400)
+    }
+    lp.doc.on('afterTransaction', onAfterTransaction)
+
     void lp
       .load(target)
       .then(() => {
@@ -418,6 +464,11 @@ export function PagesRoute() {
       })
 
     return () => {
+      lp.doc.off('afterTransaction', onAfterTransaction)
+      if (boardTimer) {
+        clearTimeout(boardTimer)
+        saveBoard()
+      }
       cancelled = true
       void usePagesStore.getState().flushSnapshot()
       if (livePageRef.current === lp) livePageRef.current = null

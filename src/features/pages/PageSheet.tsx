@@ -8,6 +8,14 @@ import { Alert, Button } from '@/components/ui'
 import type { PageAiAction } from '@/ai/schemas/pageAi'
 import type { PageJsonContent, PageRefKind, PageRow, PageSettings } from '@/lib/database.types'
 import { PageAiPanel } from './ai/PageAiPanel'
+import { BoardCanvas, type BoardApi } from './board/BoardCanvas'
+import { BoardExportDialog } from './board/BoardExportDialog'
+import { appendCardsAsSections } from './board/boardConvert'
+import { MAIN_CARD_ID, MAX_CARD_CHARS, cardFragment, type BoardItem } from './board/boardModel'
+import { addCardFromJson } from './board/boardActions'
+import { buildBoardJson, boardJsonItems } from './board/boardSnapshot'
+import { useStaticPageDoc } from './board/useStaticPageDoc'
+import { pageDocToJson } from './live/pageDoc'
 import { AnnotationOverlay } from './annotations/AnnotationOverlay'
 import type { StrokeTool } from './annotations/schema'
 import { fetchPageNodeLinks } from './bridge/bridgeRepo'
@@ -38,6 +46,7 @@ import {
   computeFitWidthZoom,
   computeZoomCenteredScroll,
   normalizeNotebookSettings,
+  resolveLineStep,
   writingMode,
   type WritingMode,
 } from './notebook/settings'
@@ -130,6 +139,9 @@ export function PageSheet({
   onRestoreSnapshot,
 }: PageSheetProps) {
   const { t } = useTranslation()
+  const boardApiRef = useRef<(() => BoardApi | null) | null>(null)
+  const [boardExportOpen, setBoardExportOpen] = useState(false)
+  const [editingCard, setEditingCard] = useState<string | null>(null)
   const sheetPaperRef = useRef<HTMLDivElement>(null)
   const editorActionsRef = useRef<{ openFind: () => void; openShortcuts: () => void } | null>(null)
   const [editorInst, setEditorInst] = useState<Editor | null>(null)
@@ -289,6 +301,13 @@ export function PageSheet({
     }
   }
 
+  const isBoard = page !== null && writingMode(page.settings) === 'board'
+  const staticDoc = useStaticPageDoc(page, isBoard && !yDoc)
+  const boardDoc = isBoard ? (yDoc ?? staticDoc) : null
+
+  // An editor belongs to one card; nothing may keep writing into it after the card closed.
+  if (isBoard && !editingCard && editorInst) setEditorInst(null)
+
   if (deletedNotice) {
     return (
       <div className="mx-auto w-full max-w-[794px]">
@@ -366,6 +385,138 @@ export function PageSheet({
     applyZoom(computeFitPageZoom(vw, vh, baseW, A4_HEIGHT_PX, 48))
   }
 
+  const rtl = nb.lang ? nb.lang === 'ar' : document.documentElement.dir === 'rtl'
+  const readJson = (): PageJsonContent => {
+    if (boardDoc)
+      return appendCardsAsSections(
+        pageDocToJson(boardDoc),
+        boardJsonItems(buildBoardJson(boardDoc)),
+        { rtl, untitled: t('pages.board.emptyCard') },
+      )
+    return (editorInst?.getJSON() as PageJsonContent | undefined) ?? staticContent ?? page.content_json ?? { type: 'doc' }
+  }
+  const dialogOpen =
+    aiCardsOpen || aiPanelState.open || saveTemplateOpen || exportPagesOpen || printPagesOpen
+  const currentJson = dialogOpen ? readJson() : page.content_json
+
+  const editorProps = {
+    pageId: page.id,
+    lang: nb.lang,
+    paper: nb.paper,
+    smartSymbols: nb.smartSymbols && prefSmartSymbols,
+    arrowFlip: prefArrowFlip === 'off' ? ('off' as const) : nb.arrowFlip,
+    canEdit,
+    linkedNodesByUid,
+    onTocUpdate,
+    onScrollParent,
+    onOpenRef,
+    onOpenTag,
+    onOpenDate,
+    onApplyTemplateSettings,
+    onEditorReady: setEditorInst,
+    onRegisterActions: registerEditorActions,
+    onOpenAiTools: (
+      range: { from: number; to: number } | null,
+      text: string,
+      action?: PageAiAction | null,
+    ) => setAiPanelState({ open: true, range, text, action: action ?? null }),
+    onSendSelectionToMap: (selDoc: PageJsonContent) =>
+      setSendMapState({ open: true, content: selDoc, selectionOnly: true }),
+  }
+
+  const renderCard = (item: BoardItem, onLimit: () => void, overlayHost: HTMLElement | null) => {
+    if (!boardDoc) return null
+    const main = item.id === MAIN_CARD_ID
+    return (
+      <PageEditorErrorBoundary
+        pageId={page.id}
+        canRestoreSnapshot={Boolean(onRestoreSnapshot)}
+        onRestoreFromSnapshot={onRestoreSnapshot}
+      >
+        <PageEditor
+          key={item.id}
+          {...editorProps}
+          fragment={cardFragment(boardDoc, item.id)}
+          yDoc={boardDoc}
+          externalUndo
+          overlayHost={overlayHost}
+          charLimit={main ? undefined : MAX_CARD_CHARS}
+          onCharLimit={onLimit}
+        />
+      </PageEditorErrorBoundary>
+    )
+  }
+
+  const header = !focusMode && (
+              <PageHeader
+                page={page}
+                canEdit={canEdit}
+                focusMode={focusMode}
+                onToggleFocus={onToggleFocus}
+                styleOpen={styleOpen}
+                onOpenStyle={onOpenStyle}
+                hasOutline={hasOutline}
+                outlineCollapsed={outlineCollapsed}
+                onToggleOutline={onToggleOutline}
+                penOverlayActive={penOverlayActive}
+                onTogglePenOverlay={() => setPenOverlayActive((a) => !a)}
+                hideRecall={hideRecall}
+                onToggleHideRecall={() => {
+                  setHideRecall((h) => !h)
+                  sheetPaperRef.current
+                    ?.querySelectorAll('[data-revealed="true"]')
+                    .forEach((el) => el.removeAttribute('data-revealed'))
+                }}
+                onOpenAiCards={() => setAiCardsOpen(true)}
+                onOpenAiTools={() =>
+                  setAiPanelState({
+                    open: true,
+                    range: null,
+                    text: extractBodyText(readJson()),
+                    action: null,
+                  })
+                }
+                onOpenSendToMap={() =>
+                  setSendMapState({
+                    open: true,
+                    content: readJson(),
+                    selectionOnly: false,
+                  })
+                }
+                onOpenSaveTemplate={() => setSaveTemplateOpen(true)}
+                onOpenExport={() => setExportPagesOpen(true)}
+                onOpenPrint={() => (boardDoc ? setBoardExportOpen(true) : setPrintPagesOpen(true))}
+                onOpenFind={() => editorActionsRef.current?.openFind()}
+                onOpenShortcuts={() => editorActionsRef.current?.openShortcuts()}
+                onRestoreSnapshot={onRestoreSnapshot}
+                linkedRootNodeId={linkedRootNodeId}
+                onLangChange={onLangChange}
+                onChangeMode={onChangeMode}
+                onSelectPage={(id) => onSelectPage?.(id)}
+                onDeleted={onOpenFirstPage}
+              />
+            
+  )
+
+  const titleInput = (
+            <div className="mynota-title-wrap" data-nb-title-style={nb.titleStyle}>
+              {nb.titleStyle === 'tape' && <WashiTapeStrip position="top-center" pattern="stripes" />}
+              <input
+                type="text"
+                dir="auto"
+                lang={nb.lang}
+                readOnly={!canEdit}
+                value={title}
+                maxLength={MAX_PAGE_TITLE}
+                placeholder={t('pages.untitled')}
+                aria-label={t('pages.titleLabel')}
+                onChange={(e) => onTitleChange(e.target.value)}
+                onBlur={onTitleBlur}
+                className="mynota-title-input"
+              />
+            </div>
+  )
+
   const mobileSaveLabel = fromCache
     ? t('pages.header.offline')
     : saveState === 'saving'
@@ -378,9 +529,9 @@ export function PageSheet({
 
   return (
     <div
-      className="mynota-nb-container relative"
+      className={cn('mynota-nb-container relative', boardDoc && 'flex h-full min-h-0 flex-col')}
       data-page-mode={mode}
-      data-nb-width={nb.width}
+      data-nb-width={boardDoc ? 'full' : nb.width}
       data-nb-density={nb.density}
       style={sheetStyle}
     >
@@ -401,6 +552,46 @@ export function PageSheet({
 
       {nb.sketchy && <SketchFilterDef />}
 
+      {boardDoc ? (
+        <article
+          className="mynota-page-sheet mynota-board-page flex min-h-0 flex-1 flex-col"
+          data-nb-palette={nb.palette}
+          data-nb-font={nb.fontPair}
+          data-nb-bullet={nb.bulletStyle}
+          data-nb-title-style={nb.titleStyle}
+          data-nb-density={nb.density}
+          data-math-size={nb.mathSize ?? prefMathSize}
+          style={{ ...sheetStyle, '--zoom': 1 } as CSSProperties}
+        >
+          <div className="mynota-board-head mynota-print-hide">
+            {header}
+            {!focusMode && titleInput}
+          </div>
+          <BoardCanvas
+            key={`${page.id}:${yDoc ? 'live' : 'static'}`}
+            pageId={page.id}
+            doc={boardDoc}
+            canEdit={canEdit && Boolean(yDoc)}
+            paper={nb.paper}
+            lineStep={resolveLineStep(nb)}
+            rtl={rtl}
+            editor={editorInst}
+            scrollUid={scrollUid}
+            renderEditor={renderCard}
+            renderImage={() => null}
+            mainFooter={
+              <div className="mynota-print-hide">
+                <LinkedReferences
+                  pageId={page.id}
+                  onOpenPage={(id, uid) => onSelectPage?.(id, uid)}
+                />
+              </div>
+            }
+            onEditingChange={setEditingCard}
+            apiRef={boardApiRef}
+          />
+        </article>
+      ) : (
       <article
         className={cn('mynota-page-sheet', penOverlayActive && 'mynota-pen-active')}
         data-nb-palette={nb.palette}
@@ -458,72 +649,8 @@ export function PageSheet({
               }
             }}
           >
-            {!focusMode && (
-              <PageHeader
-                page={page}
-                canEdit={canEdit}
-                focusMode={focusMode}
-                onToggleFocus={onToggleFocus}
-                styleOpen={styleOpen}
-                onOpenStyle={onOpenStyle}
-                hasOutline={hasOutline}
-                outlineCollapsed={outlineCollapsed}
-                onToggleOutline={onToggleOutline}
-                penOverlayActive={penOverlayActive}
-                onTogglePenOverlay={() => setPenOverlayActive((a) => !a)}
-                hideRecall={hideRecall}
-                onToggleHideRecall={() => {
-                  setHideRecall((h) => !h)
-                  sheetPaperRef.current
-                    ?.querySelectorAll('[data-revealed="true"]')
-                    .forEach((el) => el.removeAttribute('data-revealed'))
-                }}
-                onOpenAiCards={() => setAiCardsOpen(true)}
-                onOpenAiTools={() =>
-                  setAiPanelState({
-                    open: true,
-                    range: null,
-                    text: extractBodyText(editorInst?.getJSON() ?? staticContent ?? page.content_json),
-                    action: null,
-                  })
-                }
-                onOpenSendToMap={() =>
-                  setSendMapState({
-                    open: true,
-                    content: (editorInst?.getJSON() as PageJsonContent | undefined) ?? staticContent ?? page.content_json,
-                    selectionOnly: false,
-                  })
-                }
-                onOpenSaveTemplate={() => setSaveTemplateOpen(true)}
-                onOpenExport={() => setExportPagesOpen(true)}
-                onOpenPrint={() => setPrintPagesOpen(true)}
-                onOpenFind={() => editorActionsRef.current?.openFind()}
-                onOpenShortcuts={() => editorActionsRef.current?.openShortcuts()}
-                onRestoreSnapshot={onRestoreSnapshot}
-                linkedRootNodeId={linkedRootNodeId}
-                onLangChange={onLangChange}
-                onChangeMode={onChangeMode}
-                onSelectPage={(id) => onSelectPage?.(id)}
-                onDeleted={onOpenFirstPage}
-              />
-            )}
-
-            <div className="mynota-title-wrap" data-nb-title-style={nb.titleStyle}>
-              {nb.titleStyle === 'tape' && <WashiTapeStrip position="top-center" pattern="stripes" />}
-              <input
-                type="text"
-                dir="auto"
-                lang={nb.lang}
-                readOnly={!canEdit}
-                value={title}
-                maxLength={MAX_PAGE_TITLE}
-                placeholder={t('pages.untitled')}
-                aria-label={t('pages.titleLabel')}
-                onChange={(e) => onTitleChange(e.target.value)}
-                onBlur={onTitleBlur}
-                className="mynota-title-input"
-              />
-            </div>
+            {header}
+            {titleInput}
 
             <PageEditorErrorBoundary
               pageId={page.id}
@@ -532,32 +659,12 @@ export function PageSheet({
             >
               <PageEditor
                 key={`${page.id}:${fragment ? 'live' : 'static'}`}
-                pageId={page.id}
-                lang={nb.lang}
-                paper={nb.paper}
-                smartSymbols={nb.smartSymbols && prefSmartSymbols}
-                arrowFlip={prefArrowFlip === 'off' ? 'off' : nb.arrowFlip}
+                {...editorProps}
                 fragment={fragment}
                 yDoc={yDoc}
                 staticContent={staticContent ?? page.content_json}
-                canEdit={canEdit}
                 scrollUid={scrollUid}
-                linkedNodesByUid={linkedNodesByUid}
                 onJsonChange={onJsonChange}
-                onTocUpdate={onTocUpdate}
-                onScrollParent={onScrollParent}
-                onOpenRef={onOpenRef}
-                onOpenTag={onOpenTag}
-                onOpenDate={onOpenDate}
-                onApplyTemplateSettings={onApplyTemplateSettings}
-                onEditorReady={setEditorInst}
-                onRegisterActions={registerEditorActions}
-                onOpenAiTools={(range, text, action) =>
-                  setAiPanelState({ open: true, range, text, action: action ?? null })
-                }
-                onSendSelectionToMap={(selDoc) =>
-                  setSendMapState({ open: true, content: selDoc, selectionOnly: true })
-                }
               />
             </PageEditorErrorBoundary>
 
@@ -593,9 +700,10 @@ export function PageSheet({
           />
         </div>
       </article>
+      )}
 
       {/* Slim status line below sheet (word count + small-screen save state) */}
-      <div className="mynota-print-hide mt-2 flex items-center justify-between gap-3 px-1 text-[11px] font-medium text-ink-faint">
+      <div className="mynota-print-hide mt-1 flex items-center justify-between gap-3 px-1 text-[11px] font-medium text-ink-faint">
         <span className="font-mono tabular-nums">{t('pages.words', { count: wordCount })}</span>
         <span className="sm:hidden">{mobileSaveLabel}</span>
         {focusMode && onToggleFocus && (
@@ -610,7 +718,7 @@ export function PageSheet({
       </div>
 
       {/* Pen overlay toolbar stays strictly inside the canvas column */}
-      {canEdit && penOverlayActive && (
+      {canEdit && penOverlayActive && !boardDoc && (
         <div className="mynota-print-hide sticky bottom-3 z-[var(--z-toolbar,30)] mt-3 flex justify-center px-3">
           <div className="max-w-full">
             <DrawingToolbar
@@ -631,7 +739,7 @@ export function PageSheet({
       )}
 
       {/* Floating Zoom pill anchored at bottom-end of canvas column */}
-      {onZoomChange && (
+      {onZoomChange && !boardDoc && (
         <div
           role="group"
           aria-label={t('pages.header.zoom')}
@@ -691,11 +799,10 @@ export function PageSheet({
         <PageCardsAiDialog
           open={aiCardsOpen}
           title={title}
-          bodyText={extractBodyText(editorInst?.getJSON() ?? staticContent ?? page.content_json)}
+          bodyText={extractBodyText(currentJson)}
           lang={nb.lang}
           onClose={() => setAiCardsOpen(false)}
           onInsertCards={(cards) => {
-            if (!editorInst || editorInst.isDestroyed) return
             const nodes = [
               {
                 type: 'heading',
@@ -720,6 +827,11 @@ export function PageSheet({
                 })),
               },
             ]
+            if (boardDoc) {
+              addCardFromJson(boardDoc, { type: 'doc', content: nodes })
+              return
+            }
+            if (!editorInst || editorInst.isDestroyed) return
             const end = editorInst.state.doc.content.size
             editorInst.chain().insertContentAt(end, nodes).run()
           }}
@@ -747,7 +859,7 @@ export function PageSheet({
         <SaveTemplateDialog
           open={saveTemplateOpen}
           page={page}
-          contentJson={(editorInst?.getJSON() as PageJsonContent | undefined) ?? staticContent ?? page.content_json}
+          contentJson={currentJson}
           onClose={() => setSaveTemplateOpen(false)}
         />
       )}
@@ -757,7 +869,7 @@ export function PageSheet({
           open={aiPanelState.open}
           editor={editorInst}
           pageTitle={title}
-          pageBodyText={extractBodyText(editorInst?.getJSON() ?? staticContent ?? page.content_json)}
+          pageBodyText={extractBodyText(currentJson)}
           language={nb.lang ?? null}
           selectionRange={aiPanelState.range}
           selectedText={aiPanelState.text}
@@ -770,19 +882,28 @@ export function PageSheet({
         open={exportPagesOpen}
         onClose={() => setExportPagesOpen(false)}
         activePage={page}
-        activeContent={(editorInst?.getJSON() as PageJsonContent | undefined) ?? staticContent ?? page.content_json}
+        activeContent={currentJson}
         activeYDoc={yDoc ?? null}
-        getSheetElement={() => sheetPaperRef.current}
+        getSheetElement={boardDoc ? undefined : () => sheetPaperRef.current}
         canEdit={canEdit}
         mapTitle={mapTitle}
         onImportedPage={(id) => onSelectPage?.(id)}
       />
 
+      {boardDoc && (
+        <BoardExportDialog
+          open={boardExportOpen}
+          title={title || t('pages.untitled')}
+          apiRef={boardApiRef}
+          onClose={() => setBoardExportOpen(false)}
+        />
+      )}
+
       <PrintPagesDialog
         open={printPagesOpen}
         onClose={() => setPrintPagesOpen(false)}
         activePage={page}
-        activeContent={(editorInst?.getJSON() as PageJsonContent | undefined) ?? staticContent ?? page.content_json}
+        activeContent={currentJson}
         mapTitle={mapTitle}
       />
     </div>
