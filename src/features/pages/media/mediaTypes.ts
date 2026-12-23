@@ -118,6 +118,6 @@ export function readPictureLook(attrs: Record<string, unknown>): PictureLook {
 export function altFromLabels(labels: readonly ImageLabel[], intro: string): string {
   const named = labels.filter((l) => l.text.trim())
   if (!named.length) return ''
-  const list = named.map((l) => (l.style === 'number' && l.n ? `${l.n} ${l.text.trim()}` : l.text.trim()))
+  const list = named.map((l, i) => `${l.style === 'number' && l.n ? l.n : i + 1} ${l.text.trim()}`)
   return `${intro} ${list.join(', ')}`.slice(0, 500)
 }
