@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Editor } from '@tiptap/core'
 import type { TableOfContentData } from '@tiptap/extension-table-of-contents'
 import { FilePlus2, Maximize, Minus, Plus, ScanSearch, WifiOff } from 'lucide-react'
@@ -28,6 +28,9 @@ import { PrintPagesDialog } from './export/PrintPagesDialog'
 import { DrawingToolbar, type CanvasTool } from './ink/DrawingToolbar'
 import { readToolbarDock, writeToolbarDock, type ToolbarDock } from './layoutPrefs'
 import { LinkedReferences } from './LinkedReferences'
+import { BoardPicture } from './media/BoardPicture'
+import { startImageUpload } from './media/imageUploads'
+import { PageMediaContext, setCurrentPageMedia, type PageMedia } from './media/pictureContext'
 import {
   NotebookRingsOverlay,
   SketchFilterDef,
@@ -57,6 +60,7 @@ import { SaveTemplateDialog } from './templates/SaveTemplateDialog'
 import { MAX_PAGE_TITLE } from './types'
 import { usePreferences } from '@/features/settings/preferencesStore'
 import { useWorkspace } from '@/features/workspace/workspaceStore'
+import { useAppSettings } from '@/lib/appSettings'
 import { cn } from '@/lib/cn'
 
 interface PageSheetProps {
@@ -301,9 +305,37 @@ export function PageSheet({
     }
   }
 
+  const imagesEnabled = useAppSettings((s) => s.imagesEnabled)
   const isBoard = page !== null && writingMode(page.settings) === 'board'
   const staticDoc = useStaticPageDoc(page, isBoard && !yDoc)
   const boardDoc = isBoard ? (yDoc ?? staticDoc) : null
+
+  const mediaDoc = yDoc ?? staticDoc
+  const mediaMap = page?.map_id
+  const mediaPage = page?.id
+  const mediaImgx = mediaDoc ? undefined : (page?.board_json as { imgx?: unknown } | null | undefined)?.imgx
+  const media = useMemo<PageMedia | null>(
+    () => (mediaMap && mediaPage ? { mapId: mediaMap, pageId: mediaPage, doc: mediaDoc, imgx: mediaImgx } : null),
+    [mediaMap, mediaPage, mediaDoc, mediaImgx],
+  )
+  useEffect(() => {
+    if (!canEdit || !yDoc) return
+    setCurrentPageMedia(media)
+    return () => setCurrentPageMedia(null)
+  }, [media, canEdit, yDoc])
+  const addPicture = useCallback(
+    (id: string, file: Blob) => {
+      if (media) void startImageUpload(media, id, file)
+    },
+    [media],
+  )
+  const renderPicture = useCallback(
+    (item: BoardItem, ui: { selected: boolean; toolbarHost: HTMLElement | null }) =>
+      boardDoc ? (
+        <BoardPicture doc={boardDoc} item={item} canEdit={canEdit && Boolean(yDoc)} {...ui} />
+      ) : null,
+    [boardDoc, canEdit, yDoc],
+  )
 
   // An editor belongs to one card; nothing may keep writing into it after the card closed.
   if (isBoard && !editingCard && editorInst) setEditorInst(null)
@@ -528,6 +560,7 @@ export function PageSheet({
           : t('ws.saved')
 
   return (
+    <PageMediaContext.Provider value={media}>
     <div
       className={cn('mynota-nb-container relative', boardDoc && 'flex h-full min-h-0 flex-col')}
       data-page-mode={mode}
@@ -578,7 +611,8 @@ export function PageSheet({
             editor={editorInst}
             scrollUid={scrollUid}
             renderEditor={renderCard}
-            renderImage={() => null}
+            renderImage={renderPicture}
+            onAddImage={canEdit && yDoc && imagesEnabled ? addPicture : undefined}
             mainFooter={
               <div className="mynota-print-hide">
                 <LinkedReferences
@@ -908,5 +942,6 @@ export function PageSheet({
         mapTitle={mapTitle}
       />
     </div>
+    </PageMediaContext.Provider>
   )
 }

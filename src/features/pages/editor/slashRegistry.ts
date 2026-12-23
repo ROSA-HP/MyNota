@@ -1,3 +1,7 @@
+import { useAppSettings } from '@/lib/appSettings'
+import { insertImages } from '../media/ImageNode'
+import { pickImages } from '../media/imageUploads'
+import { currentPageMedia } from '../media/pictureContext'
 import type { Editor, Range } from '@tiptap/core'
 import { matchesQuery, normalizeForSearch } from '@/lib/searchText'
 import { mathEditorBridge } from './MathNodes'
@@ -205,6 +209,8 @@ export function openMathNodeFromEditor(
     }
   }, 15)
 }
+
+const imagesAllowed = () => useAppSettings.getState().imagesEnabled && Boolean(currentPageMedia()?.doc)
 
 function isInsideStructuredContainer(editor: Editor): boolean {
   const { $from } = editor.state.selection
@@ -1071,6 +1077,42 @@ export function ensureDefaultSlashItems(): void {
     run: (editor, range) => {
       editor.chain().focus().deleteRange(range).run()
       addStickyNoteHandler?.()
+    },
+  })
+
+  // Prompt 15: Pictures
+  slashRegistry.register({
+    id: 'image',
+    group: 'insert',
+    icon: 'Image',
+    labelKey: 'pages.slash.image',
+    hintKey: 'pages.slash.imageHint',
+    keywords: {
+      en: ['image', 'picture', 'photo', 'screenshot', 'figure', 'upload'],
+      ar: ['صورة', 'صور', 'لقطة شاشة', 'شكل', 'رفع'],
+      de: ['bild', 'foto', 'grafik', 'screenshot', 'abbildung', 'hochladen'],
+    },
+    when: () => imagesAllowed(),
+    run: (editor, range) => {
+      editor.chain().focus().deleteRange(range).run()
+      pickImages((files) => insertImages(editor, files))
+    },
+  })
+  slashRegistry.register({
+    id: 'camera',
+    group: 'insert',
+    icon: 'Camera',
+    labelKey: 'pages.slash.camera',
+    hintKey: 'pages.slash.cameraHint',
+    keywords: {
+      en: ['camera', 'photo', 'take photo', 'scan'],
+      ar: ['كاميرا', 'التقاط صورة', 'تصوير'],
+      de: ['kamera', 'foto aufnehmen', 'scannen'],
+    },
+    when: () => imagesAllowed() && matchMedia('(pointer: coarse)').matches,
+    run: (editor, range) => {
+      editor.chain().focus().deleteRange(range).run()
+      pickImages((files) => insertImages(editor, files), { camera: true, multiple: false })
     },
   })
 

@@ -54,6 +54,7 @@ import {
 } from '../shortcuts/ShortcutExtension'
 import type { ShortcutOverrides } from '../shortcuts/registry'
 import { DrawingNode } from '../ink/DrawingNode'
+import { ImageNode } from '../media/ImageNode'
 import { CardSyntaxExtension, setCardSyntaxEnabledGetter } from '../cards/cardSyntax'
 import { MapEmbedNode } from '../bridge/MapEmbedNode'
 import { MapLinkDecorationsExtension } from '../bridge/mapLinkDecorations'
@@ -104,6 +105,7 @@ const BLOCK_TYPES = [
   'cornell',
   'flowChain',
   'drawing',
+  'image',
   'mapEmbed',
 ]
 
@@ -217,6 +219,7 @@ export function createBasePageExtensions(opts?: {
     FlowChainNode,
     FlowStepNode,
     DrawingNode,
+    ImageNode,
     MapEmbedNode,
     CharacterCount,
     UniqueID.configure({

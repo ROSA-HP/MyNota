@@ -12,7 +12,7 @@ import { StickerSvg } from '../editor/StickerNode'
 import { readDrawingStrokes } from '../ink/inkDoc'
 import { getCachedStrokeRender } from '../ink/strokeRender'
 import { getStickerDef } from '../stickers/catalog'
-import { MAIN_CARD_ID, cardFragment, cardJson, hasText, type BoardItem } from './boardModel'
+import { MAIN_CARD_ID, cardFragment, cardJson, growsWithContent, hasText, type BoardItem } from './boardModel'
 
 const PADDING = { small: 8, normal: 16, large: 28 } as const
 
@@ -117,7 +117,7 @@ export interface BoardItemViewProps {
   total: number
   draggedBy?: string
   renderEditor: (item: BoardItem) => ReactNode
-  renderImage: (item: BoardItem) => ReactNode
+  renderImage: (item: BoardItem, selected: boolean) => ReactNode
   onMeasure: (id: string, height: number) => void
   onFocus: (id: string) => void
 }
@@ -144,7 +144,7 @@ export const BoardItemView = memo(function BoardItemView({
   const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const text = hasText(item)
-  const grows = text && !item.fixedH
+  const grows = growsWithContent(item)
 
   useEffect(() => {
     const el = ref.current
@@ -165,7 +165,7 @@ export const BoardItemView = memo(function BoardItemView({
     if (mode === 'edit') body = renderEditor(item)
     else if (mode === 'live') body = <CardLiveView doc={doc} id={item.id} label={label} />
     else body = <CardLightView doc={doc} id={item.id} />
-  } else if (item.type === 'image') body = renderImage(item)
+  } else if (item.type === 'image') body = renderImage(item, selected)
   else if (item.type === 'drawing') body = <DrawingItem doc={doc} item={item} />
   else
     body = (

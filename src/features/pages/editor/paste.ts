@@ -1,3 +1,4 @@
+import { parsePictureData } from '../media/ImageNode'
 import type { PageJsonContent } from '@/lib/database.types'
 import { validateSafeUrl } from './url'
 
@@ -90,6 +91,13 @@ export function sanitizePastedHtml(html: string): string {
       const lower = tag.toLowerCase()
       const attrStr = attrs.length ? ` ${attrs.join(' ')}` : ''
       return `<${lower}${attrStr}>${inner || ''}</${lower}>`
+    }
+
+    // A picture copied inside MyNota: only its checked settings are kept, never an address.
+    if (tag === 'FIGURE' && el.hasAttribute('data-picture')) {
+      const data = escapeAttr(JSON.stringify(parsePictureData(el.getAttribute('data-picture'))))
+      const uid = escapeAttr((el.getAttribute('data-uid') ?? '').slice(0, 64))
+      return `<figure data-picture="${data}"${uid ? ` data-uid="${uid}"` : ''}></figure>`
     }
 
     const inner = [...el.childNodes].map(cleanNode).join('')

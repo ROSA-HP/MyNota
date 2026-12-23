@@ -2405,3 +2405,379 @@
 .mynota-board-print:last-child {
   break-after: auto;
 }
+
+/* Pictures (V2 Prompt 15) ------------------------------------------------------------------ */
+.mynota-image-block {
+  position: relative;
+  max-width: 100%;
+  margin-block: 14px;
+}
+.mynota-image-block[data-block-align='start'] {
+  margin-inline: 0 auto;
+}
+.mynota-image-block[data-block-align='center'],
+.mynota-image-block[data-block-align='full'] {
+  margin-inline: auto;
+}
+.mynota-image-block[data-block-align='end'] {
+  margin-inline: auto 0;
+}
+.mynota-image-block[data-selected] .mynota-picture-stage {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.mynota-image-static {
+  max-width: 100%;
+  margin: 14px auto;
+}
+.mynota-picture {
+  position: relative;
+  margin: 0;
+  color: var(--nb-ink);
+  break-inside: avoid;
+}
+.mynota-picture-bar {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  z-index: var(--z-toolbar, 30);
+  width: max-content;
+  max-width: min(92vw, 660px);
+  font-family: var(--font-sans);
+  transform: translateX(-50%);
+  user-select: none;
+}
+/* A selected picture has its outline; the text-selection tint would hide it. */
+.mynota-image-block :not(input)::selection {
+  background: transparent;
+}
+.mynota-picture-stage {
+  position: relative;
+  width: 100%;
+  container-type: inline-size;
+  border-radius: 4px;
+}
+[data-picture-editing] .mynota-picture-stage {
+  touch-action: none;
+  user-select: none;
+}
+.mynota-picture-img {
+  position: absolute;
+  max-width: none;
+  margin: 0;
+}
+.mynota-picture-empty {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--nb-ink) 9%, var(--nb-paper));
+  color: color-mix(in srgb, var(--nb-ink) 70%, var(--nb-paper));
+  font-size: 13px;
+  text-align: center;
+}
+.mynota-picture-status {
+  position: absolute;
+  inset: auto 8px 8px;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-overlay);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.mynota-picture-status.is-problem {
+  border-color: var(--danger);
+}
+.mynota-picture figcaption,
+.mynota-picture figcaption input {
+  width: 100%;
+  background: transparent;
+  color: color-mix(in srgb, var(--nb-ink) 78%, var(--nb-paper));
+  font-size: 0.9em;
+  text-align: center;
+  outline: none;
+}
+.mynota-picture figcaption {
+  margin-top: 6px;
+}
+.mynota-picture figcaption input:focus {
+  border-bottom: 1.5px solid var(--brand);
+}
+.mynota-picture-handle {
+  position: absolute;
+  top: 50%;
+  z-index: 7;
+  width: 10px;
+  height: 44px;
+  margin-top: -22px;
+  border: 2px solid var(--brand);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.mynota-picture-handle[data-side='left'] {
+  left: -7px;
+}
+.mynota-picture-handle[data-side='right'] {
+  right: -7px;
+}
+
+/* Frames */
+.mynota-picture[data-frame='line'] .mynota-picture-stage {
+  border: 2px solid var(--nb-ink);
+}
+.mynota-picture[data-frame='shadow'] .mynota-picture-stage {
+  border: 2px solid var(--nb-ink);
+  box-shadow: 5px 5px 0 color-mix(in srgb, var(--nb-ink) 80%, transparent);
+}
+.mynota-picture[data-frame='sketch'] .mynota-picture-stage {
+  border: 2.5px solid color-mix(in srgb, var(--nb-ink) 80%, transparent);
+  border-radius: 225px 15px 255px 15px / 15px 255px 15px 225px;
+}
+.mynota-picture[data-frame='polaroid'] .mynota-picture-frame {
+  padding: 12px 12px 18px;
+  border: 1px solid color-mix(in srgb, var(--nb-ink) 18%, transparent);
+  background: #fff;
+  color: #1f2624;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+}
+.mynota-picture[data-frame='polaroid'] figcaption,
+.mynota-picture[data-frame='polaroid'] figcaption input {
+  color: #1f2624;
+}
+.mynota-picture[data-frame='tape'] .mynota-picture-frame {
+  position: relative;
+  padding-top: 8px;
+}
+.mynota-picture[data-frame='tape'] .mynota-picture-frame::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  z-index: 3;
+  width: 92px;
+  height: 24px;
+  background: color-mix(in srgb, var(--nb-hl) 78%, transparent);
+  transform: translateX(-50%) rotate(-3deg);
+  pointer-events: none;
+}
+
+/* Labels: sizes follow the width of the picture, so a small copy looks the same */
+.mynota-label-line path {
+  stroke-width: 2px;
+}
+.mynota-label-line.is-active path {
+  stroke-width: 3.5px;
+}
+.mynota-label-pin {
+  position: absolute;
+  z-index: 3;
+  width: clamp(8px, 1.8cqw, 13px);
+  aspect-ratio: 1;
+  border: 2px solid var(--nb-paper);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.mynota-label-pin[data-style='arrow'] {
+  opacity: 0.55;
+}
+.mynota-label.is-active .mynota-label-pin {
+  box-shadow: 0 0 0 3px var(--nb-hl);
+}
+[data-picture-editing] .mynota-label-pin {
+  cursor: move;
+}
+.mynota-label-text,
+.mynota-label-input {
+  position: absolute;
+  z-index: 4;
+  max-width: 46%;
+  padding: 0.1em 0.45em;
+  border: 1.5px solid;
+  border-radius: 0.45em;
+  background: var(--nb-paper);
+  font-size: clamp(9px, 2.5cqw, 20px);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  transform: translate(-50%, -50%);
+}
+.mynota-label[data-size='small'] :is(.mynota-label-text, .mynota-label-input) {
+  font-size: clamp(8px, 1.9cqw, 15px);
+}
+.mynota-label[data-size='large'] :is(.mynota-label-text, .mynota-label-input) {
+  font-size: clamp(11px, 3.4cqw, 28px);
+}
+.mynota-label-text:empty {
+  display: none;
+}
+.mynota-label-input {
+  z-index: 8;
+  width: 11em;
+  color: var(--nb-ink);
+}
+.mynota-label.is-active .mynota-label-text {
+  box-shadow: 0 0 0 2px var(--nb-hl);
+}
+.mynota-label-text[data-style='number'] {
+  display: grid;
+  min-width: 1.75em;
+  aspect-ratio: 1;
+  padding: 0;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--nb-paper);
+}
+[data-picture-editing] .mynota-label-text {
+  cursor: move;
+}
+.mynota-picture-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 8px 0 0 !important;
+  padding: 0 !important;
+  font-size: 0.92em;
+  list-style: none !important;
+}
+.mynota-picture-legend li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.mynota-picture-legend li > span:first-child {
+  color: var(--nb-a);
+  font-weight: 800;
+}
+.mynota-picture-legend li.is-active {
+  background: var(--nb-hl);
+}
+
+/* Covers */
+.mynota-cover {
+  position: absolute;
+  z-index: 5;
+  border: 1.5px solid color-mix(in srgb, var(--nb-ink) 65%, transparent);
+  border-radius: 6px;
+  background: var(--nb-a);
+  color: var(--nb-paper);
+  font-size: clamp(9px, 2.2cqw, 16px);
+  font-weight: 800;
+  cursor: pointer;
+}
+.mynota-cover[data-shape='ellipse'] {
+  border-radius: 50%;
+}
+.mynota-cover[data-shape='polygon'] {
+  border: 0;
+  border-radius: 0;
+}
+.mynota-cover[data-fill='paper'] {
+  background: var(--nb-paper);
+  color: var(--nb-ink);
+}
+.mynota-cover[data-fill='hatch'] {
+  background: repeating-linear-gradient(45deg, var(--nb-a) 0 7px, color-mix(in srgb, var(--nb-a) 72%, #000) 7px 14px);
+}
+@media screen {
+  @supports (backdrop-filter: blur(1px)) {
+    .mynota-cover[data-fill='blur'] {
+      background: color-mix(in srgb, var(--nb-paper) 35%, transparent);
+      color: var(--nb-ink);
+      backdrop-filter: blur(16px) saturate(0.7);
+    }
+  }
+}
+.mynota-cover.is-open {
+  border: 2px dashed color-mix(in srgb, var(--nb-a) 70%, transparent);
+  background: none;
+  backdrop-filter: none;
+}
+.mynota-cover.is-editing {
+  cursor: move;
+}
+.mynota-cover:focus-visible,
+.mynota-cover.is-selected {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+.mynota-cover-handle,
+.mynota-crop > span {
+  position: absolute;
+  z-index: 7;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--brand);
+  border-radius: 4px;
+  background: var(--surface);
+  transform: translate(-50%, -50%);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.mynota-cover-note {
+  position: absolute;
+  z-index: 8;
+  max-width: 60%;
+  margin-top: 6px;
+  padding: 3px 9px;
+  border: 1.5px solid var(--nb-ink);
+  border-radius: 8px;
+  background: var(--nb-paper);
+  font-size: 13px;
+  font-weight: 600;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.mynota-cover-draft {
+  fill: color-mix(in srgb, var(--nb-a) 45%, transparent);
+  stroke: var(--nb-a);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.mynota-crop {
+  position: absolute;
+  z-index: 6;
+  border: 2px solid var(--brand);
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.45);
+  cursor: move;
+  touch-action: none;
+}
+[data-picture-editing] .mynota-picture-stage:has(.mynota-crop) {
+  overflow: hidden;
+}
+.mynota-crop > [data-corner='nw'] {
+  left: 0;
+  top: 0;
+}
+.mynota-crop > [data-corner='ne'] {
+  left: 100%;
+  top: 0;
+  cursor: nesw-resize;
+}
+.mynota-crop > [data-corner='sw'] {
+  left: 0;
+  top: 100%;
+  cursor: nesw-resize;
+}
+.mynota-crop > [data-corner='se'] {
+  left: 100%;
+  top: 100%;
+}
+@media (forced-colors: active) {
+  .mynota-cover {
+    background: CanvasText;
+  }
+}

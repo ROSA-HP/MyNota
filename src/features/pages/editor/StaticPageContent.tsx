@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { DOMSerializer, type Schema } from '@tiptap/pm/model'
 import katex from 'katex'
 import { cn } from '@/lib/cn'
 import type { PageJsonContent } from '@/lib/database.types'
+import { StaticPicture } from '../media/StaticPicture'
 import { getPageSchema } from './extensions'
 
 let cachedSchema: Schema | null = null
@@ -35,6 +37,7 @@ export function StaticPageContent({
   className?: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const [pictures, setPictures] = useState<readonly HTMLElement[]>([])
   const fragment = useMemo(() => {
     if (!json || typeof document === 'undefined') return null
     try {
@@ -52,11 +55,19 @@ export function StaticPageContent({
     if (fragment) el.replaceChildren(fragment.cloneNode(true))
     else el.replaceChildren()
     drawMath(el)
+    setPictures([...el.querySelectorAll<HTMLElement>('figure[data-picture]')])
   }, [fragment])
 
   return (
     <div className="mynota-editor">
       <div ref={ref} dir="auto" className={cn('mynota-prosemirror ProseMirror', className)} />
+      {pictures.map((el, i) =>
+        createPortal(
+          <StaticPicture id={el.dataset.pictureId ?? ''} data={el.getAttribute('data-picture')} />,
+          el,
+          `${i}:${el.dataset.pictureId ?? ''}`,
+        ),
+      )}
     </div>
   )
 }

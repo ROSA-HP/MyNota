@@ -1,4 +1,5 @@
 import type { AuthChangeEvent, RealtimeChannel, Session, SupabaseClient, User } from '@supabase/supabase-js'
+import { localSignedUrls, localStorageApi } from './localMedia'
 import { sampleMap } from '@/features/dev/sampleMap'
 import type {
   AiJobRow,
@@ -13,6 +14,7 @@ import type {
   MapRole,
   MapRow,
   MapStatsRow,
+  MediaOverview,
   NodeRow,
   PageBacklinkRow,
   PageNodeLinkRow,
@@ -66,6 +68,21 @@ interface LocalStore {
   login_events: LoginEventRow[]
   app_settings: AppSettingRow[]
   docs: LocalDocRecord[]
+  page_media: LocalMediaRecord[]
+}
+
+interface LocalMediaRecord {
+  id: string
+  map_id: string
+  page_id: string
+  path: string
+  mime: string
+  bytes: number
+  width: number
+  height: number
+  sha256: string
+  created_by: string
+  created_at: string
 }
 
 const STORAGE_KEY = 'mynota.local.db.v1'
@@ -94,6 +111,7 @@ function emptyStore(): LocalStore {
       { key: 'features.pages', value: true, updated_by: null, updated_at: new Date().toISOString() },
     ],
     docs: [],
+    page_media: [],
   }
 }
 
@@ -119,6 +137,7 @@ const LOCAL_ARRAY_KEYS = [
   'login_events',
   'app_settings',
   'docs',
+  'page_media',
 ] as const
 
 function loadStore(): LocalStore {
@@ -975,6 +994,59 @@ export function createLocalSupabaseClient(): SupabaseClient<Database> {
         if (purged > 0) saveStore(store)
         return { data: purged, error: null }
       }
+      case 'media_reserve': {
+        const mapId = String(args.p_map)
+        const known = store.page_media.find((m) => m.map_id === mapId && m.sha256 === args.p_sha256)
+        if (known) return { data: { id: known.id, path: known.path, reused: true }, error: null }
+        const id = crypto.randomUUID()
+        const ext = String(args.p_mime).split('/')[1]?.replace('jpeg', 'jpg') ?? 'webp'
+        const path = `${mapId}/${String(args.p_page)}/${id}.${ext}`
+        store.page_media.push({
+          id,
+          map_id: mapId,
+          page_id: String(args.p_page),
+          path,
+          mime: String(args.p_mime),
+          bytes: Number(args.p_bytes),
+          width: Number(args.p_width),
+          height: Number(args.p_height),
+          sha256: String(args.p_sha256),
+          created_by: uid ?? '',
+          created_at: now,
+        })
+        saveStore(store)
+        return { data: { id, path, reused: false }, error: null }
+      }
+      case 'media_release':
+      case 'media_delete': {
+        const row = store.page_media.find((m) => m.id === args.p_id)
+        store.page_media = store.page_media.filter((m) => m.id !== args.p_id)
+        saveStore(store)
+        return { data: row?.path ?? null, error: null }
+      }
+      case 'media_overview': {
+        const images = store.page_media.filter((m) => m.map_id === args.p_map)
+        const overview: MediaOverview = {
+          user_used: store.page_media
+            .filter((m) => m.created_by === uid)
+            .reduce((n, m) => n + m.bytes, 0),
+          user_quota: 100 * 1024 * 1024,
+          map_used: images.reduce((n, m) => n + m.bytes, 0),
+          map_quota: 300 * 1024 * 1024,
+          images: images.map((m) => ({
+            id: m.id,
+            bytes: m.bytes,
+            width: m.width,
+            height: m.height,
+            mime: m.mime,
+            created_at: m.created_at,
+            pages: store.pages
+              .filter((p) => JSON.stringify([p.content_json, p.board_json]).includes(m.id))
+              .map((p) => ({ id: p.id, title: p.title, trashed: Boolean(p.deleted_at) })),
+          })),
+        }
+        return { data: overview, error: null }
+      }
       case 'two_factor_sync':
         return { data: false, error: null }
       case 'report_client_error':
@@ -1010,8 +1082,14 @@ export function createLocalSupabaseClient(): SupabaseClient<Database> {
       setAuth: async () => undefined,
     },
     functions: {
-      invoke: async () => ({ data: null, error: null }),
+      invoke: async (name: string, opts?: { body?: { mediaIds?: string[] } }) => {
+        if (name !== 'media-sign') return { data: null, error: null }
+        const ids = new Set(opts?.body?.mediaIds ?? [])
+        const rows = loadStore().page_media.filter((m) => ids.has(m.id))
+        return { data: { urls: await localSignedUrls(rows), expiresIn: 3600 }, error: null }
+      },
     },
+    storage: localStorageApi,
   }
 
   return client as unknown as SupabaseClient<Database>

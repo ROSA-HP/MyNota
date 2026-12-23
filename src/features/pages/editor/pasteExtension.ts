@@ -9,6 +9,13 @@ import {
   parseDelimitedTablePaste,
   sanitizePastedHtml,
 } from './paste'
+import { insertImages } from '../media/ImageNode'
+import { imageFiles } from '../media/imageUploads'
+
+function hasPastedText(html: string, plain: string): boolean {
+  if (plain.trim()) return true
+  return Boolean(new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim())
+}
 
 /**
  * Cleans pasted HTML (Word, Google Docs, Notion, web pages — preserving tables & colspan/rowspan),
@@ -19,10 +26,20 @@ export const PasteExtension = Extension.create({
   name: 'mynotaPaste',
 
   addProseMirrorPlugins() {
+    const { editor } = this
     return [
       new Plugin({
         key: new PluginKey('mynotaPaste'),
         props: {
+          handleDrop(view, event) {
+            const files = imageFiles(event.dataTransfer)
+            if (!files.length) return false
+            const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
+            event.preventDefault()
+            if (!at) return insertImages(editor, files)
+            const $at = view.state.doc.resolve(at.pos)
+            return insertImages(editor, files, $at.depth ? $at.after(1) : at.pos)
+          },
           handlePaste(view, event) {
             const { state } = view
             // Never transform paste inside a code block.
@@ -33,6 +50,10 @@ export const PasteExtension = Extension.create({
             if (!data) return false
 
             const html = data.getData('text/html')
+            const files = imageFiles(data)
+            // Office programs add a picture of copied text; then the text is what was meant.
+            if (files.length && !hasPastedText(html, data.getData('text/plain')))
+              return insertImages(editor, files)
             if (html && html.trim().length > 0) {
               const cleaned = sanitizePastedHtml(html)
               if (!cleaned) return false

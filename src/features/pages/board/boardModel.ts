@@ -71,6 +71,9 @@ export const boardItemSchema = z.object({
   caption: z.string().max(500).optional().catch(undefined),
   frame: z.string().max(20).optional().catch(undefined),
   crop: cropSchema.optional().catch(undefined),
+  nw: z.number().min(1).max(8000).optional().catch(undefined),
+  nh: z.number().min(1).max(8000).optional().catch(undefined),
+  status: z.enum(['ready', 'uploading', 'failed']).optional().catch(undefined),
   // Drawings (strokes stay in the page's `ink` map) and stickers
   drawingId: z.string().max(80).optional().catch(undefined),
   stickerId: z.string().max(80).optional().catch(undefined),
@@ -89,6 +92,11 @@ export function parseBoardItem(id: string, raw: unknown): BoardItem | null {
 
 export function getBoardMap(doc: Y.Doc): Y.Map<unknown> {
   return doc.getMap<unknown>(BOARD_MAP)
+}
+
+/** Items whose height follows from what is in them. */
+export function growsWithContent(item: Pick<BoardItem, 'type' | 'fixedH'>): boolean {
+  return item.type === 'image' || (hasText(item) && !item.fixedH)
 }
 
 /** Text cards and sticky notes have words of their own. */

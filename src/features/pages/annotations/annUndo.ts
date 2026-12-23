@@ -10,7 +10,7 @@ export interface PageUndoHandlers {
 }
 
 /**
- * Interleaved per-user undo coordinator across ProseMirror text, `ann` Y.Map annotations,
+ * Interleaved per-user undo coordinator across ProseMirror text, `ann` annotations with picture labels and covers (`imgx`),
  * and `ink` Y.Map / `strokes` Y.Array freehand drawings. Only LOCAL changes are undone.
  */
 export class PageUndoCoordinator {
@@ -27,7 +27,7 @@ export class PageUndoCoordinator {
     const inkMap = doc.getMap<unknown>('ink')
     const strokesArr = doc.getArray<unknown>('strokes')
 
-    this.annManager = new Y.UndoManager(annMap, {
+    this.annManager = new Y.UndoManager([annMap, doc.getMap('imgx')], {
       trackedOrigins: new Set([PAGE_LOCAL]),
       captureTimeout: 400,
     })
