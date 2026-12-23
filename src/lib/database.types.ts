@@ -343,6 +343,15 @@ export type PageJsonContent = {
   text?: string
 }
 
+/** `pages.board_json`: board items (with each card's text) and the annotations between them. */
+export type PageBoardJson = {
+  v: 1
+  items: unknown[]
+  ann?: unknown[]
+  /** Labels and covers of the page's images, by image id. */
+  imgx?: Record<string, unknown>
+}
+
 export type PageRow = {
   id: string
   map_id: string
@@ -355,6 +364,8 @@ export type PageRow = {
   outline: PageOutlineItem[]
   body_text: string
   content_json: PageJsonContent | null
+  /** Missing until its migration is applied. */
+  board_json?: PageBoardJson | null
   word_count: number
   created_by: string | null
   updated_by: string | null

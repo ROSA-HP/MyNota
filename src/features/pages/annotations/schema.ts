@@ -64,7 +64,8 @@ export const strokeRecordSchema = z.object({
 export type StrokeRecord = z.infer<typeof strokeRecordSchema>
 
 export const anchorSchema = z.object({
-  kind: z.enum(['block', 'cell', 'range', 'point']),
+  /** `card`: a Board item, by its id in `uid`. */
+  kind: z.enum(['block', 'cell', 'range', 'point', 'card']),
   uid: z.string().optional(),
   /** Optional relative position encoded as base64 Yjs RelativePosition. */
   rel: z.string().optional(),
