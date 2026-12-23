@@ -44,6 +44,7 @@ import { getPageLucideIcon, PAGE_EMOJIS, PAGE_LUCIDE_ICONS } from './editor/icon
 import { computeHeaderSlots } from './headerCollapse'
 import { canMovePage, collectPageDescendants, usePagesStore } from './pagesStore'
 import { MAX_PAGE_TITLE } from './types'
+import { WRITING_MODES, writingMode, type WritingMode } from './notebook/settings'
 
 interface PageHeaderProps {
   page: PageRow
@@ -70,6 +71,7 @@ interface PageHeaderProps {
   onRestoreSnapshot?: () => void
   linkedRootNodeId?: string | null
   onLangChange?: (lang: 'en' | 'ar' | 'de') => void
+  onChangeMode?: (mode: WritingMode) => void
   onSelectPage?: (pageId: string) => void
   onDeleted?: () => void
 }
@@ -117,6 +119,7 @@ export function PageHeader({
   onRestoreSnapshot,
   linkedRootNodeId,
   onLangChange,
+  onChangeMode,
   onSelectPage,
   onDeleted,
 }: PageHeaderProps) {
@@ -555,6 +558,36 @@ export function PageHeader({
                     )}
                   >
                     {lng}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {canEdit && onChangeMode && (
+            <div className="px-2 py-1.5">
+              <div className="mb-1 text-[11px] font-bold text-ink-faint uppercase">
+                {t('pages.mode.title')}
+              </div>
+              <div className="flex overflow-hidden rounded border border-line-soft">
+                {WRITING_MODES.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={writingMode(page.settings) === m}
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onChangeMode(m)
+                    }}
+                    className={cn(
+                      'min-h-7 flex-1 cursor-pointer px-1 text-[11px] font-bold',
+                      writingMode(page.settings) === m
+                        ? 'bg-selected text-selected-ink'
+                        : 'text-ink-muted hover:bg-paper-sunken',
+                    )}
+                  >
+                    {t(`pages.mode.${m}`)}
                   </button>
                 ))}
               </div>

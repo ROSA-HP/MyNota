@@ -6,6 +6,7 @@ import { Button } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import type { NotebookLookSettings, PageSettings } from '@/lib/database.types'
 import { NOTEBOOK_LOOKS, matchesLook } from './looks'
+import { PageModePicker } from './PageModePicker'
 import {
   DEFAULT_NOTEBOOK_SETTINGS,
   PAGE_BORDERS,
@@ -19,6 +20,7 @@ import {
   PAGE_TITLE_STYLES,
   extractLookFromSettings,
   normalizeNotebookSettings,
+  type WritingMode,
 } from './settings'
 
 type StyleTab = 'looks' | 'paper' | 'palette' | 'fonts' | 'decor'
@@ -29,6 +31,9 @@ interface StylePanelProps {
   canEdit: boolean
   onClose: () => void
   onUpdateSettings: (patch: Partial<PageSettings>) => void
+  /** Current writing mode, or `sketch` for drawing pages. Omitted: no mode picker. */
+  mode?: WritingMode | 'sketch'
+  onChangeMode?: (mode: WritingMode) => void
   onApplyAllPages?: (look: NotebookLookSettings) => void
   onSetMapDefault?: (look: NotebookLookSettings) => void
 }
@@ -48,6 +53,8 @@ export function StylePanel({
   canEdit,
   onClose,
   onUpdateSettings,
+  mode,
+  onChangeMode,
   onApplyAllPages,
   onSetMapDefault,
 }: StylePanelProps) {
@@ -143,6 +150,9 @@ export function StylePanel({
 
           {tab === 'looks' && (
             <div className="space-y-2.5">
+              {mode && onChangeMode && (
+                <PageModePicker mode={mode} canEdit={canEdit} onChange={onChangeMode} />
+              )}
               {NOTEBOOK_LOOKS.map((look) => {
                 const active = matchesLook(settings, look)
                 return (

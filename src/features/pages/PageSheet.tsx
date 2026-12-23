@@ -25,6 +25,7 @@ import {
   SketchFilterDef,
   WashiTapeStrip,
 } from './notebook/NotebookDecorations'
+import { SheetGuides } from './notebook/SheetGuides'
 import {
   A4_HEIGHT_PX,
   SHEET_WIDTH_PX,
@@ -37,6 +38,8 @@ import {
   computeFitWidthZoom,
   computeZoomCenteredScroll,
   normalizeNotebookSettings,
+  writingMode,
+  type WritingMode,
 } from './notebook/settings'
 import { PageHeader } from './PageHeader'
 import { usePagesStore } from './pagesStore'
@@ -70,6 +73,7 @@ interface PageSheetProps {
   outlineCollapsed?: boolean
   onToggleOutline?: () => void
   onLangChange?: (lang: 'en' | 'ar' | 'de') => void
+  onChangeMode?: (mode: WritingMode) => void
   onTitleChange: (next: string) => void
   onTitleBlur: () => void
   onJsonChange?: (json: PageJsonContent) => void
@@ -109,6 +113,7 @@ export function PageSheet({
   outlineCollapsed = true,
   onToggleOutline,
   onLangChange,
+  onChangeMode,
   onTitleChange,
   onTitleBlur,
   onJsonChange,
@@ -339,6 +344,7 @@ export function PageSheet({
   }
 
   const nb = normalizeNotebookSettings(page.settings)
+  const mode = writingMode(page.settings)
   const sheetStyle = {
     '--zoom': zoom / 100,
     ...(nb.lineStep ? { '--nb-line-step': `${nb.lineStep}px` } : {}),
@@ -372,7 +378,8 @@ export function PageSheet({
 
   return (
     <div
-      className="mynota-nb-container relative pb-[40vh]"
+      className="mynota-nb-container relative"
+      data-page-mode={mode}
       data-nb-width={nb.width}
       data-nb-density={nb.density}
       style={sheetStyle}
@@ -427,7 +434,8 @@ export function PageSheet({
         }}
       >
         <div ref={sheetPaperRef} className="mynota-sheet-paper" data-nb-paper={nb.paper}>
-          <NotebookRingsOverlay rings={nb.rings} />
+          <NotebookRingsOverlay rings={nb.rings} perSheet={mode === 'sheets'} zoom={zoom} />
+          {mode === 'sheets' && <SheetGuides paperRef={sheetPaperRef} zoom={zoom} />}
           {showMarginLine && <div className="mynota-sheet-margin-line" aria-hidden="true" />}
           <div
             className="mynota-sheet-border-layer"
@@ -494,6 +502,7 @@ export function PageSheet({
                 onRestoreSnapshot={onRestoreSnapshot}
                 linkedRootNodeId={linkedRootNodeId}
                 onLangChange={onLangChange}
+                onChangeMode={onChangeMode}
                 onSelectPage={(id) => onSelectPage?.(id)}
                 onDeleted={onOpenFirstPage}
               />
