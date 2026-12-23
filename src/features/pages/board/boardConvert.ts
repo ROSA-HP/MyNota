@@ -81,8 +81,9 @@ export function appendCardsAsSections(
           rot: ((((Math.round(item.rot / 90) * 90) % 360) + 360) % 360) as 0 | 90 | 180 | 270,
           ...(item.crop ? { crop: item.crop } : {}),
           ...(item.frame ? { frame: item.frame } : {}),
+          ...(item.caption ? { caption: item.caption } : {}),
+          ...(item.nw && item.nh ? { nw: item.nw, nh: item.nh } : {}),
         },
-        ...(item.caption ? { content: [{ type: 'text', text: item.caption }] } : {}),
       })
     } else if (item.type === 'drawing' && item.drawingId) {
       out.push({

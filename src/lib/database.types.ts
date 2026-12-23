@@ -377,6 +377,23 @@ export type PageRow = {
   deleted_at?: string | null
 }
 
+/** media_overview(): the pictures of one map and how much room is left. */
+export interface MediaOverview {
+  user_used: number
+  user_quota: number
+  map_used: number
+  map_quota: number
+  images: Array<{
+    id: string
+    bytes: number
+    width: number
+    height: number
+    mime: string
+    created_at: string
+    pages: Array<{ id: string; title: string; trashed: boolean }>
+  }>
+}
+
 /** link_open(): a map seen through its share link (read only). */
 export type LinkView = {
   map: Pick<
@@ -698,6 +715,21 @@ export type Database = {
         Args: { p_map: string; p_kind: PageRefKind; p_id: string; p_uid?: string }
         Returns: PageBacklinkRow[]
       }
+      media_reserve: {
+        Args: {
+          p_map: string
+          p_page: string
+          p_bytes: number
+          p_width: number
+          p_height: number
+          p_sha256: string
+          p_mime: string
+        }
+        Returns: { id: string; path: string; reused: boolean }
+      }
+      media_release: { Args: { p_id: string }; Returns: undefined }
+      media_delete: { Args: { p_id: string }; Returns: string }
+      media_overview: { Args: { p_map: string }; Returns: MediaOverview }
       purge_expired_deleted_pages: {
         Args: { p_map: string }
         Returns: number

@@ -6,6 +6,7 @@ import { listAnnotations, getAnnMap } from '../annotations/annDoc'
 import { parseAnnotation, strokeRecordSchema, type StrokeRecord } from '../annotations/schema'
 import { getSketchStrokesArray, readDrawingStrokes, readSketchStrokes } from '../ink/inkDoc'
 import { PAGE_CONTENT_FRAGMENT } from '../live/pageDoc'
+import { extrasToJson, getImgxMap, seedExtras } from '../media/imgxDoc'
 import {
   MAIN_CARD_ID,
   MAX_BOARD_BYTES,
@@ -25,10 +26,12 @@ export type BoardJsonItem = BoardItem & { doc?: PageJsonContent }
 
 /**
  * The readable copy of a board for search, share links, copies and recovery. The main card's text
- * stays in `content_json`. Null when the page never was a board.
+ * stays in `content_json`. A normal page has one only when its pictures have labels or covers; then
+ * there are no items. Null when there is nothing to keep.
  */
 export function buildBoardJson(doc: Y.Doc): PageBoardJson | null {
-  if (!getBoardMap(doc).size) return null
+  const imgx = extrasToJson(doc)
+  if (!getBoardMap(doc).size) return imgx ? { v: 1, items: [], imgx } : null
   const items: BoardJsonItem[] = listBoardItems(doc).map((item) =>
     hasText(item) && item.id !== MAIN_CARD_ID ? { ...item, doc: cardJson(doc, item.id) } : item,
   )
@@ -44,6 +47,7 @@ export function buildBoardJson(doc: Y.Doc): PageBoardJson | null {
     v: 1,
     items,
     ...(ann.length ? { ann } : {}),
+    ...(imgx ? { imgx } : {}),
     ...(strokes.length ? { strokes } : {}),
     ...(Object.keys(drawings).length ? { drawings } : {}),
   }
@@ -52,9 +56,9 @@ export function buildBoardJson(doc: Y.Doc): PageBoardJson | null {
 /** Whether a change touched something that only the board copy of the page holds. */
 export function touchesBoard(doc: Y.Doc, tr: Y.Transaction): boolean {
   const board = getBoardMap(doc)
-  if (tr.changedParentTypes.has(board as never)) return true
+  if (tr.changedParentTypes.has(board as never) || tr.changedParentTypes.has(getImgxMap(doc) as never)) return true
   if (!board.size) return false
-  const watched: unknown[] = [getAnnMap(doc), getSketchStrokesArray(doc), doc.getMap('ink'), doc.getMap('imgx')]
+  const watched: unknown[] = [getAnnMap(doc), getSketchStrokesArray(doc), doc.getMap('ink')]
   const texts = [...board.keys()].map((id) => cardFragment(doc, id))
   texts.push(doc.getXmlFragment(PAGE_CONTENT_FRAGMENT))
   return [...watched, ...texts].some((type) => tr.changedParentTypes.has(type as never))
@@ -142,6 +146,7 @@ export function seedBoardFromJson(
         const a = parseAnnotation(raw)
         if (a) getAnnMap(doc).set(a.id, a)
       }
+    seedExtras(doc, (json as { imgx?: unknown } | null | undefined)?.imgx)
     const saved = json as { strokes?: unknown; drawings?: unknown } | null | undefined
     const free = getSketchStrokesArray(doc)
     if (!free.length) free.push(cleanStrokes(saved?.strokes))

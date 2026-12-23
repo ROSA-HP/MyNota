@@ -5,6 +5,7 @@ import type * as Y from 'yjs'
 import { toast } from '@/components/ui'
 import { usePreferences } from '@/features/settings/preferencesStore'
 import { personName } from '@/features/workspace/live/LivePresence'
+import { imageFiles, pickImages } from '../media/imageUploads'
 import { usePresence } from '@/features/workspace/live/presenceStore'
 import { cn } from '@/lib/cn'
 import { nextAnnotationZ, upsertAnnotation } from '../annotations/annDoc'
@@ -56,6 +57,7 @@ import {
   addBoardItem,
   boardLimit,
   cardJson,
+  growsWithContent,
   hasText,
   nextZ,
   patchBoardItems,
@@ -96,9 +98,10 @@ interface BoardCanvasProps {
   /** A new board gets the first-time hint. */
   scrollUid?: string | null
   renderEditor: (item: BoardItem, onLimit: () => void, overlayHost: HTMLElement | null) => ReactNode
-  renderImage: (item: BoardItem) => ReactNode
+  renderImage: (item: BoardItem, ui: { selected: boolean; toolbarHost: HTMLElement | null }) => ReactNode
   mainFooter?: ReactNode
-  onAddImage?: (at: Point) => void
+  /** Uploads a picture for a new item. Without it, pictures cannot be added here. */
+  onAddImage?: (id: string, file: Blob) => void
   onEditingChange?: (id: string | null) => void
   apiRef?: React.RefObject<(() => BoardApi | null) | null>
 }
@@ -229,7 +232,7 @@ export function BoardCanvas({
   const placedItems = useMemo(
     () =>
       items.map((i) => {
-        const grown = hasText(i) && !i.fixedH ? heights.get(i.id) : undefined
+        const grown = growsWithContent(i) ? heights.get(i.id) : undefined
         const over = override.get(i.id)
         return over || (grown !== undefined && grown !== i.h)
           ? { ...i, ...(grown !== undefined ? { h: grown } : {}), ...over }
@@ -417,6 +420,17 @@ export function BoardCanvas({
   const addNote = useCallback(
     (at?: Point) => addItem({ type: 'note', w: 220, h: 120, border: 'none' }, at, true),
     [addItem],
+  )
+
+  const addImages = useCallback(
+    (files: readonly Blob[], at?: Point) => {
+      files.forEach((file, i) => {
+        const spot = at ? { x: at.x + i * 32, y: at.y + i * 32 } : undefined
+        const id = addItem({ type: 'image', w: 360, h: 270, status: 'uploading' }, spot)
+        if (id) onAddImage?.(id, file)
+      })
+    },
+    [addItem, onAddImage],
   )
 
   const patchSelected = useCallback(
@@ -756,7 +770,9 @@ export function BoardCanvas({
         box.w = w
         box.x = item.x + item.w - w
       } else if (edge !== 's') box.w = Math.max(MIN_ITEM_SIZE, item.w + dx)
-      if (!hasText(item)) {
+      if (item.type === 'image') {
+        // The height follows from the picture.
+      } else if (!hasText(item)) {
         const ratio = item.h / item.w
         const free = edge === 'se' && e.shiftKey && item.type === 'drawing'
         box.h = free ? Math.max(MIN_ITEM_SIZE, item.h + dy) : Math.max(8, (box.w ?? item.w) * ratio)
@@ -879,6 +895,8 @@ export function BoardCanvas({
       (target instanceof Node && Boolean(viewportRef.current?.contains(target)))
     const onKey = (e: KeyboardEvent) => {
       if (!inBoard(e.target)) return
+      // Labels, covers and crop of a picture have their own keys.
+      if (e.target instanceof Element && e.target.closest('[data-picture-editing]')) return
       const mod = e.ctrlKey || e.metaKey
       const key = e.key.toLowerCase()
       const field =
@@ -980,6 +998,20 @@ export function BoardCanvas({
     moveItems, reveal, setAnnTool, startEditing, stopEditing,
   ])
 
+  useEffect(() => {
+    if (!canEdit || !onAddImage) return
+    const onPaste = (e: ClipboardEvent) => {
+      const inside = e.target === document.body || (e.target instanceof Node && viewportRef.current?.contains(e.target))
+      if (!inside || isTyping(e.target)) return
+      const files = imageFiles(e.clipboardData)
+      if (!files.length) return
+      e.preventDefault()
+      addImages(files)
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [canEdit, onAddImage, addImages])
+
   // ---- for pictures of the board ------------------------------------------------------------
   useEffect(() => {
     if (!apiRef) return
@@ -1012,6 +1044,11 @@ export function BoardCanvas({
   const drawEditor = useCallback(
     (item: BoardItem) => renderEditor(item, onLimit, overlayHost),
     [renderEditor, onLimit, overlayHost],
+  )
+  const drawImage = useCallback(
+    (item: BoardItem, isSelected: boolean) =>
+      renderImage(item, { selected: isSelected && selection.size === 1, toolbarHost: chrome }),
+    [renderImage, selection.size, chrome],
   )
 
   const selected = placedItems.filter((i) => selection.has(i.id))
@@ -1049,6 +1086,17 @@ export function BoardCanvas({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       onDoubleClick={onDoubleClick}
+      onDragOver={(e) => {
+        if (canEdit && onAddImage && !editingId) e.preventDefault()
+      }}
+      onDrop={(e) => {
+        const files = imageFiles(e.dataTransfer)
+        if (!files.length || !canEdit || !onAddImage) return
+        // Into the text when a card is being edited, otherwise onto the board.
+        if ((e.target as HTMLElement).isContentEditable) return
+        e.preventDefault()
+        addImages(files, toBoard(e))
+      }}
       onScroll={(e) => {
         // The browser scrolls to keep the caret in sight; a board does that by moving the view.
         const el = e.currentTarget
@@ -1103,7 +1151,7 @@ export function BoardCanvas({
               total={items.length}
               draggedBy={draggedBy.get(item.id)}
               renderEditor={drawEditor}
-              renderImage={renderImage}
+              renderImage={drawImage}
               footer={item.id === MAIN_CARD_ID && mode !== 'light' ? mainFooter : undefined}
               onMeasure={onMeasure}
               onFocus={onFocusItem}
@@ -1185,7 +1233,7 @@ export function BoardCanvas({
               onAddNote={() => addNote()}
               onDragNew={dragNew}
               onAddSticker={() => setStickersOpen(true)}
-              onAddImage={onAddImage ? () => onAddImage(centre()) : undefined}
+              onAddImage={onAddImage ? () => pickImages((files) => addImages(files)) : undefined}
               onUndo={() => undoRef.current?.undo()}
               onRedo={() => undoRef.current?.redo()}
             />
@@ -1295,7 +1343,7 @@ function SelectionFrame({
   label: string
   editing: boolean
 }) {
-  const edges = hasText(item)
+  const edges = hasText(item) || item.type === 'image'
     ? item.fixedH
       ? (['w', 'e', 's', 'se'] as const)
       : (['w', 'e'] as const)

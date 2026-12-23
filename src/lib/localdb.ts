@@ -70,6 +70,16 @@ export interface CachedPage {
   cachedAt: string
 }
 
+/** A picture of a page, so that pages keep their pictures offline (V2 Prompt 15). */
+export interface CachedMedia {
+  /** `${userId}:${mediaId}`, or `link:${mediaId}` for visitors of a share link. */
+  id: string
+  userId: string
+  blob: Blob
+  bytes: number
+  lastUsed: number
+}
+
 class LocalDb extends Dexie {
   keys!: EntityTable<StoredKey, 'id'>
   maps!: EntityTable<CachedMap, 'mapId'>
@@ -77,6 +87,7 @@ class LocalDb extends Dexie {
   files!: EntityTable<StoredFile, 'id'>
   docs!: EntityTable<CachedDoc, 'id'>
   pages!: EntityTable<CachedPage, 'id'>
+  mediaCache!: EntityTable<CachedMedia, 'id'>
 
   constructor() {
     super('mynota')
@@ -110,6 +121,7 @@ class LocalDb extends Dexie {
       docs: 'id, [userId+mapId]',
       pages: 'id, mapId, [userId+mapId]',
     })
+    this.version(6).stores({ mediaCache: 'id, userId, lastUsed' })
   }
 }
 
@@ -123,7 +135,7 @@ export async function forgetAccountOnDevice(userId: string): Promise<void> {
   const mine = (id: string) => id.startsWith(`${userId}:`)
   await localDb.transaction(
     'rw',
-    [localDb.keys, localDb.maps, localDb.settings, localDb.files, localDb.docs, localDb.pages],
+    [localDb.keys, localDb.maps, localDb.settings, localDb.files, localDb.docs, localDb.pages, localDb.mediaCache],
     async () => {
       await localDb.keys.filter((k) => mine(k.id)).delete()
       await localDb.settings.filter((s) => mine(s.id)).delete()
@@ -131,6 +143,7 @@ export async function forgetAccountOnDevice(userId: string): Promise<void> {
       await localDb.files.where('userId').equals(userId).delete()
       await localDb.docs.filter((d) => d.userId === userId).delete()
       await localDb.pages.filter((p) => p.userId === userId).delete()
+      await localDb.mediaCache.where('userId').equals(userId).delete()
     },
   )
 }

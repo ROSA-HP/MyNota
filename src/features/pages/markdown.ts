@@ -255,6 +255,14 @@ function blockToMarkdown(node: PageJsonContent): string {
       return steps.join(' → ')
     }
 
+    case 'image': {
+      // Files are private: the export names the picture, it cannot link to it.
+      const text = (raw: unknown) => (typeof raw === 'string' ? raw.replace(/[[\]\n]/g, ' ').trim() : '')
+      const alt = text(node.attrs?.alt) || text(node.attrs?.caption)
+      const caption = text(node.attrs?.caption)
+      return `![${alt || 'image'}](image)${caption ? `\n\n*${caption}*` : ''}`
+    }
+
     case 'drawing': {
       const alt = typeof node.attrs?.alt === 'string' ? node.attrs.alt.trim() : ''
       return alt ? `![${alt}](drawing)` : '![drawing](drawing)'

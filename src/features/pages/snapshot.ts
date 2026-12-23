@@ -32,6 +32,7 @@ const BLOCK_TYPES = new Set([
   'cornell',
   'flowChain',
   'drawing',
+  'image',
 ])
 
 export interface ExtractedRef {
@@ -79,6 +80,11 @@ function collectBlockText(node: PageJsonContent, out: string[]): void {
       typeof node.attrs?.className === 'string' ? node.attrs.className.trim() : '',
     ].filter(Boolean)
     if (parts.length > 0) out.push(parts.join(' '))
+    return
+  }
+  if (node.type === 'image') {
+    for (const raw of [node.attrs?.caption, node.attrs?.alt])
+      if (typeof raw === 'string' && raw.trim()) out.push(raw.trim())
     return
   }
   if (node.type === 'drawing') {

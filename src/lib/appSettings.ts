@@ -4,6 +4,8 @@ import { supabase } from './supabase'
 interface AppSettingsState {
   loaded: boolean
   pagesEnabled: boolean
+  /** Adding pictures to pages; what is there stays visible. */
+  imagesEnabled: boolean
   load: () => Promise<void>
   setPagesEnabled: (enabled: boolean) => void
 }
@@ -17,6 +19,7 @@ let inFlight: Promise<void> | null = null
 export const useAppSettings = create<AppSettingsState>((set, get) => ({
   loaded: false,
   pagesEnabled: true,
+  imagesEnabled: true,
 
   setPagesEnabled: (enabled) => set({ pagesEnabled: enabled, loaded: true }),
 
@@ -28,10 +31,14 @@ export const useAppSettings = create<AppSettingsState>((set, get) => ({
         const { data, error } = await supabase
           .from('app_settings')
           .select('key, value')
-          .eq('key', 'features.pages')
-          .maybeSingle()
-        if (!error && data && typeof data.value === 'boolean') {
-          set({ pagesEnabled: data.value, loaded: true })
+          .in('key', ['features.pages', 'features.images'])
+        if (!error && data) {
+          const on = (key: string) => data.find((s) => s.key === key)?.value !== false
+          set({
+            pagesEnabled: on('features.pages'),
+            imagesEnabled: on('features.images'),
+            loaded: true,
+          })
           return
         }
       } catch {

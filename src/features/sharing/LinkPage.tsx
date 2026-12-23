@@ -13,6 +13,7 @@ import { StudyViewBanner } from '@/features/workspace/Overlays'
 import { NodePanel, RelationPanel } from '@/features/workspace/panels/NodePanel'
 import { OutlinePanel } from '@/features/workspace/panels/OutlinePanel'
 import { Toolbar } from '@/features/workspace/Toolbar'
+import { setMediaLinkToken } from '@/features/pages/media/mediaLink'
 import { useWorkspace } from '@/features/workspace/workspaceStore'
 import { cn } from '@/lib/cn'
 import { useAppSettings } from '@/lib/appSettings'
@@ -43,6 +44,7 @@ export function LinkPage() {
 
   useEffect(() => {
     if (authStatus === 'loading') return
+    setMediaLinkToken(token)
     let alive = true
     void supabase.rpc('link_open', { p_token: token }).then(({ data, error }) => {
       if (!alive) return
@@ -58,7 +60,13 @@ export function LinkPage() {
     }
   }, [token, authStatus])
 
-  useEffect(() => () => useWorkspace.getState().reset(), [token])
+  useEffect(
+    () => () => {
+      setMediaLinkToken(null)
+      useWorkspace.getState().reset()
+    },
+    [token],
+  )
 
   if (state.status === 'loading')
     return (
