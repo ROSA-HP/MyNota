@@ -2315,3 +2315,93 @@
 }
 
 
+
+/* ==========================================================================
+   Board (free canvas)
+   ========================================================================== */
+.mynota-nb-container[data-page-mode='board'] {
+  max-width: 100%;
+}
+.mynota-page-sheet.mynota-board-page[data-nb-palette] {
+  --nb-ring-pad: 0px;
+  --nb-margin-pad: 0px;
+  min-height: 0;
+  border-inline: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+.mynota-board-head {
+  flex: none;
+  padding: 6px 16px 4px;
+  border-block-end: 1px solid color-mix(in srgb, var(--nb-ink) 14%, transparent);
+  background-color: var(--nb-paper);
+}
+.mynota-board-head .mynota-title-wrap {
+  margin: 0;
+  padding: 0;
+}
+.mynota-board-head .mynota-title-input {
+  font-size: 22px;
+  line-height: 1.25;
+}
+.mynota-board-viewport {
+  touch-action: none;
+}
+.mynota-board-paper {
+  position: absolute;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background-position: 0 0 !important;
+  pointer-events: none;
+}
+.mynota-board-card {
+  color: var(--nb-ink);
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+}
+.mynota-board-card[data-card-border='line'] {
+  border-color: color-mix(in srgb, var(--nb-ink) 38%, var(--nb-line));
+}
+.mynota-board-card[data-card-border='dashed'] {
+  border: 1.5px dashed color-mix(in srgb, var(--nb-ink) 55%, var(--nb-line));
+}
+.mynota-board-card[data-card-border='sketch'] {
+  border: 2px solid color-mix(in srgb, var(--nb-ink) 70%, transparent);
+  border-radius: 225px 15px 255px 15px / 15px 255px 15px 225px;
+}
+.mynota-board-item:focus-visible,
+.mynota-board-selected {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.mynota-board-item .mynota-prosemirror:focus-visible {
+  outline: none;
+}
+.mynota-board-editing {
+  user-select: text;
+}
+.mynota-board-page .mynota-prosemirror {
+  min-height: 0 !important;
+}
+/* A read-only card is one thing to pick up; its links and buttons still work. */
+.mynota-board-item:not(.mynota-board-editing) .mynota-prosemirror {
+  cursor: inherit;
+}
+.mynota-block-highlight {
+  background-color: var(--nb-hl);
+  transition: background-color 400ms ease;
+}
+.mynota-board-print {
+  display: block;
+  max-width: 100%;
+  max-height: 270mm;
+  margin-inline: auto;
+  object-fit: contain;
+  break-after: page;
+  break-inside: avoid;
+}
+.mynota-board-print:last-child {
+  break-after: auto;
+}
