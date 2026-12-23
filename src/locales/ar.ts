@@ -1036,6 +1036,7 @@ export const ar: Messages = {
     },
   },
   study: {
+    imageCard: 'بطاقة صورة',
     end: 'إنهاء الجلسة',
     progress: 'تقدّم الجلسة',
     scopeAll: 'المستحقة والجديدة · كل الفصول',

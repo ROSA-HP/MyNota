@@ -218,9 +218,9 @@ export function SessionView({
       >
         <div className="flex flex-1 flex-col gap-3 p-6 sm:p-8">
           <span className="text-xs font-semibold text-ink-muted">{t('study.question')}</span>
-          <p dir="auto" className="text-2xl leading-snug font-bold text-balance sm:text-[1.75rem]">
-            <CardText parts={faces.front} />
-          </p>
+          <div dir="auto" className="text-2xl leading-snug font-bold text-balance sm:text-[1.75rem]">
+            <CardText parts={faces.front} pageId={card.page_id} />
+          </div>
         </div>
         {flipped && (
           <div className="flex animate-rise flex-col gap-3 border-t-2 border-line bg-surface-muted p-6 sm:p-8 [animation-delay:120ms]">
@@ -231,15 +231,15 @@ export function SessionView({
               </p>
             )}
             {faces.back.length > 0 && (
-              <p
+              <div
                 dir="auto"
                 className={cn(
                   'leading-relaxed',
                   faces.filled ? 'text-base' : 'text-xl font-semibold',
                 )}
               >
-                <CardText parts={faces.back} />
-              </p>
+                <CardText parts={faces.back} pageId={card.page_id} />
+              </div>
             )}
             {card.node_id && place && (
               <Link

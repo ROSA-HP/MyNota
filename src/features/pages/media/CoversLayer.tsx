@@ -21,6 +21,7 @@ export function CoversLayer({
   onSelect,
   revealed,
   onToggle,
+  asked,
   stage,
 }: {
   /** In reading order. */
@@ -34,6 +35,8 @@ export function CoversLayer({
   onSelect: (id: string | null) => void
   revealed: ReadonlySet<string>
   onToggle: (id: string) => void
+  /** The part a flashcard asks for. */
+  asked?: string
   stage: () => HTMLElement | null
 }) {
   const { t } = useTranslation()
@@ -112,6 +115,7 @@ export function CoversLayer({
               className={cn(
                 'mynota-cover',
                 open && 'is-open',
+                asked === c.id && 'is-asked',
                 editing && 'is-editing',
                 editing && selected === c.id && 'is-selected',
               )}
@@ -150,6 +154,7 @@ export function CoversLayer({
               }}
             >
               {editing && <span aria-hidden>{n}</span>}
+              {asked === c.id && !open && <span aria-hidden>?</span>}
             </button>
             {editing && selected === c.id && (
               <span
@@ -159,7 +164,7 @@ export function CoversLayer({
                 onPointerDown={(e) => drag(e, c, box, 'resize')}
               />
             )}
-            {open && c.note && (
+            {open && c.note && !asked && (
               <span
                 dir="auto"
                 className="mynota-cover-note"

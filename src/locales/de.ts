@@ -954,6 +954,7 @@ export const de: Messages = {
     },
   },
   study: {
+    imageCard: 'Bildkarte',
     end: 'Sitzung beenden',
     progress: 'Fortschritt der Sitzung',
     scopeAll: 'Fällig + neu · alle Kapitel',

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Alert, Button, CountUp, Panel, buttonClasses } from '@/components/ui'
 import { supabase } from '@/lib/supabase'
-import { cardFaces } from './cardFace'
+import { cardFaces, partsToText } from './cardFace'
 import { Confetti } from './Confetti'
 import { useDeck } from './deckStore'
 import { GRADES, type Rating } from './fsrs'
@@ -147,9 +147,7 @@ export function Summary({
               {missed.slice(0, 5).map((id) => {
                 const c = cards[id]
                 if (!c) return null
-                const front = cardFaces(c)
-                  .front.map((p) => ('text' in p ? p.text : p.kind === 'formula' ? p.latex : '…'))
-                  .join('')
+                const front = partsToText(cardFaces(c).front, t('study.imageCard'))
                 return (
                   <li
                     key={id}

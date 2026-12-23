@@ -7,11 +7,12 @@ import { controlClasses } from '@/components/ui/Field'
 import { cn } from '@/lib/cn'
 import type { CardRow, CardType } from '@/lib/database.types'
 import { matchesQuery } from '@/lib/searchText'
-import { cardFaces } from '../cardFace'
+import { cardFaces, partsToText } from '../cardFace'
 import { useDeck } from '../deckStore'
 import { interval } from '../fsrs'
 import { cardMastery, type Mastery } from '../mastery'
 import { deckGroups } from '../outline'
+import i18n from '@/lib/i18n'
 import type { StudyData } from '../useStudyData'
 import { CardEditor } from './CardEditor'
 import { MakeCardsDialog } from './MakeCardsDialog'
@@ -24,8 +25,7 @@ const MASTERY_DOT: Record<Mastery, string> = {
 }
 
 function plain(c: Pick<CardRow, 'type' | 'front' | 'back'>, side: 'front' | 'back') {
-  const parts = cardFaces(c)[side]
-  return parts.map((p) => (p.kind === 'formula' ? p.latex : p.text)).join('')
+  return partsToText(cardFaces(c)[side], i18n.t('study.imageCard'))
 }
 
 type Filter = 'all' | 'due' | 'struggling'

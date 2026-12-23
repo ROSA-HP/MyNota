@@ -1,9 +1,22 @@
+import { lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MathFormula, RichMathText } from '@/components/ui/MathFormula'
 import type { Part } from './cardFace'
 
+// Brings the notebook's picture code along, which most decks never need.
+const PictureCard = lazy(() => import('./PictureCard').then((m) => ({ default: m.PictureCard })))
+
 /** Card text: plain runs, cloze gaps (hidden or revealed) and formulas. Model text is never HTML. */
-export function CardText({ parts, reveal = false }: { parts: Part[]; reveal?: boolean }) {
+export function CardText({
+  parts,
+  reveal = false,
+  pageId = null,
+}: {
+  parts: Part[]
+  reveal?: boolean
+  /** Where the picture of an image card is. */
+  pageId?: string | null
+}) {
   const { t } = useTranslation()
   return (
     <>
@@ -13,6 +26,12 @@ export function CardText({ parts, reveal = false }: { parts: Part[]; reveal?: bo
             <span key={i}>
               <RichMathText text={p.text} />
             </span>
+          )
+        if (p.kind === 'image') 
+          return (
+            <Suspense key={i} fallback={null}>
+              <PictureCard part={p} pageId={pageId} />
+            </Suspense>
           )
         if (p.kind === 'formula')
           return (
