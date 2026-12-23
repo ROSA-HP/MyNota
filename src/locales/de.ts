@@ -1780,6 +1780,19 @@ export const de: Messages = {
     declined: 'Einladung abgelehnt',
   },
   pages: {
+    mode: {
+      title: 'Seitenmodus',
+      pageLabel: 'Seite {{n}}',
+      sheets: 'Blätter',
+      sheetsHint: 'A4-Linien zeigen, wo Seiten enden',
+      continuous: 'Fortlaufend',
+      continuousHint: 'Ein endloses Blatt Papier',
+      board: 'Pinnwand',
+      boardHint: 'Text, Bilder und Pfeile frei platzieren',
+      addTextBoxes: 'Textfelder hinzufügen',
+      addTextBoxesHint:
+        'Macht aus dieser Skizze eine Pinnwand. Deine Zeichnung bleibt an ihrem Platz.',
+    },
     untitled: 'Unbenannt',
     copySuffix: '(Kopie)',
     titleLabel: 'Seitentitel',

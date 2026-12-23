@@ -1,5 +1,7 @@
 import { cn } from '@/lib/cn'
 import type { PageRings } from '@/lib/database.types'
+import { A4_HEIGHT_PX } from './settings'
+import { binderHoleOffsets } from './sheetGeometry'
 
 export type TapePattern = 'solid' | 'stripes' | 'dots' | 'grid'
 export type TapePosition = 'top-left' | 'top-right' | 'top-center' | 'bottom-right'
@@ -33,13 +35,81 @@ export function SketchFilterDef() {
   )
 }
 
+/** One punched hole with its ring, drawn in a 34 × 84 tile. */
+function BinderRing() {
+  return (
+    <>
+      <circle
+        cx="19"
+        cy="42"
+        r="7"
+        fill="var(--paper-sunken, #e7e1d4)"
+        stroke="var(--nb-line)"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M 2 38 C 2 33, 21 33, 21 40 C 21 46, 2 46, 2 41"
+        fill="none"
+        stroke="var(--nb-a)"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M 4 38.5 C 4 35, 19 35, 19 40"
+        fill="none"
+        stroke="var(--nb-on-a)"
+        strokeWidth="1"
+        strokeLinecap="round"
+        opacity="0.55"
+      />
+    </>
+  )
+}
+
 /**
  * Decorative binder holes or spiral wire coils along the sheet's inline-start edge (RTL-mirrored).
  */
-export function NotebookRingsOverlay({ rings }: { rings: PageRings }) {
+export function NotebookRingsOverlay({
+  rings,
+  perSheet = false,
+  zoom = 100,
+}: {
+  rings: PageRings
+  /** Sheets mode: the binder holes repeat with every A4 sheet instead of along one long edge. */
+  perSheet?: boolean
+  zoom?: number
+}) {
   if (rings === 'none') return null
 
   const patternId = rings === 'binder' ? 'nb-rings-binder' : 'nb-rings-spiral'
+
+  if (perSheet && rings === 'binder') {
+    const scale = zoom / 100
+    return (
+      <svg
+        aria-hidden="true"
+        className="mynota-nb-rings mynota-nb-rings-sheets"
+        width="34"
+        height="100%"
+      >
+        <defs>
+          <pattern
+            id="nb-rings-binder-sheet"
+            width="34"
+            height={A4_HEIGHT_PX * scale}
+            patternUnits="userSpaceOnUse"
+          >
+            {binderHoleOffsets().map((y) => (
+              <g key={y} transform={`translate(0 ${y * scale - 42})`}>
+                <BinderRing />
+              </g>
+            ))}
+          </pattern>
+        </defs>
+        <rect x="0" y="0" width="34" height="100%" fill="url(#nb-rings-binder-sheet)" />
+      </svg>
+    )
+  }
 
   return (
     <svg
@@ -52,24 +122,7 @@ export function NotebookRingsOverlay({ rings }: { rings: PageRings }) {
       <defs>
         {rings === 'binder' ? (
           <pattern id={patternId} width="34" height="84" patternUnits="userSpaceOnUse">
-            {/* Punch hole */}
-            <circle cx="19" cy="42" r="7" fill="var(--paper-sunken, #e7e1d4)" stroke="var(--nb-line)" strokeWidth="1.5" />
-            {/* Metallic binder ring */}
-            <path
-              d="M 2 38 C 2 33, 21 33, 21 40 C 21 46, 2 46, 2 41"
-              fill="none"
-              stroke="var(--nb-a)"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-            />
-            <path
-              d="M 4 38.5 C 4 35, 19 35, 19 40"
-              fill="none"
-              stroke="var(--nb-on-a)"
-              strokeWidth="1"
-              strokeLinecap="round"
-              opacity="0.55"
-            />
+            <BinderRing />
           </pattern>
         ) : (
           <pattern id={patternId} width="34" height="28" patternUnits="userSpaceOnUse">

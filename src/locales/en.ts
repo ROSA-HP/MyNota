@@ -1743,6 +1743,18 @@ export const en = {
     declined: 'Invite declined',
   },
   pages: {
+    mode: {
+      title: 'Page mode',
+      pageLabel: 'Page {{n}}',
+      sheets: 'Sheets',
+      sheetsHint: 'A4 guides show where pages end',
+      continuous: 'Continuous',
+      continuousHint: 'One endless sheet of paper',
+      board: 'Board',
+      boardHint: 'Place text, pictures and arrows anywhere',
+      addTextBoxes: 'Add text boxes',
+      addTextBoxesHint: 'Turns this sketch into a board. Your drawing stays where it is.',
+    },
     untitled: 'Untitled',
     copySuffix: '(copy)',
     titleLabel: 'Page title',
