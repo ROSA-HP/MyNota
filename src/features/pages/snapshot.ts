@@ -1,5 +1,13 @@
-import type { PageJsonContent, PageOutlineItem, PageRefKind } from '@/lib/database.types'
+import type {
+  PageBoardJson,
+  PageJsonContent,
+  PageOutlineItem,
+  PageRefKind,
+  PageRow,
+} from '@/lib/database.types'
 import { normalizeForSearch } from '@/lib/searchText'
+import { boardJsonCards, fitBoardJson } from './board/boardSnapshot'
+import { readingOrder } from './board/boardGeometry'
 import {
   MAX_PAGE_BODY_CHARS,
   MAX_PAGE_CONTENT_BYTES,
@@ -318,15 +326,38 @@ function fitContentJson(doc: PageJsonContent | null | undefined): PageJsonConten
   return null
 }
 
+/**
+ * Everything written on a page: the main text, then the cards of its board in reading order.
+ * Search, outline, references and tags read this, so card text counts like page text.
+ */
+export function wholePageDoc(
+  main: PageJsonContent | null | undefined,
+  board: unknown,
+): PageJsonContent | null {
+  const cards = readingOrder(boardJsonCards(board))
+  if (!cards.length) return main ?? null
+  return {
+    type: 'doc',
+    content: [...(main?.content ?? []), ...cards.flatMap((c) => c.doc.content ?? [])],
+  }
+}
+
+export function pageRowDoc(row: Pick<PageRow, 'content_json' | 'board_json'>): PageJsonContent | null {
+  return wholePageDoc(row.content_json, row.board_json)
+}
+
 /** Builds a snapshot payload ready to upsert/update on `public.pages`. */
 export function buildPageSnapshot(input: {
   id: string
   title: string
   contentJson: PageJsonContent | null | undefined
+  /** Undefined: this save says nothing about the board, the stored copy stays. */
+  boardJson?: PageBoardJson | null
 }): PageSnapshotPayload {
   const title = input.title.trim().slice(0, MAX_PAGE_TITLE)
-  const body_text = extractBodyText(input.contentJson)
-  const outline = extractOutline(input.contentJson)
+  const whole = wholePageDoc(input.contentJson, input.boardJson)
+  const body_text = extractBodyText(whole)
+  const outline = extractOutline(whole)
   const word_count = countWords(body_text)
   const content_json = fitContentJson(input.contentJson)
   return {
@@ -335,11 +366,19 @@ export function buildPageSnapshot(input: {
     outline,
     body_text,
     content_json,
+    ...(input.boardJson !== undefined ? { board_json: fitBoardJson(input.boardJson) } : {}),
     word_count,
   }
 }
 
 /** Deterministic string fingerprint so unchanged snapshots skip Postgres writes. */
 export function snapshotFingerprint(s: Omit<PageSnapshotPayload, 'id'>): string {
-  return JSON.stringify([s.title, s.outline, s.body_text, s.content_json, s.word_count])
+  return JSON.stringify([
+    s.title,
+    s.outline,
+    s.body_text,
+    s.content_json,
+    s.word_count,
+    s.board_json ?? null,
+  ])
 }

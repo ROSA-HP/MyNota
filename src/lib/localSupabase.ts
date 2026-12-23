@@ -420,6 +420,7 @@ class LocalQueryBuilder<Row extends Record<string, unknown>> {
           defaults.outline = item.outline ?? []
           defaults.body_text = item.body_text ?? ''
           defaults.content_json = item.content_json ?? null
+          defaults.board_json = item.board_json ?? null
           defaults.word_count = item.word_count ?? 0
           defaults.created_by = item.created_by ?? uid
           defaults.updated_by = item.updated_by ?? uid

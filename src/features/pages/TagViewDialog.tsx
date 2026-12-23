@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Dialog } from '@/components/ui'
 import { tagColorForName } from './editor/tokens'
 import { usePagesStore } from './pagesStore'
-import { extractPageTagOccurrences } from './snapshot'
+import { extractPageTagOccurrences, pageRowDoc } from './snapshot'
 
 interface TagViewDialogProps {
   tagName: string | null
@@ -27,7 +27,7 @@ export function TagViewDialog({ tagName, onClose, onOpenPage }: TagViewDialogPro
     }> = []
     for (const p of Object.values(pages)) {
       if (p.kind === 'folder') continue
-      const occ = extractPageTagOccurrences(p.content_json, tagName)
+      const occ = extractPageTagOccurrences(pageRowDoc(p), tagName)
       for (const o of occ) {
         out.push({
           pageId: p.id,

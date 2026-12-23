@@ -1,4 +1,6 @@
 import type { CardRow, CardType, PageJsonContent } from '@/lib/database.types'
+import { readingOrder } from '../board/boardGeometry'
+import { boardJsonCards } from '../board/boardSnapshot'
 
 export const MAX_PAGE_CARDS = 300
 
@@ -176,8 +178,11 @@ function cellText(cell: PageJsonContent | undefined): string {
 export function pageCardDrafts(
   doc: PageJsonContent | null | undefined,
   pageId: string,
+  /** `board_json` of a Board page: its text cards make flashcards like the main text. */
+  boardJson?: unknown,
 ): PageCardDraft[] {
-  if (!doc || !Array.isArray(doc.content) || !pageId) return []
+  const boardCards = readingOrder(boardJsonCards(boardJson))
+  if (!pageId || (!Array.isArray(doc?.content) && !boardCards.length)) return []
   const out: PageCardDraft[] = []
   const seenKeys = new Set<string>()
   let synthIdx = 0
@@ -363,7 +368,9 @@ export function pageCardDrafts(
     }
   }
 
-  visit(doc, [])
+  if (doc) visit(doc, [])
+  // Every card starts fresh: a heading in one card is no context for another.
+  for (const card of boardCards) visit(card.doc, [])
   return out
 }
 

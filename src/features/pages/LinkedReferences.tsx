@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, FileText, Link2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
 import { usePagesStore } from './pagesStore'
-import { extractBacklinkSnippets } from './snapshot'
+import { extractBacklinkSnippets, pageRowDoc } from './snapshot'
 
 interface LinkedReferencesProps {
   pageId: string
@@ -28,8 +28,8 @@ export function LinkedReferences({ pageId, onOpenPage }: LinkedReferencesProps) 
     }> = []
     for (const p of Object.values(pages)) {
       if (p.kind === 'folder' || p.id === pageId) continue
-      const pageHits = extractBacklinkSnippets(p.content_json, 'page', pageId)
-      const headingHits = extractBacklinkSnippets(p.content_json, 'heading', pageId)
+      const pageHits = extractBacklinkSnippets(pageRowDoc(p), 'page', pageId)
+      const headingHits = extractBacklinkSnippets(pageRowDoc(p), 'heading', pageId)
       const all = [...pageHits, ...headingHits]
       const seen = new Set<string>()
       for (const h of all) {

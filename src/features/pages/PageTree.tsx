@@ -47,7 +47,7 @@ import {
   orderedSiblings,
   usePagesStore,
 } from './pagesStore'
-import { extractPageRefs } from './snapshot'
+import { extractPageRefs, pageRowDoc } from './snapshot'
 import { TemplateGalleryDialog, type TemplateApplyPayload } from './templates/TemplateGalleryDialog'
 import { TrashDialog } from './TrashDialog'
 import { MAX_PAGE_DEPTH, MAX_PAGE_TITLE, type PageTreeNode } from './types'
@@ -218,7 +218,7 @@ export function PageTree({
     const counts = new Map<string, Set<string>>()
     for (const p of allRows) {
       if (p.kind === 'folder') continue
-      for (const ref of extractPageRefs(p.content_json)) {
+      for (const ref of extractPageRefs(pageRowDoc(p))) {
         if ((ref.target_kind === 'page' || ref.target_kind === 'heading') && ref.target_id !== p.id) {
           let set = counts.get(ref.target_id)
           if (!set) {

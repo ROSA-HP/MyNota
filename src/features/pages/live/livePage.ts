@@ -9,6 +9,8 @@ import type {
   LoadedDoc,
 } from '@/features/workspace/live/transport'
 import type { PageRow } from '@/lib/database.types'
+import { getBoardMap } from '../board/boardModel'
+import { boardJsonItems } from '../board/boardSnapshot'
 import { hasMeaningfulContent } from '../snapshot'
 import {
   MAX_PAGE_DB_UPDATE_BYTES,
@@ -122,12 +124,16 @@ export class LivePage {
     }
     safeApply(this.doc, Y.encodeStateAsUpdate(serverDoc), PAGE_REMOTE)
 
-    const hasSnapshotContent = Boolean(row && hasMeaningfulContent(row.content_json))
+    const hasSnapshotContent = Boolean(
+      row && (hasMeaningfulContent(row.content_json) || boardJsonItems(row.board_json).length > 0),
+    )
+    // A board whose main card is blank is still a full page: look at its items too.
+    const docIsEmpty = isPageFragmentEmpty(this.doc) && getBoardMap(this.doc).size === 0
     if (this.deps.schema && row) {
-      if (server && !saved && isPageFragmentEmpty(this.doc)) {
+      if (server && !saved && docIsEmpty) {
         // First time this page opens live: seed deterministically from its saved snapshot/title.
         seedPageDocFromRow(this.doc, this.deps.schema, row)
-      } else if (saved && isPageFragmentEmpty(this.doc) && hasSnapshotContent) {
+      } else if (saved && docIsEmpty && hasSnapshotContent) {
         // Safety net: server had a doc row, yet Yjs content came back empty/corrupt while snapshot has text.
         seedPageDocFromRow(this.doc, this.deps.schema, row)
         this.hooks.onRecoveredFromSnapshot?.()
@@ -158,11 +164,24 @@ export class LivePage {
    */
   restoreFromSnapshot(row: PageRow): boolean {
     if (!this.canEdit || this.closed || !this.deps.schema) return false
-    if (!hasMeaningfulContent(row.content_json) && !row.title.trim()) return false
+    if (
+      !hasMeaningfulContent(row.content_json) &&
+      !boardJsonItems(row.board_json).length &&
+      !row.title.trim()
+    )
+      return false
     const schema = this.deps.schema
     this.doc.transact(() => {
       const frag = this.doc.getXmlFragment('content')
       if (frag.length > 0) frag.delete(0, frag.length)
+      if (boardJsonItems(row.board_json).length) {
+        const board = getBoardMap(this.doc)
+        for (const id of [...board.keys()]) {
+          const card = this.doc.getXmlFragment(`card:${id}`)
+          if (card.length) card.delete(0, card.length)
+          board.delete(id)
+        }
+      }
       seedPageDocFromRow(this.doc, schema, row)
     }, PAGE_LOCAL)
     return true
