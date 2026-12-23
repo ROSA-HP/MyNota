@@ -300,7 +300,11 @@ export type NotebookLookSettings = {
   arrowFlip?: PageArrowFlip
 }
 
+/** `paged`/`infinite`: sketch pages. `sheets`/`continuous`/`board`: writing pages. */
+export type PageCanvasMode = 'paged' | 'infinite' | 'sheets' | 'continuous' | 'board'
+
 export type PageSettings = NotebookLookSettings & {
+  canvas?: PageCanvasMode
   cover?: string
   font?: string
   lang?: 'en' | 'ar' | 'de'

@@ -393,6 +393,7 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
         : {
             width: 'full',
             density: notesPrefs.defaultDensity,
+            ...(kind === 'page' ? { canvas: 'continuous' as const } : {}),
             ...(defaultLook ?? {}),
           }
     if (kind !== 'folder' && notesPrefs.spellcheckLang && !settings?.lang) {

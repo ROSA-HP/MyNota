@@ -4,6 +4,7 @@ import type {
   PageArrowFlip,
   PageBorder,
   PageBulletStyle,
+  PageCanvasMode,
   PageDensity,
   PageFontPair,
   PagePalette,
@@ -32,7 +33,13 @@ export const PAGE_TITLE_STYLES = ['brush', 'ribbon', 'tape', 'outline', 'plain']
 export const PAGE_BULLET_STYLES = ['dot', 'dash', 'arrow', 'star', 'heart', 'check'] as const
 export const PAGE_BORDERS = ['none', 'line', 'double', 'dashed', 'corners'] as const
 export const PAGE_ARROW_FLIPS = ['auto', 'off'] as const
-export const PAGE_CANVAS_MODES = ['paged', 'infinite'] as const
+/**
+ * `paged` / `infinite` belong to sketch pages. Writing pages use `sheets` (A4 guides),
+ * `continuous` (one endless sheet, the default for new pages) or `board` (free canvas).
+ */
+export const PAGE_CANVAS_MODES = ['paged', 'infinite', 'sheets', 'continuous', 'board'] as const
+export const WRITING_MODES = ['sheets', 'continuous', 'board'] as const
+export type WritingMode = (typeof WRITING_MODES)[number]
 
 export const DENSITY_LINE_STEPS: Record<PageDensity, number> = {
   compact: 26,
@@ -80,7 +87,7 @@ export interface NotebookSettings {
   arrowFlip: PageArrowFlip
   lang?: 'en' | 'ar' | 'de'
   moveDoneToBottom?: boolean
-  canvas?: 'paged' | 'infinite'
+  canvas?: PageCanvasMode
   pageCount?: number
   lineStep?: number
   mathSize?: 'small' | 'normal' | 'large'
@@ -124,6 +131,12 @@ export const pageSettingsSchema = notebookLookSchema.extend({
   lineStep: z.number().finite().min(20).max(56).optional(),
   mathSize: mathSizeSchema.optional(),
 })
+
+/** The writing mode of a page. Pages saved before modes existed have no value and stay Sheets. */
+export function writingMode(settings: unknown): WritingMode {
+  const canvas = (settings as { canvas?: unknown } | null | undefined)?.canvas
+  return canvas === 'continuous' || canvas === 'board' ? canvas : 'sheets'
+}
 
 function safeEnum<T extends string>(schema: z.ZodType<T>, value: unknown, fallback: T): T {
   const parsed = schema.safeParse(value)
