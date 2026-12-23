@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PageRow } from '@/lib/database.types'
 import { firstLeafPageId, usePagesStore } from './pagesStore'
+import { useStaticPageDoc } from './board/useStaticPageDoc'
 import { PagesView } from './PagesView'
 
 interface LinkPagesPanelProps {
@@ -50,6 +51,9 @@ export function LinkPagesPanel({
   const candidate = candidateId ? pages[candidateId] : undefined
   const activePage = candidate && candidate.kind !== 'folder' ? candidate : null
 
+  // Boards, arrows and ink live in the document, so link viewers get one built from the saved copy.
+  const doc = useStaticPageDoc(activePage, Boolean(activePage?.board_json))
+
   const handleSelect = (id: string) => {
     setSelectedId(id)
     onActivePageChange?.(id)
@@ -67,6 +71,7 @@ export function LinkPagesPanel({
         wordCount={activePage?.word_count ?? 0}
         canEdit={false}
         hasAnyPages={rows.some((r) => r.kind !== 'folder')}
+        yDoc={doc}
         staticContent={activePage?.content_json ?? null}
         drawerOpen={drawerOpen}
         onDrawerOpenChange={onDrawerOpenChange}

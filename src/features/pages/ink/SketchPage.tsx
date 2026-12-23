@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Download, Minus, Plus, Printer, Trash2 } from 'lucide-react'
+import { Download, Minus, Palette, Plus, Printer, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type * as Y from 'yjs'
 import { Button } from '@/components/ui'
@@ -37,6 +37,7 @@ interface SketchPageProps {
   onTitleChange: (next: string) => void
   onTitleBlur: () => void
   onUpdateSettings: (patch: Partial<PageSettings>) => void
+  onOpenStyle?: () => void
 }
 
 export function SketchPage({
@@ -47,6 +48,7 @@ export function SketchPage({
   onTitleChange,
   onTitleBlur,
   onUpdateSettings,
+  onOpenStyle,
 }: SketchPageProps) {
   const { t } = useTranslation()
   const canvasRef = useRef<DrawingCanvasHandle>(null)
@@ -235,6 +237,16 @@ export function SketchPage({
         />
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {canEdit && onOpenStyle && (
+            <button
+              type="button"
+              onClick={onOpenStyle}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-neo border border-line-soft px-2 font-bold hover:border-line"
+            >
+              <Palette size={14} aria-hidden />
+              {t('pages.style.title')}
+            </button>
+          )}
           {canEdit && (
             <select
               aria-label={t('pages.ink.canvasMode')}

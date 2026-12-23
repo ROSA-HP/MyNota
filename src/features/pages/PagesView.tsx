@@ -3,7 +3,7 @@ import type { TableOfContentData } from '@tiptap/extension-table-of-contents'
 import { PanelLeftOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type * as Y from 'yjs'
-import { Dialog, toast } from '@/components/ui'
+import { Button, Dialog, toast } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import type {
   NotebookLookSettings,
@@ -14,7 +14,16 @@ import type {
 } from '@/lib/database.types'
 import './notebook/fonts.css'
 import './notebook/notebook.css'
-import { readStoredZoom, writeStoredZoom } from './notebook/settings'
+import {
+  isSketchCanvas,
+  normalizeNotebookSettings,
+  readStoredZoom,
+  writeStoredZoom,
+  writingMode,
+  type WritingMode,
+} from './notebook/settings'
+import { hasExtraCards, toBoard, toPage } from './board/changeMode'
+import { getPageSchema } from './editor/extensions'
 import { StylePanel } from './notebook/StylePanel'
 import { getAnnotationBridge } from './annotations/AnnotationOverlay'
 import { AnnotationsPanel } from './annotations/AnnotationsPanel'
@@ -106,6 +115,7 @@ export function PagesView({
   const [styleOpen, setStyleOpen] = useState(false)
   const [focusMode, setFocusMode] = useState(false)
   const [zoom, setZoom] = useState(() => readStoredZoom())
+  const [leavingBoard, setLeavingBoard] = useState<WritingMode | null>(null)
 
   const [sidebarWidth, setSidebarWidth] = useState<number>(() => readSidebarWidth())
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => readSidebarCollapsed())
@@ -193,6 +203,46 @@ export function PagesView({
     }
   }
 
+  const sketch = isSketchCanvas(activePage)
+  const board = Boolean(activePage) && !sketch && writingMode(activePage?.settings) === 'board'
+
+  const convertBoard = (next: WritingMode) => {
+    setLeavingBoard(null)
+    if (!yDoc || !activePage) return
+    const lang = normalizeNotebookSettings(activePage.settings).lang
+    const undo = toPage(yDoc, getPageSchema(), {
+      rtl: lang ? lang === 'ar' : document.documentElement.dir === 'rtl',
+      untitled: t('pages.untitled'),
+    })
+    handleUpdateSettings({ canvas: next })
+    toast(t('pages.board.converted'), 'success', {
+      durationMs: 15_000,
+      action: {
+        label: t('pages.board.undo'),
+        onClick: () => {
+          undo()
+          handleUpdateSettings({ canvas: 'board' })
+        },
+      },
+    })
+  }
+
+  const handleChangeMode = (next: WritingMode) => {
+    if (!activePage || !canEdit) return
+    if (!sketch && next === writingMode(activePage.settings)) return
+    if (next === 'board') {
+      if (!yDoc) {
+        toast(t('pages.board.needsLive'), 'info')
+        return
+      }
+      toBoard(yDoc, normalizeNotebookSettings(activePage.settings).width)
+    } else if (board && yDoc && hasExtraCards(yDoc)) {
+      setLeavingBoard(next)
+      return
+    }
+    handleUpdateSettings({ canvas: next })
+  }
+
   const handleApplyAllPages = async (look: NotebookLookSettings) => {
     if (!canEdit) return
     const ok = await usePagesStore.getState().applyLookToAllPages(look)
@@ -271,8 +321,10 @@ export function PagesView({
         id="main"
         className={cn(
           'relative min-w-0 flex-1',
-          activePage?.kind === 'sketch'
+          sketch
             ? 'flex flex-col overflow-hidden mynota-nb-desk'
+            : board
+              ? 'flex flex-col overflow-hidden mynota-nb-desk'
             : 'paper-dots mynota-nb-desk mynota-pages-scroll overflow-y-auto px-3 py-4 sm:px-6 sm:py-5',
         )}
       >
@@ -289,7 +341,7 @@ export function PagesView({
           </button>
         )}
 
-        {activePage?.kind === 'sketch' ? (
+        {activePage && sketch ? (
           <SketchPage
             page={activePage}
             title={title}
@@ -298,6 +350,7 @@ export function PagesView({
             onTitleChange={onTitleChange}
             onTitleBlur={onTitleBlur}
             onUpdateSettings={handleUpdateSettings}
+            onOpenStyle={() => setStyleOpen((o) => !o)}
           />
         ) : (
           <>
@@ -320,10 +373,11 @@ export function PagesView({
               onToggleFocus={() => setFocusMode((f) => !f)}
               styleOpen={styleOpen}
               onOpenStyle={() => setStyleOpen((o) => !o)}
-              hasOutline={tocItems.length > 0}
+              hasOutline={tocItems.length > 0 && !board}
               outlineCollapsed={outlineCollapsed}
               onToggleOutline={handleToggleOutline}
               onLangChange={(lang) => handleUpdateSettings({ lang })}
+              onChangeMode={handleChangeMode}
               onTitleChange={onTitleChange}
               onTitleBlur={onTitleBlur}
               onJsonChange={onJsonChange}
@@ -344,7 +398,7 @@ export function PagesView({
       </main>
 
       {/* Right Outline Rail (collapsed by default below 1700px) */}
-      {activePage && activePage.kind !== 'sketch' && !outlineCollapsed && !focusMode && (
+      {activePage && !sketch && !board && !outlineCollapsed && !focusMode && (
         <aside
           aria-label={t('pages.outline.title')}
           className="mynota-outline-sidebar mynota-pages-scroll mynota-print-hide hidden w-[216px] shrink-0 overflow-y-auto border-s border-line-subtle bg-paper px-3 lg:block"
@@ -369,6 +423,8 @@ export function PagesView({
         canEdit={canEdit}
         onClose={() => setStyleOpen(false)}
         onUpdateSettings={(patch) => handleUpdateSettings(patch)}
+        mode={activePage ? (sketch ? 'sketch' : writingMode(activePage.settings)) : undefined}
+        onChangeMode={handleChangeMode}
         onApplyAllPages={(look) => void handleApplyAllPages(look)}
         onSetMapDefault={(look) => void handleSetMapDefault(look)}
       />
@@ -387,6 +443,25 @@ export function PagesView({
         className="max-w-xs"
       >
         <OutlineRail items={tocItems} onJump={handleJump} className="py-0" />
+      </Dialog>
+
+      <Dialog
+        open={leavingBoard !== null}
+        onClose={() => setLeavingBoard(null)}
+        title={t('pages.board.convertTitle')}
+        className="max-w-md"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setLeavingBoard(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button onClick={() => leavingBoard && convertBoard(leavingBoard)}>
+              {t('pages.board.convert')}
+            </Button>
+          </>
+        }
+      >
+        <p>{t('pages.board.convertBody')}</p>
       </Dialog>
 
       <TagViewDialog
