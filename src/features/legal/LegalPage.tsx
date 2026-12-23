@@ -9,13 +9,14 @@ import { ThemeToggle } from '@/features/settings/ThemeToggle'
  * (docs/launch.md); until then the pages say the details are coming.
  */
 export const LEGAL_CONTACT = ''
-export const LEGAL_UPDATED = '2026-11-01'
+export const LEGAL_UPDATED = '2026-12-24'
 
 const PRIVACY = [
   'who',
   'collect',
   'keys',
   'files',
+  'pictures',
   'ai',
   'admins',
   'sharing',

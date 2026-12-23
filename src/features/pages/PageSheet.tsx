@@ -29,6 +29,7 @@ import { DrawingToolbar, type CanvasTool } from './ink/DrawingToolbar'
 import { readToolbarDock, writeToolbarDock, type ToolbarDock } from './layoutPrefs'
 import { LinkedReferences } from './LinkedReferences'
 import { BoardPicture } from './media/BoardPicture'
+import { ManagePicturesDialog } from './media/ManagePicturesDialog'
 import { startImageUpload } from './media/imageUploads'
 import { PageMediaContext, setCurrentPageMedia, type PageMedia } from './media/pictureContext'
 import {
@@ -323,6 +324,12 @@ export function PageSheet({
     setCurrentPageMedia(media)
     return () => setCurrentPageMedia(null)
   }, [media, canEdit, yDoc])
+  const [picturesOpen, setPicturesOpen] = useState(false)
+  useEffect(() => {
+    const open = () => setPicturesOpen(true)
+    window.addEventListener('mynota:manage-images', open)
+    return () => window.removeEventListener('mynota:manage-images', open)
+  }, [])
   const addPicture = useCallback(
     (id: string, file: Blob) => {
       if (media) void startImageUpload(media, id, file)
@@ -518,6 +525,7 @@ export function PageSheet({
                 onOpenSaveTemplate={() => setSaveTemplateOpen(true)}
                 onOpenExport={() => setExportPagesOpen(true)}
                 onOpenPrint={() => (boardDoc ? setBoardExportOpen(true) : setPrintPagesOpen(true))}
+                onOpenPictures={canEdit ? () => setPicturesOpen(true) : undefined}
                 onOpenFind={() => editorActionsRef.current?.openFind()}
                 onOpenShortcuts={() => editorActionsRef.current?.openShortcuts()}
                 onRestoreSnapshot={onRestoreSnapshot}
@@ -942,6 +950,9 @@ export function PageSheet({
         mapTitle={mapTitle}
       />
     </div>
+      {picturesOpen && mediaMap && (
+        <ManagePicturesDialog mapId={mediaMap} canEdit={canEdit} onClose={() => setPicturesOpen(false)} />
+      )}
     </PageMediaContext.Provider>
   )
 }

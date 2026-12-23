@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Button, Panel, SelectField, TextField } from '@/components/ui'
 import { cn } from '@/lib/cn'
+import { megabytes } from '@/lib/fileSize'
 import { adminApi, type AuditEntry, type Setting } from './adminApi'
 import { Cell, Loading, ReasonDialog, Section, Table, useDate, useLoad } from './AdminLayout'
 
@@ -322,9 +323,19 @@ function SettingRow({ s, onSaved }: { s: Setting; onSaved: () => void }) {
 export function SystemPage() {
   const { t } = useTranslation()
   const { data, error, reload } = useLoad(() => adminApi.settings(), [])
+  const media = useLoad(() => adminApi.media(), [])
   if (!data) return <Loading error={error} onRetry={reload} />
   return (
     <Section title={t('admin.system.title')}>
+      {media.data && (
+        <p className="text-sm font-semibold">
+          {t('admin.system.images', {
+            count: media.data.images,
+            size: megabytes(media.data.bytes),
+            waiting: media.data.waiting,
+          })}
+        </p>
+      )}
       <p className="text-sm text-ink-muted">{t('admin.system.hint')}</p>
       <Table
         head={[t('admin.system.setting'), t('admin.system.value'), t('admin.system.updated'), '']}

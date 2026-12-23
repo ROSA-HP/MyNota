@@ -3,6 +3,7 @@ import { Flag } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Badge, Button, Dialog, SelectField, TextField } from '@/components/ui'
+import { megabytes } from '@/lib/fileSize'
 import { adminApi, type AdminMap, type LoginEvent, type MapContent } from './adminApi'
 import { Cell, Loading, ReasonDialog, Section, Table, useDate, useLoad } from './AdminLayout'
 
@@ -38,6 +39,12 @@ function ContentView({ content, onClose }: { content: MapContent; onClose: () =>
         })}
         {content.pages && content.pages.length > 0 && (
           <span> · {t('admin.maps.pagesCount', { count: content.pages.length })}</span>
+        )}
+        {content.images && content.images.count > 0 && (
+          <span>
+            {' '}
+            · {t('admin.maps.imagesCount', { count: content.images.count, size: megabytes(content.images.bytes) })}
+          </span>
         )}
       </p>
       <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto text-sm">

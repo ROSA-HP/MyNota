@@ -1541,6 +1541,8 @@ export const de: Messages = {
       target: 'Ziel',
     },
     system: {
+      images:
+        'Gespeicherte Bilder: {{count}} ({{size}}). Dateien, die auf das Löschen warten: {{waiting}}.',
       title: 'System',
       hint: 'Limits und Funktionsschalter. Änderungen gelten sofort und werden protokolliert.',
       setting: 'Einstellung',
@@ -1609,6 +1611,7 @@ export const de: Messages = {
       takedownBody:
         'Der Freigabelink wird ausgeschaltet und die alte Adresse funktioniert nicht mehr. Mitglieder behalten den Zugriff.',
       contentNote: 'Nur lesen. Blöcke und Abschnitte: {{nodes}} · Verbindungen: {{links}}.',
+      imagesCount: '{{count}} Bilder ({{size}})',
       pagesCount: 'Seiten: {{count}}',
     },
     errors: {
@@ -1677,8 +1680,12 @@ export const de: Messages = {
           body: 'Google Gemini funktioniert sofort über unseren Server-Proxy, ohne eigenen Schlüssel. Wenn du einen optionalen Schlüssel für Anthropic Claude oder einen anderen Anbieter hinzufügst, wird er nur in diesem Browser (oder im Arbeitsspeicher) gespeichert und nie an Protokolle oder Fehlerberichte gesendet.',
         },
         files: {
-          title: 'Deine Dateien bleiben auf deinem Gerät',
-          body: 'PDFs und Fotos werden in deinem Browser gelesen und nur auf dem verwendeten Gerät behalten. In deinem Konto werden nur der erkannte Text und die Seitenzahlen gespeichert.',
+          title: 'Importierte Dateien bleiben auf deinem Gerät',
+          body: 'PDFs und Fotos, die du für eine Map importierst, werden im Browser gelesen und bleiben nur auf dem benutzten Gerät. In deinem Konto werden nur der ausgelesene Text und die Seitenzahlen gespeichert.',
+        },
+        pictures: {
+          title: 'Bilder auf deinen Seiten',
+          body: 'Bilder, die du auf eine Seite setzt, liegen im privaten Speicher von MyNota bei unserem Anbieter Supabase, damit sie auf allen deinen Geräten funktionieren. Sehen können sie alle mit Zugriff auf die Map und alle, die den Freigabelink haben. Datum, Ort und Kameradaten werden vor dem Hochladen entfernt. Löschst du ein Bild, seine Seite, seine Map oder dein Konto, wird die Datei nach etwa 24 Stunden entfernt.',
         },
         ai: {
           title: 'KI-Anbieter',

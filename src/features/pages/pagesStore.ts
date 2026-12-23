@@ -1,3 +1,4 @@
+import { requestMediaCleanup } from './media/mediaCleanup'
 import { create } from 'zustand'
 import type { NotebookLookSettings, PageKind, PageRow, PageSettings } from '@/lib/database.types'
 import { getStoredNotesPreferences } from '@/lib/preferences'
@@ -768,6 +769,8 @@ export const usePagesStore = create<PagesStoreState>((set, get) => ({
     if (!mapId) return
     try {
       await purgeExpiredDeletedPages(mapId)
+      // Refused by the server for anyone but the owner, and done at most every six hours.
+      if (get().canEdit) requestMediaCleanup(mapId)
       const rows = await fetchDeletedPages(mapId)
       if (get().mapId !== mapId) return
       set({ trashPages: rows })

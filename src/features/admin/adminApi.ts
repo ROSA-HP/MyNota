@@ -106,6 +106,13 @@ export interface MapContent {
     word_count: number
     body_text: string
   }>
+  images?: { count: number; bytes: number }
+}
+
+export interface AdminMediaOverview {
+  images: number
+  bytes: number
+  waiting: number
 }
 
 export interface AdminReport {
@@ -249,6 +256,8 @@ export const adminApi = {
 
   mapContent: (id: string, reason: string) =>
     call<MapContent>('admin_map_content', { p_map: id, p_reason: reason }),
+
+  media: () => call<AdminMediaOverview>('admin_media_overview', {}),
 
   takedown: (id: string, reason: string) =>
     call<null>('admin_link_takedown', { p_map: id, p_reason: reason }),

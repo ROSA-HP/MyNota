@@ -1504,6 +1504,8 @@ export const en = {
       target: 'Target',
     },
     system: {
+      images:
+        'Pictures stored: {{count}} ({{size}}). Files waiting to be removed: {{waiting}}.',
       title: 'System',
       hint: 'Limits and feature switches. Changes apply at once and are recorded.',
       setting: 'Setting',
@@ -1572,6 +1574,7 @@ export const en = {
       takedownBody:
         'The share link is turned off and its address stops working. Members keep access.',
       contentNote: 'Read only. Blocks and sections: {{nodes}} · links: {{links}}.',
+      imagesCount: '{{count}} pictures ({{size}})',
       pagesCount: 'pages: {{count}}',
     },
     errors: {
@@ -1640,8 +1643,12 @@ export const en = {
           body: 'Google Gemini works out of the box through our server proxy without needing your own key. If you add an optional key for Anthropic Claude or another provider, it is stored only in this browser (or memory) and never sent to our logs or error reports.',
         },
         files: {
-          title: 'Your files stay on your device',
-          body: 'PDFs and photos are read in your browser and kept only on the device you used. Only the extracted text and page numbers are saved to your account.',
+          title: 'Files you import stay on your device',
+          body: 'PDFs and photos you import to build a map are read in your browser and kept only on the device you used. Only the extracted text and page numbers are saved to your account.',
+        },
+        pictures: {
+          title: 'Pictures you put on pages',
+          body: 'Pictures you add to a page are stored in MyNota’s private storage at our provider Supabase, so they work on all your devices. People with access to the map, and anyone with its share link, can see them. Date, place and camera details are removed before upload. When you delete a picture, its page, its map or your account, the file is removed after a delay of about 24 hours.',
         },
         ai: {
           title: 'AI providers',

@@ -13,6 +13,7 @@ const inside = (p: Pt) => p.x >= -0.001 && p.x <= 1.001 && p.y >= -0.001 && p.y 
 /** Labels of a picture: pins, arrows, boxes and numbers, upright however the picture is turned. */
 export function LabelsLayer({
   labels,
+  hidden,
   crop,
   rot,
   aspect,
@@ -26,6 +27,8 @@ export function LabelsLayer({
   stage,
 }: {
   labels: readonly ImageLabel[]
+  /** Under a closed cover: not drawn, not read out. */
+  hidden: ReadonlySet<string>
   crop: Crop | null
   rot: Rotation
   aspect: number
@@ -44,7 +47,7 @@ export function LabelsLayer({
 
   const placed = labels.flatMap((l) => {
     const pin = draft?.id === l.id && draft.pin ? draft.pin : toShown(l, crop, rot)
-    if (!inside(pin)) return []
+    if (!inside(pin) || hidden.has(l.id)) return []
     const text = draft?.id === l.id && draft.text ? draft.text : toShown({ x: l.tx, y: l.ty }, crop, rot)
     return [{ l, pin, text: { x: clamp(text.x, -0.12, 1.12), y: clamp(text.y, -0.12, 1.12) } }]
   })
