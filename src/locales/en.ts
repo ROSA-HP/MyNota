@@ -923,6 +923,7 @@ export const en = {
     },
   },
   study: {
+    imageCard: 'Image card',
     end: 'End session',
     progress: 'Session progress',
     scopeAll: 'Due + new · all chapters',

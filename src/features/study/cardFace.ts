@@ -5,6 +5,8 @@ export type Part =
   | { kind: 'text'; text: string }
   | { kind: 'gap'; text: string }
   | { kind: 'formula'; latex: string }
+  /** A picture with one hidden part (V2 Prompt 15). The covers themselves are read from the page. */
+  | { kind: 'image'; mediaId: string; picture: string; hide: string; mode: 'one' | 'all'; open: boolean }
 
 export interface Faces {
   front: Part[]
@@ -12,6 +14,26 @@ export interface Faces {
   /** For cloze cards: the whole sentence with the gaps filled in (shown on the answer side). */
   filled?: Part[]
   reversed: boolean
+}
+
+const ID = '[0-9a-f-]{36}'
+const IMAGE = new RegExp(`\\[\\[img:(${ID})\\|at=([\\w-]{1,64})\\|hide=(${ID})\\|mode=(one|all)(\\|open)?\\]\\]`)
+
+export function imageToken(p: Omit<Extract<Part, { kind: 'image' }>, 'kind'>): string {
+  return `[[img:${p.mediaId}|at=${p.picture}|hide=${p.hide}|mode=${p.mode}${p.open ? '|open' : ''}]]`
+}
+
+/** Card text for lists, search and exports, where a picture cannot be drawn. */
+export function withoutImages(text: string, name: string): string {
+  return text.replace(new RegExp(IMAGE, 'g'), name).trim()
+}
+
+/** One line of text for a list of cards. */
+export function partsToText(parts: readonly Part[], imageName: string): string {
+  return parts
+    .map((p) => (p.kind === 'formula' ? p.latex : p.kind === 'image' ? `${imageName} ` : p.text))
+    .join('')
+    .trim()
 }
 
 const FORMULA = /^\$([\s\S]+)\$$/
@@ -39,7 +61,14 @@ function splitInlineFormulas(text: string): Part[] {
 }
 
 function plain(text: string): Part[] {
-  return splitInlineFormulas(text)
+  const m = IMAGE.exec(text)
+  if (!m) return splitInlineFormulas(text)
+  const [token, mediaId = '', picture = '', hide = '', mode, open] = m
+  const rest = `${text.slice(0, m.index)}${text.slice(m.index + token.length)}`.trim()
+  return [
+    { kind: 'image', mediaId, picture, hide, mode: mode === 'all' ? 'all' : 'one', open: Boolean(open) },
+    ...splitInlineFormulas(rest),
+  ]
 }
 
 /** Splits "Osmosis moves {{water}} across" into text, inline formula, and gap parts. */

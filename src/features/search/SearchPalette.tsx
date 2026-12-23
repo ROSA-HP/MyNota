@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { Spinner } from '@/components/ui'
+import { withoutImages } from '@/features/study/cardFace'
 import { cn } from '@/lib/cn'
 import type { SearchResultRow } from '@/lib/database.types'
 import { normalizeForSearch } from '@/lib/searchText'
@@ -30,6 +31,9 @@ type State =
 /** Ctrl/Cmd+K: search every map the student can open; results grouped by map. */
 export function SearchPalette() {
   const { t } = useTranslation()
+  /** A picture card is named; its text only holds ids. */
+  const cardText = (r: { kind: string }, text: string) =>
+    r.kind === 'card' ? withoutImages(text, t('study.imageCard')) : text
   const navigate = useNavigate()
   const open = useSearch((s) => s.open)
   const setOpen = useSearch((s) => s.setOpen)
@@ -258,13 +262,13 @@ export function SearchPalette() {
                               {r.kind === 'source' ? (
                                 t('search.paragraph', { n: r.title })
                               ) : (
-                                <Highlight text={r.title} query={q} />
+                                <Highlight text={cardText(r, r.title)} query={q} />
                               )}
                             </span>
                           </span>
                           {r.snippet && (
                             <span dir="auto" className="line-clamp-2 text-sm text-ink-muted">
-                              <Highlight text={r.snippet} query={q} />
+                              <Highlight text={cardText(r, r.snippet)} query={q} />
                             </span>
                           )}
                         </button>

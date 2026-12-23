@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { Button, buttonClasses, toast } from '@/components/ui'
 import { controlClasses } from '@/components/ui/Field'
 import { cn } from '@/lib/cn'
-import { cardFaces } from './cardFace'
+import { cardFaces, partsToText } from './cardFace'
 import { useDeck } from './deckStore'
 import { interval } from './fsrs'
 import { cardMastery, type Mastery } from './mastery'
@@ -84,9 +84,7 @@ export function BlockCards({
               : due && due > now
                 ? t(`study.units.${interval(now, due).unit}`, { n: interval(now, due).value })
                 : t('deck.next.now')
-            const front = cardFaces(c)
-              .front.map((x) => (x.kind === 'formula' ? x.latex : x.text))
-              .join('')
+            const front = partsToText(cardFaces(c).front, t('study.imageCard'))
             return (
               <li
                 key={c.id}

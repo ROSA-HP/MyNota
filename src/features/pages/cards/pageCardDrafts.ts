@@ -1,6 +1,9 @@
 import type { CardRow, CardType, PageJsonContent } from '@/lib/database.types'
 import { readingOrder } from '../board/boardGeometry'
-import { boardJsonCards } from '../board/boardSnapshot'
+import { boardJsonCards, boardJsonItems } from '../board/boardSnapshot'
+import { extrasFromJson } from '../media/imgxDoc'
+import { labelsUnder } from '../media/imageGeometry'
+import { imageToken } from '@/features/study/cardFace'
 
 export const MAX_PAGE_CARDS = 300
 
@@ -173,6 +176,7 @@ function cellText(cell: PageJsonContent | undefined): string {
  * - `>>-` (suspended marker variant)
  * - parent bullet with child bullets
  * - whole-side & inline `$latex$` equations + equation block partial gap (`\square`)
+ * - pictures with covers (`pg:<imageUid>:io:<coverId>`)
  * - tables with `attrs.cards === 'rowKey'` (`tb:<rowUid>:<colIndex>`)
  */
 export function pageCardDrafts(
@@ -182,7 +186,8 @@ export function pageCardDrafts(
   boardJson?: unknown,
 ): PageCardDraft[] {
   const boardCards = readingOrder(boardJsonCards(boardJson))
-  if (!pageId || (!Array.isArray(doc?.content) && !boardCards.length)) return []
+  const imgx = (boardJson as { imgx?: unknown } | null | undefined)?.imgx
+  if (!pageId || (!Array.isArray(doc?.content) && !boardJson)) return []
   const out: PageCardDraft[] = []
   const seenKeys = new Set<string>()
   let synthIdx = 0
@@ -205,6 +210,27 @@ export function pageCardDrafts(
       source_key: key,
       suspended: draft.suspended,
     })
+  }
+
+  /** One card per cover, when "Make cards from covers" is on for this picture. */
+  const pushCovers = (picture: string, mediaId: unknown, caption: unknown) => {
+    if (!picture || typeof mediaId !== 'string') return
+    const { covers, labels, cards } = extrasFromJson(imgx, picture)
+    if (!cards) return
+    for (const cover of covers) {
+      const under = labelsUnder(labels, [cover])
+      const answer = cover.note || labels.filter((l) => under.has(l.id) && l.text).map((l) => l.text).join(', ')
+      const part = { mediaId, picture, hide: cover.id, mode: cards }
+      const title = typeof caption === 'string' ? caption.trim() : ''
+      push({
+        anchor: picture,
+        type: 'basic',
+        front: `${imageToken({ ...part, open: false })} ${title}`,
+        back: `${imageToken({ ...part, open: true })} ${answer}`,
+        source_key: `pg:${picture}:io:${cover.id}`,
+        suspended: false,
+      })
+    }
   }
 
   const processLine = (
@@ -273,6 +299,11 @@ export function pageCardDrafts(
   const visit = (node: PageJsonContent, contextStack: string[]) => {
     if (out.length >= MAX_PAGE_CARDS) return
     if (!node || node.type === 'codeBlock' || node.type === 'drawing') return
+
+    if (node.type === 'image') {
+      pushCovers(uidOf(node, ''), node.attrs?.mediaId, node.attrs?.caption)
+      return
+    }
 
     // Table row-key flashcards (header row provides column labels).
     if (node.type === 'table') {
@@ -371,6 +402,8 @@ export function pageCardDrafts(
   if (doc) visit(doc, [])
   // Every card starts fresh: a heading in one card is no context for another.
   for (const card of boardCards) visit(card.doc, [])
+  for (const item of boardJsonItems(boardJson))
+    if (item.type === 'image') pushCovers(item.id, item.mediaId, item.caption)
   return out
 }
 
