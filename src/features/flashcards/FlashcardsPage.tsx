@@ -25,7 +25,10 @@ export function FlashcardsPage() {
   const today = data ? dueToday(data) : null
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8 sm:px-8">
+    <div
+      data-buddy-avoid="soft"
+      className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8 sm:px-8"
+    >
       <div>
         <h1 className="text-3xl font-bold tracking-tight">{t('nav.flashcards')}</h1>
         {today && data?.studyReady && (

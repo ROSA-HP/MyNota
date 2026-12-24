@@ -322,7 +322,14 @@ export class Stage {
       return
     }
     const { scene, perchEls } = scan(this.size)
-    const gone = this.spotEl !== null && (!this.spotEl.isConnected || !this.onScreen(scene))
+    const top = this.spotEl?.getBoundingClientRect().top ?? 0
+    // What it stands on has gone, scrolled away or moved.
+    const gone =
+      this.spotEl !== null &&
+      (!this.spotEl.isConnected ||
+        top < this.size * 0.9 ||
+        top > scene.h ||
+        Math.abs(top - spot.y) > 3)
     if (gone || inTheWay(this.spot ?? spot, scene, this.chosen)) {
       this.blocked += CHECK
       if (this.blocked > PATIENCE) this.settle(scene, perchEls, false)
@@ -331,10 +338,6 @@ export class Stage {
     this.blocked = 0
     // Something came in between on the way here, or a dance led it away.
     if (Math.abs(this.x - spot.x) > 8 || Math.abs(this.ground - spot.y) > 3) this.go(spot, scene)
-  }
-  private onScreen(scene: Scene) {
-    const top = this.spotEl?.getBoundingClientRect().top ?? 0
-    return top > this.size * 0.9 && top < scene.h
   }
   /** Sitting on something that scrolls, Nota scrolls along. */
   private ride = () => {

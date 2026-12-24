@@ -10,6 +10,10 @@ const HARD = [
   '[role="dialog"]',
   'dialog[open]',
   '.mynota-portal-popover',
+  '.react-flow__minimap',
+  '.react-flow__controls',
+  // The block the student is working on.
+  '.react-flow__node.selected',
 ].join(',')
 const SOFT = '[data-buddy-avoid="soft"]'
 const KINDS: readonly string[] = ['edge', 'margin', 'corner']

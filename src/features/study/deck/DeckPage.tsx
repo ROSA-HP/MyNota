@@ -30,7 +30,10 @@ export function DeckPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
+    <div
+      data-buddy-avoid="soft"
+      className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8"
+    >
       <nav
         aria-label={t('deck.breadcrumb')}
         className="flex flex-wrap items-center gap-1.5 text-sm"

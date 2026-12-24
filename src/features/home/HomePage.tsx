@@ -39,7 +39,10 @@ export function HomePage() {
   }, [status, userId])
 
   return (
-    <div className="mynota-stagger mx-auto flex max-w-6xl flex-col gap-8 px-4 py-8 sm:px-8">
+    <div
+      data-buddy-avoid="soft"
+      className="mynota-stagger mx-auto flex max-w-6xl flex-col gap-8 px-4 py-8 sm:px-8"
+    >
       <Greeting />
       <InvitesPanel onAccepted={() => userId && void useOverview.getState().load(userId)} />
       {status === 'error' && !data ? (

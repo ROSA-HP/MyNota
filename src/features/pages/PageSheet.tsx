@@ -653,6 +653,8 @@ export function PageSheet({
         </article>
       ) : (
       <article
+        data-buddy-perch="margin"
+        data-buddy-avoid="soft"
         className={cn('mynota-page-sheet', penOverlayActive && 'mynota-pen-active')}
         data-nb-palette={nb.palette}
         data-nb-font={nb.fontPair}
@@ -803,6 +805,7 @@ export function PageSheet({
         <div
           role="group"
           aria-label={t('pages.header.zoom')}
+          data-buddy-avoid
           className="mynota-print-hide sticky bottom-3 z-[var(--z-sticky,10)] ms-auto mt-2 flex w-fit items-center gap-0.5 rounded-full border border-line-soft bg-surface/95 px-1.5 py-1 text-ink shadow-sm backdrop-blur-sm"
         >
           <button
