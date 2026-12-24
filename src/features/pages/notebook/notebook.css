@@ -2089,6 +2089,63 @@
   font-size: 0.85em;
 }
 
+/* `>>` is shown as a small arrow pill; the typed characters stay in the text. */
+.mynota-card-marker[data-arrow] {
+  padding-inline: 0.5rem;
+  margin-inline: 0.25rem;
+  display: inline-block;
+  vertical-align: middle;
+  line-height: 1;
+  border-radius: 999px;
+  font-size: 0;
+}
+.mynota-card-marker[data-arrow]::before {
+  content: attr(data-arrow);
+  display: inline-block;
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+.mynota-card-marker[data-arrow]:dir(rtl)::before {
+  transform: scaleX(-1);
+}
+
+.mynota-card-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75em;
+  height: 1.35em;
+  margin-inline-start: 0.5em;
+  vertical-align: middle;
+  border: 1.5px solid currentcolor;
+  border-radius: 5px;
+  color: var(--nb-a, #0f766e);
+  cursor: pointer;
+  user-select: none;
+}
+.mynota-card-preview-btn::before {
+  content: '';
+  width: 0.75em;
+  height: 0.6em;
+  border: 1.5px solid currentcolor;
+  border-radius: 2px;
+  box-shadow: 2px -2px 0 -0.5px currentcolor;
+}
+.mynota-card-preview-btn:hover {
+  background-color: color-mix(in srgb, var(--nb-a, #0f766e) 18%, transparent);
+}
+@media (pointer: coarse) {
+  .mynota-card-preview-btn {
+    min-width: 2.75rem;
+    height: 1.75rem;
+  }
+}
+@media print {
+  .mynota-card-preview-btn {
+    display: none;
+  }
+}
+
 .mynota-card-marker-suspended {
   opacity: 0.5;
   text-decoration: line-through;
@@ -2838,7 +2895,7 @@
   height: auto;
 }
 .mynota-chart svg text {
-  fill: var(--ink-soft);
+  fill: var(--ink-muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }

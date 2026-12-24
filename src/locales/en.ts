@@ -2963,6 +2963,9 @@ export const en = {
       },
     },
     cards: {
+      preview: 'Flashcard Preview',
+      hideAnswer: 'Hide answer',
+      noPreview: 'This line makes no flashcard yet.',
       gap: 'Gap',
       studyThisPage: 'Study flashcards from this page',
       countDue: '{{total}} cards · {{due}} due',

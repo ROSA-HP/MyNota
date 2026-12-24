@@ -3013,6 +3013,9 @@ export const de: Messages = {
       },
     },
     cards: {
+      preview: 'Karteikarten-Vorschau',
+      hideAnswer: 'Antwort verbergen',
+      noPreview: 'Diese Zeile ergibt noch keine Karteikarte.',
       gap: 'Lücke',
       studyThisPage: 'Karten dieser Seite lernen',
       countDue: '{{total}} Karten · {{due}} fällig',
