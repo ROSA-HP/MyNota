@@ -26,7 +26,9 @@ export const BUILTIN_GEMINI_KEY: ActiveKey = {
   testedAt: '',
 }
 
+/** Gemini works with the student's own free key; without one it falls back to the built-in server. */
 function normalizeGeminiKey(saved?: ActiveKey | null): ActiveKey {
+  if (saved?.apiKey) return { ...saved, provider: 'gemini', model: saved.model || GEMINI_DEFAULT_MODEL }
   const model =
     saved && (GEMINI_PREFERRED as readonly string[]).includes(saved.model)
       ? saved.model
@@ -78,7 +80,7 @@ function isProvider(v: unknown): v is AiProvider {
 }
 
 /**
- * Built-in server-backed Gemini plus any optional BYOK provider keys stored locally on this device.
+ * Keys stored only on this device. Gemini also works without one, through the app server.
  */
 export const useAiKey = create<AiKeyState>((set, get) => {
   const update = (keys: Keys, defaultProvider = get().defaultProvider) => {
@@ -103,24 +105,15 @@ export const useAiKey = create<AiKeyState>((set, get) => {
         for (const s of stored) {
           if (!s) continue
           if (s.provider === 'gemini') {
+            if (s.apiKey) registerSecret(s.apiKey)
             const normalized = normalizeGeminiKey({
               provider: 'gemini',
-              apiKey: '',
+              apiKey: s.apiKey,
               model: s.model,
               remembered: true,
               testedAt: s.testedAt,
             })
             keys.gemini = normalized
-            if (s.apiKey || s.model !== normalized.model) {
-              // Drop any legacy client-side Gemini API key from local storage.
-              await localDb.keys.put({
-                id: s.id,
-                provider: 'gemini',
-                apiKey: '',
-                model: normalized.model,
-                testedAt: s.testedAt,
-              })
-            }
             continue
           }
           if (s.apiKey) registerSecret(s.apiKey)
@@ -141,7 +134,6 @@ export const useAiKey = create<AiKeyState>((set, get) => {
       if (get().userId !== userId) return
       // Keep tab-only keys entered before the load finished.
       for (const p of PROVIDERS) {
-        if (p === 'gemini') continue
         const k = get().keys[p]
         if (k && !k.remembered) keys[p] = k
       }
@@ -191,10 +183,14 @@ export const useAiKey = create<AiKeyState>((set, get) => {
     },
 
     remove: async (provider) => {
-      if (provider === 'gemini') return
       const { userId, keys, defaultProvider } = get()
       const key = keys[provider]
       if (key?.apiKey) forgetSecret(key.apiKey)
+      // Without a key Gemini stays: it goes back to the built-in one.
+      if (provider === 'gemini') {
+        if (key?.apiKey) await get().save({ ...key, apiKey: '', remembered: true })
+        return
+      }
       const rest: Keys = Object.fromEntries(Object.entries(keys).filter(([p]) => p !== provider))
       const nextDefault = defaultProvider === provider ? null : defaultProvider
       update(rest, nextDefault)
@@ -213,7 +209,7 @@ export const useAiKey = create<AiKeyState>((set, get) => {
     /** On sign-out: drop in-memory copies. Remembered keys stay on this device for next time. */
     clearMemory: () => {
       for (const k of Object.values(get().keys)) {
-        if (k?.provider !== 'gemini' && k?.apiKey) forgetSecret(k.apiKey)
+        if (k?.apiKey) forgetSecret(k.apiKey)
       }
       set({
         keys: { gemini: BUILTIN_GEMINI_KEY },

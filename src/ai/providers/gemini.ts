@@ -67,6 +67,8 @@ const VALID_KINDS = new Set<AiErrorKind>([
 function fallbackKind(status: number): AiErrorKind {
   if (status === 429) return 'rate_limited'
   if (status === 401 || status === 403) return 'invalid_key'
+  // A host that only serves the built files (no server.ts) has no built-in Gemini: ask for a key.
+  if (status === 404 || status === 405) return 'no_key'
   if (status === 400) return 'bad_request'
   if (status >= 500) return 'overloaded'
   return 'unknown'

@@ -389,6 +389,9 @@ export const ar: Messages = {
     testing: 'جارٍ الاختبار…',
     works: 'المفتاح يعمل',
     geminiReady: 'مضمّن · جاهز للاستخدام',
+    geminiShared:
+      'هذا المفتاح المدمج مشترك بين جميع الطلاب، لذلك ينفد بسرعة. مفتاحك المجاني الخاص من Google AI Studio يعطيك حصتك اليومية وحدك، من دون بطاقة أو اشتراك.',
+    useOwnKey: 'استخدام مفتاحي المجاني',
     testedOn: 'تم الاختبار {{date}}',
     storedHere: 'محفوظ على هذا الجهاز',
     memoryOnly: 'لهذا التبويب فقط',
@@ -407,7 +410,7 @@ export const ar: Messages = {
     providers: {
       gemini: {
         name: 'Google Gemini',
-        note: 'مضمّن — يعمل تلقائيًا دون الحاجة إلى مفتاح API',
+        note: 'مجاني: استخدم مفتاحك من Google AI Studio من دون اشتراك',
         getKey: 'احصل على مفتاح مجاني من Google AI Studio',
       },
       anthropic: {
