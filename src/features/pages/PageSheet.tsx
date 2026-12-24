@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Editor } from '@tiptap/core'
 import type { TableOfContentData } from '@tiptap/extension-table-of-contents'
-import { FilePlus2, Maximize, Minus, Plus, ScanSearch, WifiOff } from 'lucide-react'
+import { FileInput, FilePlus2, Maximize, Minus, Plus, ScanSearch, WifiOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type * as Y from 'yjs'
 import { Alert, Button } from '@/components/ui'
@@ -21,6 +21,8 @@ import type { StrokeTool } from './annotations/schema'
 import { fetchPageNodeLinks } from './bridge/bridgeRepo'
 import { SendToMapDialog } from './bridge/SendToMapDialog'
 import { PageCardsAiDialog } from './cards/PageCardsAiDialog'
+import { AskAiHost } from './ai/AskAiHost'
+import { useBuildStore } from './build/buildStore'
 import { PageEditor } from './editor/PageEditor'
 import { PageEditorErrorBoundary } from './editor/PageEditorErrorBoundary'
 import { ExportPagesDialog } from './export/ExportPagesDialog'
@@ -396,6 +398,17 @@ export function PageSheet({
               {t('pages.tree.newPage')}
             </Button>
           )}
+          {canEdit && onCreateFirstPage && (
+            <Button
+              size="md"
+              variant="secondary"
+              className="mt-2"
+              icon={<FileInput size={17} aria-hidden />}
+              onClick={() => useBuildStore.getState().open({ target: { kind: 'new', parentId: null } })}
+            >
+              {t('pages.build.menu')}
+            </Button>
+          )}
         </div>
       </div>
     )
@@ -526,6 +539,7 @@ export function PageSheet({
                 onOpenExport={() => setExportPagesOpen(true)}
                 onOpenPrint={() => (boardDoc ? setBoardExportOpen(true) : setPrintPagesOpen(true))}
                 onOpenPictures={canEdit ? () => setPicturesOpen(true) : undefined}
+                onAddFromSource={canEdit && yDoc ? () => useBuildStore.getState().open({ target: { kind: 'append', pageId: page.id } }) : undefined}
                 onOpenFind={() => editorActionsRef.current?.openFind()}
                 onOpenShortcuts={() => editorActionsRef.current?.openShortcuts()}
                 onRestoreSnapshot={onRestoreSnapshot}
@@ -949,6 +963,7 @@ export function PageSheet({
         activeYDoc={yDoc}
         mapTitle={mapTitle}
       />
+      {canEdit ? <AskAiHost editor={editorInst} doc={yDoc ?? null} title={title} language={page.settings?.lang ?? null} /> : null}
     </div>
       {picturesOpen && mediaMap && (
         <ManagePicturesDialog mapId={mediaMap} canEdit={canEdit} onClose={() => setPicturesOpen(false)} />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronRight, Download, Eye, Layers, PanelLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type * as Y from 'yjs'
@@ -28,6 +28,7 @@ import type {
 } from '@/lib/database.types'
 import { supabase } from '@/lib/supabase'
 import { usePreferences } from '@/features/settings/preferencesStore'
+import { useBuildStore } from './build/buildStore'
 import { BOARD_CONVERT } from './board/changeMode'
 import { buildBoardJson, touchesBoard } from './board/boardSnapshot'
 import { formatLocalDateIso, openOrCreateDailyPage } from './daily/dailyPage'
@@ -43,6 +44,9 @@ import { PagesView } from './PagesView'
 import { QuickSwitcherDialog } from './QuickSwitcherDialog'
 import { countWords, extractBodyText, wholePageDoc } from './snapshot'
 import { ViewSwitch } from './ViewSwitch'
+
+/** pdf.js and the prompts are only fetched when somebody builds a page. */
+const BuildPage = lazy(() => import('./build/BuildPage').then((m) => ({ default: m.BuildPage })))
 
 function useSubject(subjectId: string | null | undefined) {
   const [subject, setSubject] = useState<Pick<SubjectRow, 'id' | 'name'> | null>(null)
@@ -160,6 +164,8 @@ export function PagesRoute() {
   const [syncBoard, setSyncBoard] = useState<{ pageId: string; json: PageBoardJson | null } | null>(
     null,
   )
+  const buildRequest = useBuildStore((s) => s.request)
+  const closeBuild = useBuildStore((s) => s.close)
   const cardSyntaxEnabled = usePreferences((s) => s.cardSyntax)
 
   const channelRef = useRef<PagesChannel | null>(null)
@@ -261,6 +267,7 @@ export function PagesRoute() {
     () => () => {
       void usePagesStore.getState().flushSnapshot()
       usePagesStore.getState().reset()
+      useBuildStore.getState().close()
     },
     [mapId],
   )
@@ -663,6 +670,36 @@ export function PagesRoute() {
           {t('pages.backToMap')}
         </Link>
       </main>
+    )
+  }
+
+  if (buildRequest && userId && canEdit) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex h-dvh items-center justify-center bg-paper">
+            <Spinner size={28} />
+          </div>
+        }
+      >
+        <BuildPage
+          request={buildRequest}
+          userId={userId}
+          mapId={mapId}
+          openPage={activePage && liveInstance ? { id: activePage.id, title: draftTitle } : null}
+          live={liveInstance?.doc ?? null}
+          onClose={(createdId) => {
+            closeBuild()
+            // The page got new blocks while its editor was away: cards and the next save follow them.
+            if (liveInstance && createdId === activePage?.id) {
+              const json = pageDocToJson(liveInstance.doc)
+              lastJsonRef.current = json
+              setSyncJson(json)
+            }
+            if (createdId) handleSelectPage(createdId)
+          }}
+        />
+      </Suspense>
     )
   }
 

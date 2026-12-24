@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
+  FileInput,
   FilePlus2,
   FileText,
   Folder,
@@ -39,6 +40,7 @@ import {
   writeCollapsedFolders,
   writeFavoritePages,
 } from './layoutPrefs'
+import { useBuildStore } from './build/buildStore'
 import {
   buildPageTree,
   canMovePage,
@@ -278,6 +280,7 @@ export function PageTree({
     [mapId],
   )
 
+  const openBuild = useBuildStore((s) => s.open)
   const handleNew = async (kind: 'page' | 'folder' | 'sketch', parentId: string | null = null) => {
     if (!canEdit) return
     setNewMenuOpen(false)
@@ -628,6 +631,19 @@ export function PageTree({
           <LayoutTemplate size={14} aria-hidden />
           <span>{t('pages.templates.fromTemplate')}</span>
         </button>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            setNewMenuOpen(false)
+            openBuild({ target: { kind: 'new', parentId: null } })
+            onNavigate?.()
+          }}
+          className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2.5 text-start text-xs font-semibold hover:bg-paper-sunken"
+        >
+          <FileInput size={14} aria-hidden />
+          <span>{t('pages.build.menu')}</span>
+        </button>
         {onOpenToday && (
           <button
             type="button"
@@ -762,6 +778,14 @@ export function PageTree({
                   >
                     <LayoutTemplate size={13} aria-hidden />
                     <span>{t('pages.templates.fromTemplate')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openBuild({ target: { kind: 'new', parentId: null } })}
+                    className="inline-flex min-h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-neo border border-line-soft bg-paper px-3 text-xs font-semibold text-ink-muted hover:border-line hover:text-ink"
+                  >
+                    <FileInput size={13} aria-hidden />
+                    <span>{t('pages.build.menu')}</span>
                   </button>
                 </div>
               )}
@@ -1279,6 +1303,20 @@ const TreeItem = memo(function TreeItem(props: TreeItemProps) {
             >
               <FilePlus2 size={14} aria-hidden />
               <span>{t('pages.tree.newPageInside')}</span>
+            </button>
+          )}
+          {isFolder && depth < MAX_PAGE_DEPTH && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onMenuToggle(row.id)
+                useBuildStore.getState().open({ target: { kind: 'new', parentId: row.id } })
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              <FileInput size={14} aria-hidden />
+              <span>{t('pages.build.menu')}</span>
             </button>
           )}
           {isFolder && mapId && (
