@@ -35,6 +35,16 @@ describe('finding its place', () => {
     expect(spot.x).toBeGreaterThan(800)
     expect(choose({ ...s, rtl: true }).x).toBeLessThan(480)
   })
+  it('prefers an edge to a corner, whichever comes first on the page', () => {
+    const page = { x: 0, y: 61, w: 1280, h: 739 }
+    const s = scene({
+      perches: [
+        { kind: 'corner', box: page },
+        { kind: 'edge', box: card },
+      ],
+    })
+    expect(choose(s).perch).toBe(1)
+  })
   it('takes the other end if a button is in the first', () => {
     const undo = { x: 880, y: 200, w: 100, h: 40 }
     const spot = choose(scene({ perches: [{ kind: 'edge', box: card }], hard: [undo] }))

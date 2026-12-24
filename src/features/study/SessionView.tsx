@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { IconButton } from '@/components/ui'
+import { useBuddy } from '@/features/buddy/app/buddyStore'
 import { cn } from '@/lib/cn'
 import { ThemeButton } from '@/features/settings/ThemeToggle'
 import { cardFaces } from './cardFace'
@@ -100,6 +101,7 @@ export function SessionView({
   const flipped = useSession((s) => s.flipped)
   const canUndo = useSession((s) => s.history.length > 0)
   const practice = useSession((s) => s.practice)
+  const withNota = useBuddy((s) => s.show)
   const card = useDeck((s) => (current ? s.cards[current] : undefined))
   const memory = useDeck((s) => (current ? s.progress[current] : undefined))
   const { flip, answer, undo } = useSession.getState()
@@ -182,7 +184,11 @@ export function SessionView({
     <main
       id="main"
       data-buddy-perch="margin corner"
-      className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-6 sm:py-10"
+      className={cn(
+        'mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-6 sm:py-10',
+        // On tall screens there is room for Nota on top of the card.
+        withNota && '[@media(min-width:640px)_and_(min-height:820px)]:pt-28',
+      )}
     >
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {where && (
@@ -194,88 +200,89 @@ export function SessionView({
             {where}
           </span>
         )}
-        {!practice && <span className="text-ink-muted">{t(`study.state.${state}`)}</span>}
-        {canUndo && (
-          <button
-            type="button"
-            onClick={undo}
-            data-buddy-avoid
-            className="ms-auto inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-neo px-2 font-semibold text-ink-muted hover:bg-paper-sunken hover:text-ink pointer-coarse:min-h-11"
-          >
-            <Undo2 size={16} aria-hidden className="rtl:-scale-x-100" />
-            {t('study.undo')}
-            <kbd className="font-mono text-xs">Z</kbd>
-          </button>
-        )}
+        {!practice && <span data-buddy-avoid className="text-ink-muted">{t(`study.state.${state}`)}</span>}
+        <button
+          type="button"
+          onClick={undo}
+          disabled={!canUndo}
+          data-buddy-avoid
+          // Keeps its place before the first answer, so that the card does not move.
+          className="ms-auto inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-neo px-2 font-semibold text-ink-muted hover:bg-paper-sunken hover:text-ink pointer-coarse:min-h-11 disabled:invisible"
+        >
+          <Undo2 size={16} aria-hidden className="rtl:-scale-x-100" />
+          {t('study.undo')}
+          <kbd className="font-mono text-xs">Z</kbd>
+        </button>
       </div>
 
-      <article
-        // A new card is dealt in; showing the answer turns it over.
-        key={current}
-        aria-label={flipped ? t('study.cardAnswer') : t('study.cardQuestion')}
-        aria-live="polite"
-        onPointerDown={onPointerDown}
-        onPointerUp={onPointerUp}
-        // Nota sits on the edge of the card and never on it.
-        data-buddy-perch="edge"
-        data-buddy-avoid
-        className={cn(
-          'flex min-h-64 touch-pan-y flex-col rounded-neo-lg border-2 border-line bg-surface neo-shadow-lg select-none',
-          flipped ? 'mynota-flip' : 'mynota-deal cursor-pointer',
-        )}
-      >
-        <div className="flex flex-1 flex-col gap-3 p-6 sm:p-8">
-          <span className="text-xs font-semibold text-ink-muted">{t('study.question')}</span>
-          {context.length ? <CardContext trail={[]} lines={context} /> : null}
-          <div dir="auto" className="text-2xl leading-snug font-bold text-balance sm:text-[1.75rem]">
-            <CardText parts={faces.front} pageId={card.page_id} />
+      {/* Nota sits on the edge of the card and never on it. The card moves when it is dealt, this
+          box does not. */}
+      <div data-buddy-perch="edge" data-buddy-avoid>
+        <article
+          // A new card is dealt in; showing the answer turns it over.
+          key={current}
+          aria-label={flipped ? t('study.cardAnswer') : t('study.cardQuestion')}
+          aria-live="polite"
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          className={cn(
+            'flex min-h-64 touch-pan-y flex-col rounded-neo-lg border-2 border-line bg-surface neo-shadow-lg select-none',
+            flipped ? 'mynota-flip' : 'mynota-deal cursor-pointer',
+          )}
+        >
+          <div className="flex flex-1 flex-col gap-3 p-6 sm:p-8">
+            <span className="text-xs font-semibold text-ink-muted">{t('study.question')}</span>
+            {context.length ? <CardContext trail={[]} lines={context} /> : null}
+            <div dir="auto" className="text-2xl leading-snug font-bold text-balance sm:text-[1.75rem]">
+              <CardText parts={faces.front} pageId={card.page_id} />
+            </div>
           </div>
-        </div>
-        {flipped && (
-          <div className="flex animate-rise flex-col gap-3 border-t-2 border-line bg-surface-muted p-6 sm:p-8 [animation-delay:120ms]">
-            <span className="text-xs font-semibold text-ink-muted">{t('study.answer')}</span>
-            {faces.filled && (
-              <p dir="auto" className="text-xl leading-snug font-semibold">
-                <CardText parts={faces.filled} reveal />
-              </p>
-            )}
-            {faces.back.length > 0 && (
-              <div
-                dir="auto"
-                className={cn(
-                  'leading-relaxed',
-                  faces.filled ? 'text-base' : 'text-xl font-semibold',
-                )}
-              >
-                <CardText parts={faces.back} pageId={card.page_id} />
-              </div>
-            )}
-            {card.node_id && place && (
-              <Link
-                to={`/maps/${mapId}?node=${card.node_id}`}
-                className="inline-flex min-h-9 items-center gap-1.5 self-start text-sm font-semibold text-brand underline-offset-4 hover:underline pointer-coarse:min-h-11"
-              >
-                <Network size={15} aria-hidden />
-                <span dir="auto">
-                  {t('study.showOnMap')} · {place.title}
-                </span>
-              </Link>
-            )}
-            {card.page_id && (
-              <Link
-                to={`/maps/${mapId}/pages/${card.page_id}${card.anchor ? `#${encodeURIComponent(card.anchor)}` : ''}`}
-                className="inline-flex min-h-9 items-center gap-1.5 self-start text-sm font-semibold text-brand underline-offset-4 hover:underline pointer-coarse:min-h-11"
-              >
-                <FileText size={15} aria-hidden />
-                <span dir="auto">
-                  {t('study.showInPage')}
-                  {pageTitle ? ` · ${pageTitle}` : ''}
-                </span>
-              </Link>
-            )}
-          </div>
-        )}
-      </article>
+          {flipped && (
+            <div className="flex animate-rise flex-col gap-3 border-t-2 border-line bg-surface-muted p-6 sm:p-8 [animation-delay:120ms]">
+              <span className="text-xs font-semibold text-ink-muted">{t('study.answer')}</span>
+              {faces.filled && (
+                <p dir="auto" className="text-xl leading-snug font-semibold">
+                  <CardText parts={faces.filled} reveal />
+                </p>
+              )}
+              {faces.back.length > 0 && (
+                <div
+                  dir="auto"
+                  className={cn(
+                    'leading-relaxed',
+                    faces.filled ? 'text-base' : 'text-xl font-semibold',
+                  )}
+                >
+                  <CardText parts={faces.back} pageId={card.page_id} />
+                </div>
+              )}
+              {card.node_id && place && (
+                <Link
+                  to={`/maps/${mapId}?node=${card.node_id}`}
+                  className="inline-flex min-h-9 items-center gap-1.5 self-start text-sm font-semibold text-brand underline-offset-4 hover:underline pointer-coarse:min-h-11"
+                >
+                  <Network size={15} aria-hidden />
+                  <span dir="auto">
+                    {t('study.showOnMap')} · {place.title}
+                  </span>
+                </Link>
+              )}
+              {card.page_id && (
+                <Link
+                  to={`/maps/${mapId}/pages/${card.page_id}${card.anchor ? `#${encodeURIComponent(card.anchor)}` : ''}`}
+                  className="inline-flex min-h-9 items-center gap-1.5 self-start text-sm font-semibold text-brand underline-offset-4 hover:underline pointer-coarse:min-h-11"
+                >
+                  <FileText size={15} aria-hidden />
+                  <span dir="auto">
+                    {t('study.showInPage')}
+                    {pageTitle ? ` · ${pageTitle}` : ''}
+                  </span>
+                </Link>
+              )}
+            </div>
+          )}
+        </article>
+      </div>
 
       {!flipped ? (
         <>

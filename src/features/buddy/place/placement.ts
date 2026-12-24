@@ -135,6 +135,8 @@ function peekAt(s: Scene): Spot {
   return spots.map((p, i) => ({ p, c: cost(p, i) })).sort((a, b) => a.c - b.c)[0]?.p as Spot
 }
 
+const RANK: Record<PerchKind, number> = { edge: 0, margin: 0.04, corner: 0.08 }
+
 /** The best free place, or a head peeking from the edge if there is none. */
 export function choose(s: Scene): Spot {
   let best: { spot: Spot; cost: number } | null = null
@@ -146,8 +148,9 @@ export function choose(s: Scene): Spot {
       if (outside(box, s) || touches(box, s.hard)) continue
       const over = covered(box, s.soft)
       if (over > MOST) continue
-      // Earlier perches are better; a little overlap weighs more than the order.
-      const cost = over * 4 + n * 0.01
+      // An edge is better than a margin, a margin better than a corner, then the first one; a
+      // little overlap weighs more than all of that.
+      const cost = over * 4 + RANK[p.kind] + n * 0.0001
       if (!best || cost < best.cost) best = { spot, cost }
     }
   })
