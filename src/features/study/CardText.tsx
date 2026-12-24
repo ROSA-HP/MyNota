@@ -51,7 +51,7 @@ export function CardText({
             key={i}
             className="mx-0.5 inline-block min-w-16 rounded-md border-2 border-dashed border-line bg-paper-sunken px-2 text-center text-ink-muted"
           >
-            <span aria-hidden>…</span>
+            <span aria-hidden>?</span>
             <span className="sr-only">{t('study.gap')}</span>
           </span>
         )
