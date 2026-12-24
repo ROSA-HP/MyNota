@@ -162,6 +162,10 @@ As built in Phase 7.1 (`20261101090000_admin.sql`): `audit_log` (also `details` 
 - **`public.purge_expired_deleted_pages(p_map uuid)`**: removes pages whose `deleted_at` is older than 30 days.
 - **`pages.settings` additions**: `width: 'full'` (new default, `'fluid'` still accepted), `density: 'compact' | 'normal' | 'relaxed'` (default `'normal'`), and optional legacy `lineStep` (20–56 px) preserved until the user picks a density preset.
 
+### Lessons (`20261224120000_lessons.sql`)
+
+- **`lessons`** (view, `security_invoker`): every page and board that is no folder and not in the trash, with `map_title`, `subject_id` and `subject_name`. The library shows each subject with its lessons and its mind maps. The subject comes from the map the page belongs to, so moving a map moves its lessons; nothing is stored twice. Members of a shared map see its lessons with `subject_name = null`. Read only.
+
 ### Boards (`20261224090000_pages_board.sql`)
 
 - **`pages.settings.canvas`**: `sheets` | `continuous` | `board`. New pages get `continuous`; a page without the setting is `sheets`. Sketches keep `kind = 'sketch'`.
