@@ -1,4 +1,5 @@
 import { lessonsFrom } from '@/lib/lessons'
+import { matchesQuery, normalizeForSearch } from '@/lib/searchText'
 import type { AuthChangeEvent, RealtimeChannel, Session, SupabaseClient, User } from '@supabase/supabase-js'
 import { localSignedUrls, localStorageApi } from './localMedia'
 import { sampleMap } from '@/features/dev/sampleMap'
@@ -267,7 +268,7 @@ function buildSession(account: LocalAccount, profile?: ProfileRecord): Session {
 }
 
 type QueryError = { message: string; code?: string }
-type QueryResult<T> = { data: T; error: QueryError | null }
+type QueryResult<T> = { data: T; error: QueryError | null; count?: number }
 
 class LocalQueryBuilder<Row extends Record<string, unknown>> {
   private filters: Array<(row: Row) => boolean> = []
@@ -278,15 +279,19 @@ class LocalQueryBuilder<Row extends Record<string, unknown>> {
   private payload: Record<string, unknown> | Record<string, unknown>[] | null = null
   private returnMode: 'many' | 'single' | 'maybeSingle' = 'many'
   private wantsReturn = false
+  private counts = false
+  private headOnly = false
 
   constructor(
     private table: keyof LocalStore & string,
     private getCurrentUserId: () => string | null,
   ) {}
 
-  select(columns?: string) {
+  select(columns?: string, opts?: { count?: 'exact'; head?: boolean }) {
     void columns
     this.wantsReturn = true
+    this.counts = opts?.count === 'exact'
+    this.headOnly = opts?.head === true
     return this
   }
 
@@ -386,6 +391,8 @@ class LocalQueryBuilder<Row extends Record<string, unknown>> {
 
     if (this.mode === 'select') {
       let matched = rows.filter((r) => this.filters.every((fn) => fn(r)))
+      if (this.headOnly) return { data: null, error: null, count: matched.length }
+      const count = this.counts ? matched.length : undefined
       if (this.orderBy) {
         const { col, ascending } = this.orderBy
         matched = [...matched].sort((a, b) => {
@@ -411,7 +418,7 @@ class LocalQueryBuilder<Row extends Record<string, unknown>> {
       if (this.returnMode === 'maybeSingle') {
         return { data: matched[0] ?? null, error: null }
       }
-      return { data: matched, error: null }
+      return { data: matched, error: null, count }
     }
 
     if (this.mode === 'insert') {
@@ -830,12 +837,14 @@ export function createLocalSupabaseClient(): SupabaseClient<Database> {
         }
       }
       case 'search_all': {
-        const q = String(args.q ?? '').trim().toLowerCase()
+        const q = normalizeForSearch(String(args.q ?? ''))
         const max = Number(args.max_results ?? 60)
-        if (!q) return { data: [], error: null }
+        if (q.length < 2) return { data: [], error: null }
+        // Like the database: every word, in any order, however it is spelled.
+        const has = (text: string) => matchesQuery(text, q)
         const results: SearchResultRow[] = []
         for (const m of store.maps) {
-          if (m.title.toLowerCase().includes(q)) {
+          if (has(m.title)) {
             results.push({
               kind: 'map',
               map_id: m.id,
@@ -850,7 +859,7 @@ export function createLocalSupabaseClient(): SupabaseClient<Database> {
             })
           }
           for (const n of store.nodes.filter((x) => x.map_id === m.id)) {
-            if (n.title.toLowerCase().includes(q) || n.summary.toLowerCase().includes(q)) {
+            if (has(`${n.title} ${n.summary}`)) {
               results.push({
                 kind: 'node',
                 map_id: m.id,
@@ -866,7 +875,7 @@ export function createLocalSupabaseClient(): SupabaseClient<Database> {
             }
           }
           for (const c of store.cards.filter((x) => x.map_id === m.id && !x.suspended)) {
-            if (c.front.toLowerCase().includes(q) || c.back.toLowerCase().includes(q)) {
+            if (has(`${c.front} ${c.back}`)) {
               results.push({
                 kind: 'card',
                 map_id: m.id,
@@ -882,7 +891,7 @@ export function createLocalSupabaseClient(): SupabaseClient<Database> {
             }
           }
           for (const pg of store.pages.filter((x) => x.map_id === m.id && x.kind !== 'folder' && !x.deleted_at)) {
-            if (pg.title.toLowerCase().includes(q) || pg.body_text.toLowerCase().includes(q)) {
+            if (has(`${pg.title} ${pg.body_text}`)) {
               results.push({
                 kind: 'page',
                 map_id: m.id,
@@ -893,7 +902,7 @@ export function createLocalSupabaseClient(): SupabaseClient<Database> {
                 page_id: pg.id,
                 title: pg.title,
                 snippet: pg.body_text.slice(0, 200),
-                rank: pg.title.toLowerCase().includes(q) ? 0.95 : 0.75,
+                rank: has(pg.title) ? 0.95 : 0.75,
               })
             }
           }

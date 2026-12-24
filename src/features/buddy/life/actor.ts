@@ -163,15 +163,19 @@ export class Actor {
     this.pointer = { x, y, age: 0 }
   }
   enterFrom(x: number, to: number) {
+    this.placeAt(x, to < x ? -1 : 1)
+    if (this.machine.request('enter')) this.begin('enter', { to })
+  }
+  /** Stands there at once, for where nobody sees it. */
+  placeAt(x: number, dir: Side) {
     this.machine.reset()
     this.stop()
     this.fx.clear()
-    const dir: Side = to < x ? -1 : 1
     Object.assign(this.pose, posture('stand', this.phase, x, dir))
     this.settled = 'stand'
     this.sitting = false
     this.forget()
-    if (this.machine.request('enter')) this.begin('enter', { to })
+    this.begin('idle')
   }
   walkTo(x: number) {
     this.goal = clamp(x, ...this.bounds)
@@ -269,12 +273,14 @@ export class Actor {
   dragTo(x: number, y: number) {
     if (this.held) Object.assign(this.held, { px: x, py: y })
   }
-  release() {
+  /** Lets go. `floor`: where the ground is from now on, seen from the old one (− is higher). */
+  release(floor = 0) {
     if (!this.held) return
     const { vx } = this.held
     // The pose takes over exactly what was on the screen.
     const s = this.shown
-    Object.assign(this.pose, { x: s.x, lift: s.lift })
+    Object.assign(this.pose, { x: s.x, lift: Math.min(0, s.lift - floor) })
+    this.before.y -= floor
     Object.assign(this.pose.body, s.body)
     Object.assign(this.pose.fa, s.fa)
     Object.assign(this.pose.fb, s.fb)
