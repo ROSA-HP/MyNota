@@ -21,6 +21,24 @@ from (values
   (12, '20261101090000_admin.sql',                 to_regclass('public.audit_log') is not null),
   (13, '20261101100000_limits_and_logins.sql',     to_regclass('public.rate_limits') is not null),
   (14, '20261101110000_client_errors.sql',         to_regclass('public.client_errors') is not null),
-  (15, '20261104090000_admin_import_map.sql',      to_regprocedure('public.admin_import_map(uuid, text, text, text[], jsonb, jsonb, jsonb, jsonb)') is not null)
+  (15, '20261104090000_admin_import_map.sql',      to_regprocedure('public.admin_import_map(uuid, text, text, text[], jsonb, jsonb, jsonb, jsonb)') is not null),
+  (16, '20261105090000_pages.sql',                   to_regclass('public.pages') is not null),
+  (17, '20261106090000_page_refs.sql',               to_regclass('public.page_refs') is not null),
+  (18, '20261107090000_page_refs_equation.sql',      exists (select 1 from pg_constraint
+                                                     where conname = 'page_refs_target_kind_valid'
+                                                       and pg_get_constraintdef(oid) like '%equation%')),
+  (19, '20261220090000_page_cards.sql',              exists (select 1 from information_schema.columns
+                                                     where table_schema = 'public' and table_name = 'cards'
+                                                       and column_name = 'page_id')),
+  (20, '20261221090000_pages_bridge_templates.sql',  to_regclass('public.page_node_links') is not null),
+  (21, '20261222090000_pages_search_admin_feature.sql', exists (select 1 from pg_proc
+                                                     where proname = 'search_all' and prosrc like '%pages%')),
+  (22, '20261223090000_pages_soft_delete.sql',       exists (select 1 from information_schema.columns
+                                                     where table_schema = 'public' and table_name = 'pages'
+                                                       and column_name = 'deleted_at')),
+  (23, '20261224090000_pages_board.sql',             exists (select 1 from information_schema.columns
+                                                     where table_schema = 'public' and table_name = 'pages'
+                                                       and column_name = 'board_json')),
+  (24, '20261224100000_page_media.sql',              to_regclass('public.page_media') is not null)
 ) as m (step, file, applied)
 order by step;
