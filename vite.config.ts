@@ -143,6 +143,8 @@ export default defineConfig(({ mode }) => ({
               test: /node_modules[\\/](@tiptap|prosemirror-[^\\/]+|orderedmap|rope-sequence|w3c-keyname|linkifyjs|lowlight|highlight\.js|@floating-ui)[\\/]/,
               includeDependenciesRecursively: false,
             },
+            // Loaded with Nota, after the page itself.
+            { name: 'gsap', test: /node_modules[\\/]gsap[\\/]/ },
             { name: 'vendor', test: /node_modules[\\/]/ },
           ],
         },

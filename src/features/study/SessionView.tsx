@@ -121,7 +121,7 @@ export function SessionView({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
-      if (el?.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (el?.closest('input, textarea, select, [contenteditable="true"], [data-buddy]')) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const s = useSession.getState()
       if ((e.key === ' ' || e.key === 'Enter') && !s.flipped) {

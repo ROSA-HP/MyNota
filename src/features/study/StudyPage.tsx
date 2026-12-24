@@ -6,7 +6,7 @@ import { Alert, Button, Panel, Spinner, buttonClasses } from '@/components/ui'
 import { useAuth } from '@/features/auth/authStore'
 import type { CardRow } from '@/lib/database.types'
 import { useDeck } from './deckStore'
-import { buildQueue } from './queue'
+import { buildQueue, buildQuiz } from './queue'
 import { SessionHeader, SessionView } from './SessionView'
 import { flushWrites, useSession } from './sessionStore'
 import { Summary } from './Summary'
@@ -106,6 +106,7 @@ function Study({ mapId, data }: { mapId: string; data: StudyData }) {
   const pageParam = params.get('page')
   const folderParam = params.get('folder')
   const dueOnly = params.get('due') === '1'
+  const quiz = params.get('quiz') === '1'
   const practiceAll = params.get('practice') === '1'
   const chapter = chapterId ? data.nodes.find((n) => n.id === chapterId) : undefined
   const scopedPage = pageParam ? data.pageMap.get(pageParam) : undefined
@@ -140,6 +141,10 @@ function Study({ mapId, data }: { mapId: string; data: StudyData }) {
     if (!cards.length) return { kind: 'noCards', at: now }
     if (practiceAll) return { ids: cards.map((c) => c.id), practice: true }
     const progress = useDeck.getState().progress
+    if (quiz) {
+      const ids = buildQuiz(cards, progress, new Date(now))
+      if (ids.length) return { ids }
+    }
     const q = buildQueue({
       cards,
       progress,
@@ -191,7 +196,9 @@ function Study({ mapId, data }: { mapId: string; data: StudyData }) {
 
   const scopeLabel = practice
     ? t('study.scopePractice')
-    : dueOnly
+    : quiz
+      ? t('study.scopeQuiz')
+      : dueOnly
       ? t('study.scopeDue')
       : scopedPage
         ? scopedPage.title.trim() || t('pages.untitled')

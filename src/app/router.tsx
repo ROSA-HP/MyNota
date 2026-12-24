@@ -26,6 +26,7 @@ import { LibraryPage } from '@/features/library/LibraryPage'
 import { NewMapPage } from '@/features/new-map/NewMapPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { LinkPage } from '@/features/sharing/LinkPage'
+import { BuddyLayout } from '@/features/buddy/BuddyLayout'
 import { DeckPage } from '@/features/study/deck/DeckPage'
 import { StudyPage } from '@/features/study/StudyPage'
 import { WorkspacePage } from '@/features/workspace/WorkspacePage'
@@ -50,6 +51,8 @@ export const router = createBrowserRouter([
   {
     // A crash on any page shows RouteError (and is reported) instead of a blank screen.
     errorElement: <RouteError />,
+    // Nota lives above the pages, so that it stays when you move from one to the next.
+    element: <BuddyLayout />,
     children: [
       {
         path: '/',
