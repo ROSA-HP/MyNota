@@ -104,7 +104,7 @@ describe('pageCardDrafts', () => {
     expect(byKey.get('pg:b4:rv')?.type).toBe('reversed')
     expect(byKey.get('pg:b5:rb')).toMatchObject({ front: 'H2O', back: 'Wasser' })
     expect(byKey.get('pg:b6:bb')?.suspended).toBe(true)
-    expect(byKey.get('pg:b7:cz')?.type).toBe('cloze')
+    expect(drafts.find((d) => d.source_key.startsWith('pg:b7:cz:'))?.type).toBe('cloze')
     expect(byKey.get('pg:d1:dc')?.front).toBe('Mitosis — Function')
     expect(byKey.get('pg:p2:bb')?.back).toBe('Solid\nLiquid\nGas')
   })

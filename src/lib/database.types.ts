@@ -609,7 +609,15 @@ export type Database = {
         Partial<
           Pick<
             CardRow,
-            'type' | 'front' | 'back' | 'languages' | 'node_id' | 'page_id' | 'anchor' | 'suspended'
+            | 'type'
+            | 'front'
+            | 'back'
+            | 'languages'
+            | 'node_id'
+            | 'page_id'
+            | 'anchor'
+            | 'source_key'
+            | 'suspended'
           >
         >
       >

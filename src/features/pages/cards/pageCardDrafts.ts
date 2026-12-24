@@ -21,7 +21,10 @@ export interface PageCardDraft {
 
 export interface PageCardsDiff {
   insert: PageCardDraft[]
-  update: Array<{ id: string; patch: Pick<CardRow, 'type' | 'front' | 'back' | 'anchor' | 'languages'> }>
+  update: Array<{
+    id: string
+    patch: Pick<CardRow, 'type' | 'front' | 'back' | 'anchor' | 'languages'> & { source_key?: string }
+  }>
   suspend: string[]
 }
 
@@ -42,7 +45,7 @@ function uidOf(node: PageJsonContent | undefined, fallback: string): string {
   return u || fallback
 }
 
-function inlineWithMath(node: PageJsonContent | undefined): string {
+export function inlineWithMath(node: PageJsonContent | undefined): string {
   if (!node) return ''
   if (node.type === 'hardBreak') return ' '
   if (node.type === 'mathInline') {
@@ -67,8 +70,40 @@ function inlineWithMath(node: PageJsonContent | undefined): string {
   return node.content.map(inlineWithMath).join('')
 }
 
-function hasClozeGap(text: string): boolean {
-  return /\{\{[^{}]+\}\}/.test(text)
+const GAP = /\{\{([^{}]+)\}\}/g
+
+export interface CardGap {
+  /** Stays the same while the words in the gap do, wherever they move in the line. */
+  id: string
+  text: string
+  start: number
+  end: number
+}
+
+/** The gaps of a line. Each makes a card of its own. */
+export function clozeGaps(text: string): CardGap[] {
+  const used = new Map<string, number>()
+  return [...text.matchAll(GAP)].map((m) => {
+    const words = m[1] ?? ''
+    const answer = (words.split('::')[0] ?? '').trim().toLowerCase()
+    // djb2: short, and the same on every device.
+    let h = 5381
+    for (const c of answer) h = (h * 33 + (c.codePointAt(0) ?? 0)) >>> 0
+    const nth = used.get(answer) ?? 0
+    used.set(answer, nth + 1)
+    return { id: `${h.toString(36)}${nth ? `-${nth}` : ''}`, text: words, start: m.index, end: m.index + m[0].length }
+  })
+}
+
+/** The line with only this gap hidden, or with none: the other gaps show their words. */
+export function withOnlyGap(text: string, id: string | null): string {
+  let out = ''
+  let last = 0
+  for (const g of clozeGaps(text)) {
+    out += text.slice(last, g.start) + (g.id === id ? text.slice(g.start, g.end) : (g.text.split('::')[0] ?? ''))
+    last = g.end
+  }
+  return out + text.slice(last)
 }
 
 /**
@@ -136,21 +171,20 @@ function safeSourceKey(key: string): string {
   return key.slice(0, 80)
 }
 
+/** The own text of a list item, without what is nested in it. */
+function firstLine(item: PageJsonContent): string[] {
+  const para = item.content?.find((n) => n.type === 'paragraph' || n.type === 'heading')
+  const text = para ? inlineWithMath(para).trim() : ''
+  return text ? [text] : []
+}
+
 function extractChildrenLines(listItem: PageJsonContent): string[] {
   const lines: string[] = []
   const kids = Array.isArray(listItem.content) ? listItem.content : []
   for (const child of kids) {
     if (child.type === 'bulletList' || child.type === 'orderedList' || child.type === 'taskList') {
       const subItems = Array.isArray(child.content) ? child.content : []
-      for (const sub of subItems) {
-        const para = Array.isArray(sub.content)
-          ? sub.content.find((n) => n.type === 'paragraph' || n.type === 'heading')
-          : undefined
-        if (para) {
-          const t = inlineWithMath(para).trim()
-          if (t) lines.push(t)
-        }
-      }
+      lines.push(...subItems.flatMap(firstLine))
     }
   }
   return lines
@@ -172,7 +206,8 @@ function cellText(cell: PageJsonContent | undefined): string {
  * - `::` / `<>` (reversed)
  * - `<<` (reversed back-to-front)
  * - `;;` (descriptor using parent bullet/heading context)
- * - `{{gap}}` / `{{answer::hint}}` (cloze; ignores `::` inside `{{ }}`)
+ * - `{{gap}}` / `{{answer::hint}}` (cloze; ignores `::` inside `{{ }}`): one card per gap,
+ *   `pg:<uid>:cz:<gapId>`, also in a line that has a marker
  * - `>>-` (suspended marker variant)
  * - parent bullet with child bullets
  * - whole-side & inline `$latex$` equations + equation block partial gap (`\square`)
@@ -276,27 +311,28 @@ export function pageCardDrafts(
       push({
         anchor: uid,
         type,
-        front,
-        back,
+        front: withOnlyGap(front, null),
+        back: withOnlyGap(back, null),
         source_key: `pg:${uid}:${kind}`,
         suspended: split.suspended,
       })
-      return
     }
 
-    if (hasClozeGap(text)) {
+    // The marker is no word of the line; on a gap card an arrow stands for it.
+    const line = split ? `${split.front} → ${split.back}` : text
+    for (const gap of clozeGaps(line)) {
       push({
         anchor: uid,
         type: 'cloze',
-        front: text,
+        front: withOnlyGap(line, gap.id),
         back: parentContext,
-        source_key: `pg:${uid}:cz`,
-        suspended: false,
+        source_key: `pg:${uid}:cz:${gap.id}`,
+        suspended: split?.suspended ?? false,
       })
     }
   }
 
-  const visit = (node: PageJsonContent, contextStack: string[]) => {
+  const visit = (node: PageJsonContent, contextStack: string[], next?: PageJsonContent) => {
     if (out.length >= MAX_PAGE_CARDS) return
     if (!node || node.type === 'codeBlock' || node.type === 'drawing') return
 
@@ -378,9 +414,11 @@ export function pageCardDrafts(
     }
 
     if (node.type === 'heading') {
+      // "Parts of a cell >>" asks for the list under it.
+      const below = next && /List$/.test(next.type ?? '') ? (next.content ?? []).flatMap(firstLine) : []
       const text = inlineWithMath(node).trim()
       if (text) {
-        processLine(node, text, contextStack[contextStack.length - 1] ?? '', [])
+        processLine(node, text, contextStack[contextStack.length - 1] ?? '', below)
         contextStack.push(text.replace(/\s*(>>|==|::|<>|<<|;;)-?.*$/, '').trim())
       }
       return
@@ -393,8 +431,8 @@ export function pageCardDrafts(
 
     if (Array.isArray(node.content)) {
       const nextCtx = [...contextStack]
-      for (const child of node.content) {
-        visit(child, nextCtx)
+      for (const [i, child] of node.content.entries()) {
+        visit(child, nextCtx, node.content[i + 1])
       }
     }
   }
@@ -413,6 +451,8 @@ export function pageCardDrafts(
  * - Never recreates or unsuspends cards already suspended by the user.
  * - Marker changes produce a new `source_key` (inserting new card & suspending old card).
  * - Removed lines leave their card suspended (preserving student review history).
+ * - A line used to have one card for all its gaps (`pg:<uid>:cz`). The card of the first gap takes
+ *   it over, with its review history.
  */
 export function diffPageCards(
   drafts: PageCardDraft[],
@@ -429,8 +469,20 @@ export function diffPageCards(
   const update: PageCardsDiff['update'] = []
   const seenDraftKeys = new Set<string>()
 
+  const taken = new Set<string>()
+
   for (const d of drafts) {
     seenDraftKeys.add(d.source_key)
+    const old = /^pg:.+:cz(?=:[\w-]+$)/.exec(d.source_key)?.[0]
+    const before = old && !byKey.has(d.source_key) && !taken.has(old) ? byKey.get(old) : undefined
+    if (old && before) {
+      taken.add(old)
+      update.push({
+        id: before.id,
+        patch: { type: d.type, front: d.front, back: d.back, anchor: d.anchor, languages: d.languages, source_key: d.source_key },
+      })
+      continue
+    }
     const cur = byKey.get(d.source_key)
     if (!cur) {
       insert.push(d)
@@ -460,7 +512,7 @@ export function diffPageCards(
 
   const suspend: string[] = []
   for (const c of existingCards) {
-    if (c.origin === 'auto' && c.source_key && !c.suspended && !seenDraftKeys.has(c.source_key)) {
+    if (c.origin === 'auto' && c.source_key && !c.suspended && !seenDraftKeys.has(c.source_key) && !taken.has(c.source_key)) {
       suspend.push(c.id)
     }
   }
