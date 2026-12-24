@@ -255,7 +255,7 @@ Tests: `tests/unit/organised-layout.test.ts`.
 - One black and green set for the app, pages, maps and boards: arrow, hand, text, pen, grab, grabbing, crosshair, move. A light rim keeps them visible on dark paper.
 - Each is an inline SVG behind a variable (`--cur-*`) with the system cursor as fallback. Use the variable, never a bare `cursor:` keyword, so that pages and maps look the same. Devices without a mouse and forced-colour mode keep the system cursors.
 
-### Nota, the study companion (stages 1 and 2 of 3, `src/features/buddy/`)
+### Nota, the study companion (`src/features/buddy/`)
 
 - An original book character in the style of 1930s rubber-hose cartoons, drawn only with SVG paths. Seven colours (`art/palette.ts`); the cover is MyNota's green (decided 2026-12-24).
 - Five ages, each with its own silhouette (`art/phases.ts`): pocket notebook, paperback, hardcover, tome, grimoire. Twelve mouths, six hand poses. `art/book.ts` draws the book from any side, so it can really turn round.
@@ -264,4 +264,9 @@ Tests: `tests/unit/organised-layout.test.ts`.
 - Rules for new clips: set out from the pose Nota is in, wind up before big moves, move feet only through the air (`score.step`, `score.jump`), never use a linear ease.
 - `tests/unit/buddy-motion.test.ts` measures every clip in every age, frame by frame (torn limbs, sliding feet, snaps, arms over the face), and cuts every movement off with every other one. Add a new clip to its list.
 - GSAP is only loaded together with Nota's life.
-- The playground is at `/dev/buddy` (development only): a button for every state, speed, slow motion, single frames, skeleton. In the console, `buddyFilm((a) => a.play(1), { every: 0.2 })` lays the frames of a movement side by side. Nota's place in the app comes after its approval (stage 3).
+- The playground is at `/dev/buddy` (development only): a button for every state, speed, slow motion, single frames, skeleton. In the console, `buddyFilm((a) => a.play(1), { every: 0.2 })` lays the frames of a movement side by side.
+- **On the screen** (`app/stage.ts`, `place/`): `Stage` owns the only animation loop and writes to the elements directly; React renders the bubble. The loop stops while the tab is hidden.
+- **Places**: a screen marks where Nota may stand with `data-buddy-perch="edge | margin | corner"` (on top of the element, in the empty strip beside it, in a lower corner) and what must stay free with `data-buddy-avoid` (never covered) or `data-buddy-avoid="soft"` (text and cards: at most 12 % covered). Toolbars, menus, dialogs, the minimap, the selected block and the typing caret are kept free without being marked. **Every new screen needs both marks.** Put the perch on an element that does not move by itself.
+- Nota moves only when the route or the window changes or after covering something for 600 ms. It walks along the same ground and hops to another height. Without a free place its head peeks over the lower edge or the bar there. A place the student chose is remembered per kind of screen on the device.
+- 140 px tall, 80 px on phones; Settings › Nota: show, size, play, sleep, sounds (off by default), reset position. Only the drawn shape takes the pointer.
+- With reduced motion no loop runs: Nota changes between still poses with a short fade.

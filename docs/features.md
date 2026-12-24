@@ -15,6 +15,20 @@ One deck per map, scheduled with FSRS (`ts-fsrs`). Every card links back to its 
 - **Study views on the map** (Phase 4.4): mastery dots on blocks (struggling red, learning amber, mastered green, not studied white; toggle remembered per device); **Hide details** covers block titles on the canvas and in the outline until tapped (recall practice, "Show all" ends it); **Focus** keeps the selected block's chapter (book) or section (notes) bright and dims the rest (Esc leaves). The details panel lists a block's cards with their state, adds a quick card, and studies just those (`/maps/:id/study?block=<id>`).
 - **Show on map** opens `/maps/:id?node=<block>`, which selects the block and centers the canvas on it.
 
+## Nota, the study companion (`src/features/buddy/`)
+
+Decided 2026-12-24. A cartoon book that stands on the signed-in screens and loads only when it is shown. How it is drawn and placed: `docs/design-system.md`.
+
+- **Menu** (tap, or Tab and Enter; Escape closes): due cards, **Study now**, **Quiz me**, **Focus 25/5**, **What should I study?**, a study tip, the level, Settings, Hide.
+- **Quiz me** (`/maps/:id/study?quiz=1`): five cards, due ones first, then the weakest already seen. A normal session, so answers count for FSRS; the daily limits do not apply because the student asked for it.
+- **Focus timer**: 25 minutes of work, 5 of break, with pause and stop. It keeps running across screens and reloads. Nota reads its own book beside it.
+- **Search**: first names (subjects, maps, pages), then where the words are said inside blocks, pages, cards and source text, with the words marked. Same Arabic normalization as the main search.
+- **What should I study?** compares the subjects by the last review or edit in each and suggests the one left longest, once it is three days or more. One tap studies its cards or opens the map; "Later" leaves it alone for a while.
+- **Level**: points are the number of reviews plus 5 for each mastered card. Ages at 0, 50, 250, 800 and 2000 points. The age reached is kept on the device and never drops.
+- **In a session** Nota sits on its chair while a question is open, cheers for Good and Easy, comforts after Again.
+- **Never nags**: at most one bubble of its own every 10 minutes, none during a focus timer.
+- Settings, places, timer and age stay on the device (`mynota.buddy.v1`); nothing new is saved to the database.
+
 ## Sharing
 
 - **Roles**: owner, editor, viewer.

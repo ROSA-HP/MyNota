@@ -35,6 +35,7 @@ This file holds the rules that apply to every task. Detailed specs live in `docs
 - **Sharing**: invite (editor / viewer) or one link per map (off / view / edit). Anyone can view a link; editing requires an account.
 - **Flashcards**: one deck per map, FSRS scheduling, progress is per user.
 - **Pages** (`src/features/pages/`): every map also has a notebook. One Yjs document per page; modes Sheets, Continuous (default) and Board; pictures with labels and covers; the AI page builder copies the source word for word and only lets the model arrange it.
+- **Nota** (`src/features/buddy/`): a cartoon study companion on the signed-in screens (focus timer, search, study suggestions, quick quiz). New screens mark where it may stand (`docs/design-system.md`).
 - **Search** across all maps the user owns or can access, with Arabic normalization.
 - **Admins have full content access**; every admin view of map content is written to `audit_log`.
 - **Design**: neo-brutalist notebook style based on Perfusense, multi-colored.
@@ -67,7 +68,7 @@ React + TypeScript (strict) + Vite · Tailwind CSS v4 · React Flow (`@xyflow/re
 ```
 src/
   app/              routing, providers, app shell
-  features/         auth, library, new-map, workspace, pages, study, sharing, search, settings, admin
+  features/         auth, library, new-map, workspace, pages, study, buddy, sharing, search, settings, admin
   ai/
     providers/      gemini.ts, anthropic.ts, openaiCompatible.ts
     prompts/        outline, details, links, cards; page builder: pageTranscribe, pageOrganise, pageElement
