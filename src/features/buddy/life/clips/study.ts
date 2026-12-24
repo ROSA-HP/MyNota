@@ -100,6 +100,33 @@ export const waiting: Clip[] = [
   },
 ]
 
+/**
+ * Reads its own little book on its chair while you study: long quiet stretches, eyes along the
+ * lines, now and then a page. It holds the book until something else begins.
+ */
+export const reading: Clip = (s) => {
+  const holding = s.cue.now.items.book.size > 0.5
+  if (!holding) s.grip(0, 'book', 'near', { x: 44, y: -14, turn: 0 })
+  s.hands(0, { near: 'hold', far: 'hold' })
+  s.key(0, holding ? 0.05 : 0.45, {
+    near: { x: 20, y: 57, turn: 24, bend: 1 },
+    far: { x: -8, y: 58, turn: 336, bend: -1 },
+  })
+  s.key(0, 0.01, { far: { over: 1 } })
+  s.key(holding ? 0 : 0.3, 0.25, { items: { book: { size: 1.2 } } }, 'back')
+  s.key(0, 0.4, { face: { gx: -0.35, gy: 0.75, lid: 0.2 }, body: { lean: 1 } })
+  const lines = 7
+  for (let i = 0; i < lines; i++) {
+    s.key(0.7 + i * 1.25, 0.95, { face: { gx: 0.35 } })
+    s.key(1.68 + i * 1.25, 0.24, { face: { gx: -0.35 } })
+  }
+  // Turns the page.
+  const t = 0.9 + lines * 1.25
+  s.key(t, 0.22, { far: { x: 4, y: 50, turn: 350 }, face: { gy: 0.6, brow: 5 } })
+  s.key(t + 0.24, 0.26, { far: { x: -8, y: 58, turn: 336 }, face: { gy: 0.75, brow: 2 } })
+  s.hold(t + 0.7)
+}
+
 const cheer =
   (count: number, force = 1) =>
   (fx: Fx, me: Me) =>

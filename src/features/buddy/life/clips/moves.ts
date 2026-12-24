@@ -180,6 +180,49 @@ export const enter: Clip = (s, { to = 0 }) => {
   s.hold(end + 0.25)
 }
 
+/**
+ * One leap to a place that cannot be walked to: over something, or onto something higher or lower.
+ * Whoever owns the ground moves it while Nota is in the air (`air`).
+ */
+export const hop: Clip = (s, { to = 0, air }) => {
+  const { x, dir } = s.cue
+  const way = Math.max(0, (to - x) * dir)
+  const height = Math.min(150, 70 + way * 0.12)
+  s.stay()
+  s.mouth(0, 'determined')
+  s.key(0, 0.22, { body: { sq: -0.15, y: 15, lean: 5 }, face: { gx: 0.7, gy: -0.3 } }, 'out')
+  s.key(0, 0.22, { near: { x: -48, y: 18, turn: 236, bend: 1 }, far: { x: 30, y: 34, turn: 160 } })
+  const up = 0.24
+  const down = s.jump(up, height)
+  const span = down - up
+  s.at(up, () => air?.(span))
+  s.key(up, 0.14, { body: { sq: 0.13, y: -3, lean: 8 } }, 'out')
+  s.key(up + 0.14, span - 0.18, { body: { sq: 0.02, lean: 0 } })
+  s.key(up, span, { x: way }, 'carry')
+  s.mouth(up, 'grin')
+  for (const foot of ['nf', 'ff'] as const) {
+    s.key(up, span, { [foot]: { x: s.home(foot) } }, 'carry')
+    s.key(up, span * 0.4, { [foot]: { y: foot === 'nf' ? -8 : -14, turn: 26 } }, 'out')
+    s.key(up + span * 0.5, span * 0.45, { [foot]: { y: 0, turn: 0 } })
+  }
+  s.key(up, span * 0.6, {
+    near: { x: -44, y: -36, turn: 322, bend: -1 },
+    far: { x: 44, y: -36, turn: 38, bend: 1 },
+    face: { gx: 0.4, gy: 0.4 },
+  })
+  s.key(up + span * 0.6, span * 0.5, {
+    near: { x: -42, y: 18, turn: 224 },
+    far: { x: 42, y: 18, turn: 136 },
+  })
+  s.land(down, 1.1)
+  s.key(down + 0.2, 0.3, {
+    near: { x: -30, y: 36, turn: 188, bend: 1 },
+    far: { x: 27, y: 40, turn: 174, bend: -1 },
+    face: { gx: 0.35, gy: 0 },
+  })
+  s.hold(down + 0.5)
+}
+
 /** Let go: falls, squashes, shakes the dust off. */
 export const drop: Clip = (s, { vx = 0 }) => {
   const { now, dir } = s.cue

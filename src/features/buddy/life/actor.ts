@@ -5,9 +5,9 @@ import { copyPose, hipHeight, type Pose, type Side } from '../rig/pose'
 import { roundOf, solve, type Skeleton } from '../rig/skeleton'
 import { clamp, Spring } from '../rig/springs'
 import type { Clip, Options } from './clips'
-import { dangle, drop, enter, walk } from './clips/moves'
+import { dangle, drop, enter, hop, walk } from './clips/moves'
 import { asleep, fallAsleep, five, levelUp, pat, play, poke, proud, wake } from './clips/play'
-import { right, sit, streak, talk, waiting, wrong } from './clips/study'
+import { reading, right, sit, streak, talk, waiting, wrong } from './clips/study'
 import { Fx } from './fx'
 import { Idle } from './idle'
 import { another, Machine, streakParty, type State } from './machine'
@@ -41,6 +41,7 @@ const RUN_OUT = 0.06
 const CALM: Partial<Record<State, number>> = {
   idle: 1,
   wait: 0.7,
+  read: 0.5,
   talk: 0.7,
   sleep: 1,
   play: 0.25,
@@ -82,6 +83,7 @@ export class Actor {
   private last = new Map<string, number>()
   private time = 0
   private goal: number | null = null
+  private leap: { to: number; air?: (seconds: number) => void } | null = null
   private pointer = { x: 0, y: 0, age: 99 }
   private toPhase: Phase | null = null
 
@@ -174,6 +176,16 @@ export class Actor {
   walkTo(x: number) {
     this.goal = clamp(x, ...this.bounds)
     this.request('walk')
+  }
+  /** Leaps there; `air` is called when it takes off, for whoever moves the ground. */
+  hopTo(x: number, air?: (seconds: number) => void) {
+    this.leap = { to: x, air }
+    this.request('hop')
+  }
+  /** Reads its own book until told otherwise. */
+  read(on: boolean) {
+    if (on) this.request('read')
+    else this.released(this.machine.release('read'))
   }
   wait(on: boolean) {
     if (on) this.request('wait')
@@ -293,7 +305,7 @@ export class Actor {
       this.grow()
     }
     this.doing = state
-    if (state !== 'wait') this.sitting = false
+    if (state !== 'wait' && state !== 'read') this.sitting = false
     if (state !== 'sleep') this.slept = false
     const v = (name: string, list: Clip[]) => {
       const variant = this.pick(name, list.length, o.variant)
@@ -318,6 +330,14 @@ export class Actor {
         o.variant = this.wanted
         this.wanted = undefined
         return run(v('wait', waiting)[0], 'sit')
+      case 'read':
+        if (!this.sitting) {
+          this.sitting = true
+          return run(sit, 'sit')
+        }
+        return run(reading, 'sit')
+      case 'hop':
+        return run(hop, 'stand', { to: this.leap?.to ?? this.pose.x, air: this.leap?.air })
       case 'talk':
         return run(talk)
       case 'right': {
