@@ -387,7 +387,7 @@ export const en = {
     signedInAs: 'Signed in as {{email}}',
     aiTitle: 'AI providers',
     aiHint:
-      'Google Gemini is built in and ready to use without an API key. Optional keys for other providers are stored only on this device. Choose which provider new maps use by default.',
+      'Use Google Gemini with your own free key, or start with the built-in one. Keys are stored only on this device and go only to their provider. Choose which provider new maps use by default.',
     recommended: 'Recommended',
     testedModels: 'Tested with MyNota:',
     keyLabel: 'API key',
