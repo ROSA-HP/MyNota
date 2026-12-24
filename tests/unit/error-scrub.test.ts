@@ -9,6 +9,7 @@ describe('error scrubbing (Phase 7.6)', () => {
     const out = scrubMessage(msg)
     expect(out).not.toMatch(/AIza|sk-ant|sk-proj|abc\.def/)
     expect(out).toContain('[secret]')
+    expect(scrubMessage(`refused AQ.${'Ab8x'.repeat(12)} today`)).toBe('refused [secret] today')
     expect(scrubMessage('token=0123456789abcdef&x=1')).not.toContain('0123456789abcdef')
     expect(scrubMessage('jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl')).toBe(
       'jwt [secret]',
