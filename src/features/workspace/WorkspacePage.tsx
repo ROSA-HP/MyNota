@@ -18,6 +18,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Alert, Badge, IconButton, Logo, Spinner, buttonClasses } from '@/components/ui'
 import { useAuth } from '@/features/auth/authStore'
 import { useDeck } from '@/features/study/deckStore'
+import { StudyButton } from '@/features/study/StudyButton'
 import { deckCounts } from '@/features/study/mastery'
 import { ExportDialog } from '@/features/export/ExportDialog'
 import { SearchButton, SearchPalette } from '@/features/search/SearchPalette'
@@ -135,30 +136,6 @@ function SuggestionsButton() {
 }
 
 /** Opens "Add notes" (merge new notes into this map). Not while the map is being built. */
-/** Opens a study session for this map; the badge counts cards due now. */
-function StudyButton({ mapId }: { mapId: string }) {
-  const { t } = useTranslation()
-  const due = useDeck((s) =>
-    s.mapId === mapId && s.status === 'ready'
-      ? deckCounts(Object.values(s.cards), s.progress).due
-      : 0,
-  )
-  const hasCards = useDeck(
-    (s) => s.mapId === mapId && Object.values(s.cards).some((c) => !c.suspended),
-  )
-  if (!hasCards) return null
-  return (
-    <Link
-      to={`/maps/${mapId}/study`}
-      className={buttonClasses({ variant: 'secondary', size: 'sm', className: 'max-sm:hidden' })}
-    >
-      <Layers size={16} aria-hidden />
-      <span className="hidden xl:inline">{t('ws.study')}</span>
-      {due > 0 && <Badge tone="brand">{due}</Badge>}
-    </Link>
-  )
-}
-
 function AddNotesButton({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation()
   const canEdit = useWorkspace((s) => s.role === 'owner' || s.role === 'editor')
@@ -207,9 +184,6 @@ function MoreActions({
       ? deckCounts(Object.values(s.cards), s.progress).due
       : 0,
   )
-  const hasCards = useDeck(
-    (s) => s.mapId === mapId && Object.values(s.cards).some((c) => !c.suspended),
-  )
   const item =
     'flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold hover:bg-paper-sunken disabled:cursor-default disabled:opacity-40'
   const pick = (run: () => void) => () => {
@@ -239,18 +213,16 @@ function MoreActions({
             role="menu"
             className="absolute end-0 top-12 z-50 w-52 origin-top-right animate-pop rounded-neo-lg border-2 border-line bg-surface-overlay p-1.5 neo-shadow [animation-duration:220ms] rtl:origin-top-left"
           >
-            {hasCards && (
-              <Link
-                to={`/maps/${mapId}/study`}
-                role="menuitem"
-                className={item}
-                onClick={() => setOpen(false)}
-              >
-                <Layers size={17} aria-hidden />
-                <span className="flex-1">{t('ws.study')}</span>
-                {due > 0 && <Badge tone="brand">{due}</Badge>}
-              </Link>
-            )}
+            <Link
+              to={`/maps/${mapId}/study`}
+              role="menuitem"
+              className={item}
+              onClick={() => setOpen(false)}
+            >
+              <Layers size={17} aria-hidden />
+              <span className="flex-1">{t('ws.study')}</span>
+              {due > 0 && <Badge tone="brand">{due}</Badge>}
+            </Link>
             <button type="button" role="menuitem" className={item} onClick={pick(onExport)}>
               <Download size={17} aria-hidden /> {t('export.open')}
             </button>
@@ -498,7 +470,7 @@ function Workspace() {
           </IconButton>
           <AddNotesButton onOpen={() => setAddNotesOpen(true)} />
           <SuggestionsButton />
-          <StudyButton mapId={mapId} />
+          <StudyButton mapId={mapId} className="max-sm:hidden" />
           <ShareControls mapId={mapId} />
         </div>
         <MoreActions
