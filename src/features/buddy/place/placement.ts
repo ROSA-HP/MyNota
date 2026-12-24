@@ -26,6 +26,8 @@ export interface Scene {
   hard: Box[]
   /** Text and cards: better not covered. */
   soft: Box[]
+  /** Buttons, links and fields: a peeking head looks for a gap between them. */
+  controls?: Box[]
   /** Height of Nota in pixels. */
   size: number
 }
@@ -130,7 +132,12 @@ function peekAt(s: Scene): Spot {
   })
   const cost = (p: Spot, i: number) => {
     const box = spotBox(p, s.size)
-    return (touches(box, s.hard) ? 10 : 0) + covered(box, s.soft) + i * 0.02
+    return (
+      (touches(box, s.hard) ? 10 : 0) +
+      (touches(box, s.controls ?? []) ? 2 : 0) +
+      covered(box, s.soft) +
+      i * 0.02
+    )
   }
   return spots.map((p, i) => ({ p, c: cost(p, i) })).sort((a, b) => a.c - b.c)[0]?.p as Spot
 }

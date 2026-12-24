@@ -35,6 +35,15 @@ describe('finding its place', () => {
     expect(spot.x).toBeGreaterThan(800)
     expect(choose({ ...s, rtl: true }).x).toBeLessThan(480)
   })
+  it('peeks through a gap between the buttons', () => {
+    const phone = { w: 375, h: 812, size: 80, perches: [], hard: [], soft: [] }
+    const usual = choose(scene(phone))
+    expect(usual.peek).toBe(true)
+    const button = { x: usual.x - 40, y: 770, w: 80, h: 42 }
+    const spot = choose(scene({ ...phone, controls: [button] }))
+    expect(spot.peek).toBe(true)
+    expect(Math.abs(spot.x - usual.x)).toBeGreaterThan(40)
+  })
   it('prefers an edge to a corner, whichever comes first on the page', () => {
     const page = { x: 0, y: 61, w: 1280, h: 739 }
     const s = scene({

@@ -136,14 +136,18 @@ export class Stage {
   seek(delay: number) {
     if (this.seeking) clearTimeout(this.seeking)
     let tries = 0
+    let before = ''
     const look = () => {
       this.seeking = null
       if (!this.alive) return
       if (this.busy) return void (this.seeking = setTimeout(look, 250))
-      const { scene, perchEls } = scan(this.size)
+      const { scene, perchEls } = scan(this.size, true)
       const kept = this.o.kept()
-      // A page that is still loading has no places yet.
-      if (!kept && !scene.perches.length && tries++ < 8)
+      // A page that is still loading has no places yet, or not all of them.
+      const now = [scene.perches, scene.hard, scene.soft].map((b) => b.length).join()
+      const loading = !scene.perches.length || (delay > 0 && now !== before)
+      before = now
+      if (!kept && loading && tries++ < 8)
         return void (this.seeking = setTimeout(look, 350))
       this.settle(scene, perchEls, true)
     }
@@ -327,7 +331,7 @@ export class Stage {
       this.o.onKept(keep(this.x, this.ground, { w: window.innerWidth, h: window.innerHeight }))
       return
     }
-    const { scene, perchEls } = scan(this.size)
+    const { scene } = scan(this.size)
     const top = this.spotEl?.getBoundingClientRect().top ?? 0
     // What it stands on has gone, scrolled away or moved.
     const gone =
@@ -338,7 +342,10 @@ export class Stage {
         Math.abs(top - spot.y) > 3)
     if (gone || inTheWay(this.spot ?? spot, scene, this.chosen)) {
       this.blocked += CHECK
-      if (this.blocked > PATIENCE) this.settle(scene, perchEls, false)
+      if (this.blocked > PATIENCE) {
+        const full = scan(this.size, true)
+        this.settle(full.scene, full.perchEls, false)
+      }
       return
     }
     this.blocked = 0

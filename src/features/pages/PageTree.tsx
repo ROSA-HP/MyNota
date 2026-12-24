@@ -691,7 +691,7 @@ export function PageTree({
             <div className="mb-1 px-2 text-[10px] font-bold tracking-wide text-ink-faint uppercase">
               {t('pages.tree.favorites')}
             </div>
-            <ul className="space-y-0.5">
+            <ul data-buddy-avoid="soft" className="space-y-0.5">
               {favoriteRows.map((row) => (
                 <li key={`fav:${row.id}`}>
                   <button
@@ -724,7 +724,7 @@ export function PageTree({
             <div className="mb-1 px-2 text-[10px] font-bold tracking-wide text-ink-faint uppercase">
               {t('pages.tree.recent')}
             </div>
-            <ul className="space-y-0.5">
+            <ul data-buddy-avoid="soft" className="space-y-0.5">
               {recentRows.map((row) => (
                 <li key={`rec:${row.id}`}>
                   <button
@@ -799,7 +799,7 @@ export function PageTree({
           const topPad = start * TREE_ROW_HEIGHT
           const bottomPad = Math.max(0, (visibleFlat.length - end) * TREE_ROW_HEIGHT)
           return (
-            <ul role="tree" className="space-y-0.5">
+            <ul role="tree" data-buddy-avoid="soft" className="space-y-0.5">
               {topPad > 0 && <li aria-hidden style={{ height: topPad }} />}
               {slice.map((node) => (
                 <TreeItem
@@ -855,7 +855,7 @@ export function PageTree({
             </ul>
           )
         })() : (
-          <ul role="tree" className="space-y-0.5">
+          <ul role="tree" data-buddy-avoid="soft" className="space-y-0.5">
             {tree.map((node) => (
               <TreeItem
                 key={node.row.id}
