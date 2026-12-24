@@ -438,6 +438,7 @@ class LocalQueryBuilder<Row extends Record<string, unknown>> {
           defaults.cover_color = item.cover_color ?? 'yellow'
           defaults.languages = item.languages ?? []
         }
+        if (this.table === 'review_logs') defaults.reviewed_at = item.reviewed_at ?? now
         if (this.table === 'nodes' || this.table === 'relations' || this.table === 'sources' || this.table === 'cards' || this.table === 'ai_jobs') {
           defaults.created_by = item.created_by ?? uid
         }
@@ -828,7 +829,10 @@ export function createLocalSupabaseClient(): SupabaseClient<Database> {
         const byDay = new Map<string, number>()
         for (const r of store.review_logs) {
           if (r.user_id !== uid) continue
-          const day = r.reviewed_at.slice(0, 10)
+          // Reviews saved before the date had a default only have the row's own.
+          const at = r.reviewed_at ?? (r as { created_at?: string }).created_at
+          const day = (at ?? '').slice(0, 10)
+          if (!day) continue
           byDay.set(day, (byDay.get(day) ?? 0) + 1)
         }
         return {
