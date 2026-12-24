@@ -25,7 +25,7 @@ vi.mock('@/lib/supabase', () => {
 })
 
 const { answerCard, interval, previewDue } = await import('@/features/study/fsrs')
-const { buildQueue, countToday, interleave } = await import('@/features/study/queue')
+const { buildQueue, buildQuiz, countToday, interleave, QUIZ_SIZE } = await import('@/features/study/queue')
 const { cardFaces, clozeParts } = await import('@/features/study/cardFace')
 const { streak } = await import('@/features/study/limits')
 const { describeNodes } = await import('@/features/study/outline')
@@ -67,6 +67,30 @@ const prog = (id: string, p: Partial<CardProgressRow>): CardProgressRow => ({
   last_review: new Date(now.getTime() - 3 * 86_400_000).toISOString(),
   updated_at: '',
   ...p,
+})
+
+describe('the quick quiz', () => {
+  const later = new Date(now.getTime() + 5 * 86_400_000).toISOString()
+
+  it('takes what is due first, then the weakest cards already seen', () => {
+    const cards = ['fresh', 'mastered', 'soft', 'weak', 'due', 'hidden'].map((id) =>
+      card(id, 'b', { suspended: id === 'hidden' }),
+    )
+    const progress = {
+      mastered: prog('mastered', { due: later, stability: 60 }),
+      soft: prog('soft', { due: later, stability: 2 }),
+      weak: prog('weak', { due: later, stability: 4, lapses: 3 }),
+      due: prog('due', {}),
+      hidden: prog('hidden', {}),
+    }
+    expect(buildQuiz(cards, progress, now)).toEqual(['due', 'weak', 'soft'])
+  })
+
+  it('never asks more than five', () => {
+    const cards = Array.from({ length: 9 }, (_, i) => card(`c${i}`))
+    const progress = Object.fromEntries(cards.map((c) => [c.id, prog(c.id, {})]))
+    expect(buildQuiz(cards, progress, now)).toHaveLength(QUIZ_SIZE)
+  })
 })
 
 describe('FSRS scheduling', () => {
