@@ -34,6 +34,7 @@ This file holds the rules that apply to every task. Detailed specs live in `docs
 - **Real-time co-editing with Yjs** ships in Phase 6, but data must be designed for it from day one.
 - **Sharing**: invite (editor / viewer) or one link per map (off / view / edit). Anyone can view a link; editing requires an account.
 - **Flashcards**: one deck per map, FSRS scheduling, progress is per user.
+- **Pages** (`src/features/pages/`): every map also has a notebook. One Yjs document per page; modes Sheets, Continuous (default) and Board; pictures with labels and covers; the AI page builder copies the source word for word and only lets the model arrange it.
 - **Search** across all maps the user owns or can access, with Arabic normalization.
 - **Admins have full content access**; every admin view of map content is written to `audit_log`.
 - **Design**: neo-brutalist notebook style based on Perfusense, multi-colored.
@@ -47,10 +48,10 @@ React + TypeScript (strict) + Vite · Tailwind CSS v4 · React Flow (`@xyflow/re
 - **Browser**: text extraction, AI calls with the user's key, layout, canvas, FSRS scheduling, local cache.
 - **Postgres**: all persistent data. **Every table has RLS enabled in the same migration that creates it.** Permissions are enforced in the database, never only in the UI.
 - **Sharing** (share links, invites, members, copy, reports, their rate limits and `share_events` log) runs in `SECURITY DEFINER` Postgres functions, not Edge Functions (decided 2026-10-31: one migration to apply, covered by the RLS tests). Invites wait for the invitee to accept; only existing accounts can be invited (email invites to new people later).
-- **Edge Functions**: admin actions and audit logging (Phase 7), and anything that needs a server secret (e.g. sending email).
+- **Edge Functions**: admin actions and audit logging (Phase 7), and anything that needs a server secret (e.g. sending email, signing links to pictures).
 - **Realtime**: one Yjs document per chapter + one book-level document, synced over Supabase Realtime private Broadcast channels (`map:<id>` for changes, `map:<id>:people` for presence and cursors), each change also saved in Postgres (`map_doc_updates`, merged into `map_docs`). No separate sync server (decided 2026-10-31). Postgres keeps a readable snapshot (`nodes`, `relations`) for search, flashcards, admin, and export.
 - **Map layout** is MyNota's own small top-down layout (`src/features/workspace/canvas/layout.ts`), not ELK.js (decided 2026-10-30).
-- **Uploaded PDFs and photos stay on the device** (IndexedDB). Only the extracted paragraphs and page numbers are saved to Postgres, so maps work everywhere; page previews work on the device that has the file (decided 2026-10-30).
+- **Uploaded PDFs and photos stay on the device** (IndexedDB). The only exception is pictures on notebook pages: private bucket `page-media`, links from the Edge Function `media-sign`, quotas in the database (Pages V2, prompt 15; `docs/security.md`). Only the extracted paragraphs and page numbers are saved to Postgres, so maps work everywhere; page previews work on the device that has the file (decided 2026-10-30).
 - **AI calls go directly from the browser to the provider.** No pass-through server for now; if an endpoint blocks browser calls (CORS), show a clear message. A pass-through Edge Function (never storing or logging the key or content) is only reconsidered if users need it (decided 2026-10-30). The one exception is admin mapping through MCP, where no key exists at all and the admin's own Claude or Gemini app does the work (decided 2026-11-05).
 
 ## Security essentials (full list in `docs/security.md`)
@@ -58,7 +59,7 @@ React + TypeScript (strict) + Vite · Tailwind CSS v4 · React Flow (`@xyflow/re
 - Admin role is verified server-side (database / Edge Functions), never only in the UI. 2FA required for admins.
 - AI output is untrusted: validate with Zod, sanitize, render a safe Markdown subset. Never `dangerouslySetInnerHTML` with model output.
 - Prompts treat source text as data and tell the model to ignore instructions inside it.
-- Uploads: allowed types and size limits; files are parsed locally and stay on the device (nothing uploaded to Storage).
+- Uploads: allowed types and size limits; source files are parsed locally and stay on the device; only pictures on pages go to Storage, drawn again without EXIF data.
 - Share-link tokens: ≥ 32 random bytes, URL-safe, rotatable.
 
 ## Folder structure
@@ -66,10 +67,10 @@ React + TypeScript (strict) + Vite · Tailwind CSS v4 · React Flow (`@xyflow/re
 ```
 src/
   app/              routing, providers, app shell
-  features/         auth, library, new-map, workspace, flashcards, sharing, search, settings, admin
+  features/         auth, library, new-map, workspace, pages, study, sharing, search, settings, admin
   ai/
     providers/      gemini.ts, anthropic.ts, openaiCompatible.ts
-    prompts/        outline.v1.ts, details.v1.ts, links.v1.ts
+    prompts/        outline, details, links, cards; page builder: pageTranscribe, pageOrganise, pageElement
     pipeline/       prepare, outline, details, links, queue
     schemas/        Zod schemas for AI output
   lib/              supabase client, indexeddb, i18n, arabic normalization, fsrs

@@ -8,9 +8,7 @@ access to the Supabase project or the hosting account.
 
 - [ ] Apply the missing migrations in order (`docs/migrations.md`; check with
       `supabase/check_migrations.sql`): 11 live documents, 12 admin, 13 limits and sign-ins,
-      14 error reports, plus Pages migrations (`20261105090000_pages.sql`,
-      `20261221090000_page_node_links_and_templates.sql`,
-      `20261222090000_pages_search_admin_feature.sql`).
+      14 error reports, and 16 to 24 for Pages, boards and pictures.
 - [ ] Verify `features.pages` toggle in Admin › System enables/disables Pages across navigation, direct routes, and search.
 - [ ] Realtime › Settings: turn off "Allow public access" (after migration 11).
 - [ ] Authentication › Hooks › Password verification attempt → `public.hook_password_attempt`.
@@ -26,7 +24,17 @@ access to the Supabase project or the hosting account.
 
 - [ ] `npx supabase secrets set IP_HASH_SALT=<long random string> APP_ORIGIN=<app address>`
 - [ ] `npx supabase functions deploy log-signin`
-- [ ] `npx supabase functions deploy delete-account`
+- [ ] `npx supabase functions deploy delete-account` (again after migration 24: it now removes
+      the account's pictures)
+- [ ] `npx supabase functions deploy media-sign --no-verify-jwt` (links to pictures, also for
+      visitors of a share link; the function checks the caller itself)
+- [ ] `npx supabase functions deploy media-gc` (removes files of unused pictures). Optional: set
+      `MEDIA_GC_SECRET` (at least 24 random characters) and call it once a day with the header
+      `x-gc-secret` (`docs/migrations.md`)
+- [ ] Admin › System: picture limits per person and per map (100 MB and 300 MB at first), checked
+      against the storage in your Supabase plan. `features.images` turns pictures off.
+- [ ] Paste a picture, open the page through a share link in a private window, delete it, and see
+      in Storage that the file is gone a day later.
 
 ## 3. Admins
 
@@ -61,6 +69,8 @@ access to the Supabase project or the hosting account.
 - [ ] Run the test set for each model worth recommending, with your own keys:
       `MYNOTA_EVAL_PROVIDER=gemini MYNOTA_EVAL_MODEL=<model> MYNOTA_EVAL_KEY=<key> npm run eval:prompts`
       (results in `tests/prompt-set/results/`; keys are never written).
+- [ ] Read the page builder's part of the results too: "Complete" must be 100 % for every source,
+      and the three with pictures need a model that can see.
 - [ ] Do the manual checks for the best runs (a teacher agrees with the outline; sources point at
       the right paragraphs).
 - [ ] Put the chosen models into `src/ai/recommended.ts` (Settings shows them per provider).

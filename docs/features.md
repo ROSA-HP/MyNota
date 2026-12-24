@@ -5,7 +5,7 @@
 One deck per map, scheduled with FSRS (`ts-fsrs`). Every card links back to its block.
 
 - **Sources**: automatically from definition, vocabulary, formula, key_fact, and event blocks when a map is created; AI on demand ("make 10 cards from this chapter"); manually from any block.
-- **Types**: basic, reversed, vocabulary (de ↔ ar ↔ en), cloze. Image-occlusion cards later.
+- **Types**: basic, reversed, vocabulary (de ↔ ar ↔ en), cloze. Image cards come from the covers of a picture on a page.
 - **Ratings**: Again / Hard / Good / Easy. Daily limits for new cards and reviews set in Settings.
 - **Tied to the map**: "Show on map" flies to the card's block; each block shows a mastery dot (red → amber → green); study a whole map, one chapter, or only due cards.
 - **Shared maps**: cards are shared with the map; progress is per user.
@@ -117,3 +117,21 @@ Separate area at `/admin` with its own layout. Admin role verified in the databa
 - **Zero-overlap layout & unified layer scale**: Shared CSS z-index tokens (`--z-base` through `--z-toast`), collision-aware `PortalPopover` menus, sketch toolbar strictly inside the canvas viewport with persisted dock position (`top`/`bottom`/`start`/`end`), single-row `PageHeader` with priority collapse (`⋯`), and single save/offline indicator in the top bar.
 - **Roomier sheet & density presets**: New default `width: 'full'` and `density: 'normal'` (`compact` 26px, `normal` 30px, `relaxed` 36px), scroll-past-end (`pb-[40vh]`), click-below-last-block focusing, floating sticky Zoom pill (`50–200%`, Fit width, Fit page, centered `Ctrl+wheel` / `Ctrl+0`), and `defaultDensity` in Settings › Notes.
 - **Sidebar & quick navigation**: Resizable/collapsible Pages sidebar (`240–420px`), `OutlineRail` auto-collapsed below `1700px`, inline tree filter, Favourites & Recent (last 5), unique sequential default titles (`Untitled 2`, `Sketch 2`), `Ctrl+Alt+P` Quick Switcher, and 30-day Trash dialog with Undo toast.
+
+
+### Page modes, boards and pictures (Pages V2, prompts 14 and 15)
+
+- **Page modes** (Style panel or the page's `⋯` menu): *Sheets* shows where A4 pages end, *Continuous* runs on without an end (default for new pages), *Board* is an endless canvas. Printing makes A4 pages in every mode. Switching keeps all text, arrows and ink; from a board with several cards the others follow below the main text, with Undo.
+- **Boards** (`src/features/pages/board/`): text cards that are full editors, pictures, pan and zoom from 10 to 400 %, snapping, aligning, grouping by selection, order, lock, a minimap, ink and arrows in the same space. Only cards near the screen have an editor (at most 40); the others are drawn from their text. Print and PNG: what is visible, everything on one sheet, or split into A4 pages.
+- **Pictures** (`src/features/pages/media/`): paste, drop, `/image` or the camera. Crop, rotate, resize, frame, caption, description; labels (pin, arrow, box, numbered with a legend); covers (rectangle, ellipse, lasso) that are tapped to reveal, which is never saved. *Make cards from covers* turns them into flashcards. *Manage pictures* lists what a map stores.
+- **Study card context**: a card from a page shows its folder, page, and the headings and bullets above its line. A line can have several cards: its marker, and one per gap. With the cursor in such a line, the button at its end opens *Flashcard Preview*.
+- **Tables by hand**: sort, swap rows and columns, move or delete a row or column, split a column at its separator, a chart or flashcards from the table, and lines turned into a table (selection toolbar › more).
+
+### Page builder (`src/features/pages/build/`)
+
+- **New page › From text, PDF or photos**, or **Add from source** on an open page. Up to 40 PDF pages or 20 photos.
+- Rule: the page holds the source in full and in its own words. See `docs/ai-pipeline.md`.
+- Two steps: source and settings, then a preview with the source beside the page. Clicking either side shows its counterpart. The preview is a real editor: change block types, move, merge, split, undo, reset a block to the AI's version, rebuild a section, cut a figure again, add covers or labels. Side tabs: outline, cards, figures, things to check, left out.
+- Drafts are saved on the device. Pictures are uploaded only when the page is created.
+- On a board, *Add from source* puts the text in new cards and the figures beside them.
+- **Ask AI** on a table, chart or picture (toolbar): change it in words, see the proposal, then *Apply* or *Discard*. Values that are not in the source are refused; estimates are marked *Approximate values* until confirmed. On a board it works in the card that is being edited, not yet for loose pictures.

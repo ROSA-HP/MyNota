@@ -161,3 +161,28 @@ As built in Phase 7.1 (`20261101090000_admin.sql`): `audit_log` (also `details` 
 - **`pages.deleted_at`** (`timestamptz default null`): nullable soft-delete timestamp for 30-day Trash retention with partial indexes `pages_map_active_idx` and `pages_map_deleted_idx`. Active tree queries filter `deleted_at IS NULL`; clients gracefully fall back to legacy column lists when running against an unmigrated database.
 - **`public.purge_expired_deleted_pages(p_map uuid)`**: removes pages whose `deleted_at` is older than 30 days.
 - **`pages.settings` additions**: `width: 'full'` (new default, `'fluid'` still accepted), `density: 'compact' | 'normal' | 'relaxed'` (default `'normal'`), and optional legacy `lineStep` (20–56 px) preserved until the user picks a density preset.
+
+### Boards (`20261224090000_pages_board.sql`)
+
+- **`pages.settings.canvas`**: `sheets` | `continuous` | `board`. New pages get `continuous`; a page without the setting is `sheets`. Sketches keep `kind = 'sketch'`.
+- **In the page's Yjs document**: `Y.Map "board"` with one map per item (`type`, `x`, `y`, `w`, `h`, `z`, `rot`, `locked`, style); the text of a card is the fragment `card:<id>`. The fragment `content` is the main card, so references, flashcards and annotations keep working. Pan and zoom are per person and not saved in the page.
+- **`pages.board_json`** (`jsonb`, at most 3 MB): the readable copy of the items, the text of each card, and the labels and covers of pictures (`imgx`). Search, copies, share links and recovery read it. At most 300 items, and 20,000 characters per card.
+
+### Pictures (`20261224100000_page_media.sql`)
+
+- **`page_media`**: id, map_id, page_id, path, mime, bytes, width, height, sha256, created_by, created_at, deleted_at. Unique `(map_id, sha256)`: the same picture is stored once per map. Written only through `media_reserve()`, `media_release()` and `media_delete()`.
+- **`media_trash`**: paths of files whose row is gone (page, map or account deleted), for `media-gc`.
+- **Block `image`** (and the board item of type `image`): `mediaId`, `w`, `blockAlign`, `caption`, `alt`, `rot`, `crop`, `frame`, `status`.
+- **`Y.Map "imgx"`** in the page's document: picture id → `labels` and `covers`, one map per label and cover, positions as fractions of the whole picture before crop and rotation.
+- **On the device** (Dexie): `mediaCache` (seen pictures, least recently used removed above 100 MB) and `pageBuilds` (drafts of the page builder).
+- Errors: `MN400` bad file, `MN403` switched off, `MN404` not found, `MN410` link expired, `MN413` no space left, `42501` not an editor.
+
+### Flashcards from page lines
+
+- `cards.source_key`: `pg:<block>:bb` for a line with a marker (`>>`, `<<`, `::`, `<>`, `==`), `pg:<block>:cz:<gap>` for each `{{gap}}` (the id follows from the hidden text, so other edits to the line keep the progress), `tb:<row>:<column>` for table cards, and `pg:<picture>:io:<cover>` for covers.
+- A line that had one card for all its gaps (`pg:<block>:cz`) hands that card, with its progress, to its first gap.
+- The front of a picture card is a token such as `[[img:<media>|hide=<cover>|mode=one]]`; the study card draws the picture from it.
+
+### Charts
+
+- Block **`chart`**: `w` (width in percent) and `data`: kind, title, axis labels, categories, series, where the numbers come from (`printed` | `table` | `estimated` | `manual`), whether estimates were confirmed, and the table it follows. The picture is always drawn from the data.
