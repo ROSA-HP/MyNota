@@ -2914,3 +2914,23 @@
   justify-content: center;
   margin-top: 0.4rem;
 }
+
+/* ---- Page builder: the original beside the page ---- */
+.mynota-source-box {
+  border: 1.5px solid transparent;
+}
+.mynota-source-box:hover {
+  border-color: #2563eb;
+  background: rgb(37 99 235 / 0.1);
+}
+.mynota-source-box.is-doubtful {
+  border-color: #d97706;
+}
+.mynota-source-box.is-selected {
+  border-color: #2563eb;
+  background: rgb(37 99 235 / 0.18);
+}
+.mynota-crop-frame {
+  border: 2px solid #2563eb;
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.45);
+}

@@ -25,6 +25,7 @@ import { assemblePage } from './assemble'
 import { BuildPreview } from './BuildPreview'
 import { BuildSetup, segmentsOfSetup, type SetupState } from './BuildSetup'
 import type { BuildRequest } from './buildStore'
+import '../notebook/notebook.css'
 import { CreatePageError, finishDraft } from './createPage'
 import { cropFigures, deleteDraft, draftFigures, makeDraft, openDraft, saveDraft, type BuildDraft } from './draft'
 import { jsonByUid, sectionAt } from './draftBlocks'
@@ -146,7 +147,7 @@ export function BuildPage({
         look,
         language,
         settings,
-        strings: { answer: t('pages.build.word.answer'), takeaways: t('pages.build.word.takeaways'), untitled: t('pages.untitled') },
+        strings: { answer: t('pages.build.word.answer'), takeaways: t('pages.build.word.takeaways'), untitled: setup.pdf?.name.replace(/\.pdf$/i, '') || t('pages.untitled') },
         firstQuestion: 1 + countQuestions(append && live ? pageDocToJson(live) : null),
       })
       // The model's guess is only a suggestion; numbers and formulas were compared already.

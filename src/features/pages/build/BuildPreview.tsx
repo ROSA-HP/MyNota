@@ -108,8 +108,8 @@ export function BuildPreview({ draft, doc, onDraft, onRebuild, rebuilding }: Pre
 
   const edited = useMemo(() => editedBlocks(json, draft.aiDoc, draft.sources), [json, draft.aiDoc, draft.sources])
   const deleted = useMemo(
-    () => removedSegments(json, draft.source.segments, draft.sources, new Set([...draft.omitted.map((o) => o.s), ...draft.inFigures])),
-    [json, draft.source.segments, draft.sources, draft.omitted, draft.inFigures],
+    () => removedSegments(json, draft.source.segments, draft.sources, new Set([...draft.omitted.map((o) => o.s), ...draft.inFigures]), draft.title),
+    [json, draft.title, draft.source.segments, draft.sources, draft.omitted, draft.inFigures],
   )
   const uid = useEditorState({ editor, selector: ({ editor: ed }) => (ed ? currentUid(ed, draft.sources) : null) })
   const kind = useEditorState({ editor, selector: ({ editor: ed }) => (ed ? blockKind(ed) : null) })

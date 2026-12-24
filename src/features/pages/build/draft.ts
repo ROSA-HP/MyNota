@@ -124,6 +124,13 @@ export async function makeDraft(
     crops,
     firstQuestion: opts.firstQuestion,
   })
+  // The source's title is part of its text. Where it is not the page's own title, it is a heading.
+  const own = opts.title.trim()
+  if (result.plan.title && (opts.target.kind === 'append' || (own && own !== page.title))) {
+    const uid = crypto.randomUUID()
+    page.doc.content = [{ type: 'heading', attrs: { uid, level: 1 }, content: [{ type: 'text', text: page.title }] }, ...(page.doc.content ?? [])]
+    page.sources[uid] = [result.plan.title.s]
+  }
   const doc = new Y.Doc()
   doc.transact(() => {
     prosemirrorJSONToYXmlFragment(getPageSchema(), page.doc, doc.getXmlFragment(PAGE_CONTENT_FRAGMENT))
@@ -134,7 +141,7 @@ export async function makeDraft(
     pageId: crypto.randomUUID(),
     userId: opts.userId,
     mapId: opts.mapId,
-    title: opts.title.trim() || page.title,
+    title: own || page.title,
     target: opts.target,
     look: opts.look,
     language: opts.language,

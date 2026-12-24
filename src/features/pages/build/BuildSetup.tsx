@@ -95,7 +95,6 @@ export function BuildSetup({
       onChange({
         tab: 'pdf',
         pdf: { name: file.name, doc, range: doc.numPages === 1 ? '1' : `1-${Math.min(doc.numPages, MAX_BUILD_PAGES)}` },
-        ...(state.title ? {} : { title: file.name.replace(/\.pdf$/i, '') }),
       })
     } catch (e) {
       setProblem(problemText(e))
