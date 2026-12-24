@@ -1,3 +1,4 @@
+import { EMPTY_CHART } from '../chart/chartData'
 import { useAppSettings } from '@/lib/appSettings'
 import { insertImages } from '../media/ImageNode'
 import { pickImages } from '../media/imageUploads'
@@ -1077,6 +1078,27 @@ export function ensureDefaultSlashItems(): void {
     run: (editor, range) => {
       editor.chain().focus().deleteRange(range).run()
       addStickyNoteHandler?.()
+    },
+  })
+
+  slashRegistry.register({
+    id: 'chart',
+    group: 'insert',
+    icon: 'ChartColumn',
+    labelKey: 'pages.slash.chart',
+    hintKey: 'pages.slash.chartHint',
+    keywords: {
+      en: ['chart', 'graph', 'bar', 'line', 'pie', 'scatter', 'histogram', 'plot'],
+      ar: ['رسم بياني', 'مخطط', 'أعمدة', 'دائري', 'منحنى'],
+      de: ['diagramm', 'graph', 'balken', 'linie', 'kreis', 'histogramm'],
+    },
+    run: (editor, range) => {
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .insertContent({ type: 'chart', attrs: { uid: crypto.randomUUID(), data: EMPTY_CHART } })
+        .run()
     },
   })
 

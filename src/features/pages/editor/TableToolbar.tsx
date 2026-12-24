@@ -11,6 +11,7 @@ import {
   AlignVerticalJustifyCenter,
   ArrowDown,
   ArrowUp,
+  ChartColumn,
   Check,
   Columns,
   Copy,
@@ -20,10 +21,12 @@ import {
   Palette,
   Plus,
   Rows,
+  Sparkles,
   Split,
   Trash2,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { toast } from '@/components/ui/toast'
 import { cn } from '@/lib/cn'
 import type { PageJsonContent } from '@/lib/database.types'
 import {
@@ -37,6 +40,8 @@ import {
   type TableCellAlign,
   type TableCellValign,
 } from './TableNodes'
+import { requestAskAi } from '../ai/askAiBridge'
+import { chartFromTable } from '../chart/ChartNode'
 import type { TableStyleVariant } from './TablePresets'
 import { HIGHLIGHT_COLORS } from './tokens'
 
@@ -475,6 +480,31 @@ export function TableToolbar({ editor }: { editor: Editor }) {
       </button>
 
       {/* Delete row/col/table */}
+      <button
+        type="button"
+        title={t('pages.chart.fromTable')}
+        aria-label={t('pages.chart.fromTable')}
+        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md hover:bg-paper-sunken pointer-coarse:size-10"
+        onClick={() => {
+          const table = findEnclosingTable(editor)
+          if (table && !chartFromTable(editor, table)) toast(t('pages.chart.noNumbers'), 'info')
+        }}
+      >
+        <ChartColumn size={16} />
+      </button>
+      <button
+        type="button"
+        title={t('pages.askAi.title')}
+        aria-label={t('pages.askAi.title')}
+        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md hover:bg-paper-sunken pointer-coarse:size-10"
+        onClick={() => {
+          const uid = findEnclosingTable(editor)?.node.attrs.uid as unknown
+          if (typeof uid === 'string') requestAskAi({ kind: 'table', uid })
+        }}
+      >
+        <Sparkles size={16} />
+      </button>
+
       <button
         type="button"
         className={cn(btn(false), 'text-danger hover:bg-danger-soft')}

@@ -55,6 +55,8 @@ import {
 import type { ShortcutOverrides } from '../shortcuts/registry'
 import { DrawingNode } from '../ink/DrawingNode'
 import { ImageNode } from '../media/ImageNode'
+import { ChartNode } from '../chart/ChartNode'
+import { SourceAttributesExtension } from '../build/sourceAttributes'
 import { CardSyntaxExtension, setCardSyntaxEnabledGetter } from '../cards/cardSyntax'
 import { MapEmbedNode } from '../bridge/MapEmbedNode'
 import { MapLinkDecorationsExtension } from '../bridge/mapLinkDecorations'
@@ -106,6 +108,7 @@ const BLOCK_TYPES = [
   'flowChain',
   'drawing',
   'image',
+  'chart',
   'mapEmbed',
 ]
 
@@ -196,6 +199,7 @@ export function createBasePageExtensions(opts?: {
     FontSizeMark,
     FontFamilyMark,
     AlignExtension,
+    SourceAttributesExtension,
     Subscript,
     Superscript,
     RefNode,
@@ -220,6 +224,7 @@ export function createBasePageExtensions(opts?: {
     FlowStepNode,
     DrawingNode,
     ImageNode,
+    ChartNode,
     MapEmbedNode,
     CharacterCount,
     UniqueID.configure({

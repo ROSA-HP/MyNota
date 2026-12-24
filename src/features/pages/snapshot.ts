@@ -1,3 +1,4 @@
+import { chartText, readChart } from './chart/chartData'
 import type {
   PageBoardJson,
   PageJsonContent,
@@ -33,6 +34,7 @@ const BLOCK_TYPES = new Set([
   'flowChain',
   'drawing',
   'image',
+  'chart',
 ])
 
 export interface ExtractedRef {
@@ -85,6 +87,11 @@ function collectBlockText(node: PageJsonContent, out: string[]): void {
   if (node.type === 'image') {
     for (const raw of [node.attrs?.caption, node.attrs?.alt])
       if (typeof raw === 'string' && raw.trim()) out.push(raw.trim())
+    return
+  }
+  if (node.type === 'chart') {
+    const words = chartText(readChart(node.attrs?.data))
+    if (words) out.push(words)
     return
   }
   if (node.type === 'drawing') {
