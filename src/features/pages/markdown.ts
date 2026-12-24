@@ -1,3 +1,4 @@
+import { chartRows, readChart } from './chart/chartData'
 import type { PageJsonContent } from '@/lib/database.types'
 
 function inlineToMarkdown(node: PageJsonContent | undefined): string {
@@ -199,6 +200,15 @@ function blockToMarkdown(node: PageJsonContent): string {
 
     case 'table':
       return tableNodeToMarkdown(node)
+
+    case 'chart': {
+      const chart = readChart(node.attrs?.data)
+      const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ')
+      const [head = [], ...rows] = chartRows(chart)
+      const row = (cells: string[]) => `| ${cells.map(cell).join(' | ')} |`
+      const title = [chart.title, chart.yLabel].filter(Boolean).join(' · ')
+      return [...(title ? [`*${title}*`, ''] : []), row(head), row(head.map(() => '---')), ...rows.map(row)].join('\n')
+    }
 
     case 'columns': {
       const cols = Array.isArray(node.content) ? node.content : []

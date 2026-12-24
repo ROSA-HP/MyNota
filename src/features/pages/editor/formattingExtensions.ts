@@ -53,6 +53,7 @@ export const BLOCK_ALIGN_NODE_TYPES = [
   'mathBlock',
   'drawing',
   'image',
+  'chart',
   'callout',
   'columns',
 ] as const

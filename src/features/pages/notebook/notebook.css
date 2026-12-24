@@ -2796,3 +2796,121 @@
     background: CanvasText;
   }
 }
+
+/* ==========================================================================
+   Charts. Eight fixed colours in an order that stays apart for colour-blind
+   readers; light and dark steps were checked separately.
+   ========================================================================== */
+.mynota-chart {
+  --chart-1: #3d95da;
+  --chart-2: #e8862f;
+  --chart-3: #8b6fe8;
+  --chart-4: #84b52a;
+  --chart-5: #db5fa6;
+  --chart-6: #2aa66e;
+  --chart-7: #e8684e;
+  --chart-8: #d9a521;
+  --chart-surface: var(--surface);
+  --chart-grid: var(--line-subtle);
+  padding: 0.75rem 0.9rem;
+  border: 1.5px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--chart-surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.35;
+}
+[data-theme='dark'] .mynota-chart {
+  --chart-2: #d0762a;
+  --chart-4: #76a326;
+  --chart-7: #cf3f4c;
+  --chart-8: #b89a10;
+}
+@media print {
+  .mynota-chart {
+    break-inside: avoid;
+    print-color-adjust: exact;
+  }
+}
+.mynota-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.mynota-chart svg text {
+  fill: var(--ink-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.mynota-chart svg .mynota-chart-axis,
+.mynota-chart svg .mynota-chart-value {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.mynota-chart svg .mynota-chart-inside {
+  fill: #121c1b;
+  font-weight: 700;
+}
+.mynota-chart-title {
+  margin: 0 0 0.35rem;
+  font-weight: 700;
+  text-align: center;
+}
+.mynota-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.15rem 0.9rem;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+.mynota-chart-tip {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin-inline: 0.75rem;
+  padding: 0.35rem 0.55rem;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-overlay);
+  font-size: 0.75rem;
+  pointer-events: none;
+}
+.mynota-chart-tip[data-side='before'] {
+  transform: translateX(calc(-100% - 1.5rem));
+}
+.mynota-chart-tip i {
+  width: 0.8rem;
+  height: 3px;
+  border-radius: 2px;
+}
+.mynota-chart-note {
+  margin: 0.35rem 0 0;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.mynota-chart-block {
+  position: relative;
+  max-width: 100%;
+  margin-block: 0.75rem;
+  margin-inline: auto;
+}
+.mynota-chart-block[data-block-align='start'] {
+  margin-inline-start: 0;
+}
+.mynota-chart-block[data-block-align='end'] {
+  margin-inline-end: 0;
+}
+.mynota-chart-block[data-selected] .mynota-chart {
+  outline: 2.5px solid var(--nb-a, var(--brand));
+  outline-offset: 2px;
+}
+.mynota-chart-tools {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.4rem;
+}

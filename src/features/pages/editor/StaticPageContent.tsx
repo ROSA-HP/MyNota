@@ -5,6 +5,8 @@ import katex from 'katex'
 import { cn } from '@/lib/cn'
 import type { PageJsonContent } from '@/lib/database.types'
 import { StaticPicture } from '../media/StaticPicture'
+import { ChartSvg } from '../chart/ChartSvg'
+import { readChart } from '../chart/chartData'
 import { getPageSchema } from './extensions'
 
 let cachedSchema: Schema | null = null
@@ -25,6 +27,14 @@ function drawMath(root: HTMLElement): void {
   })
 }
 
+function chartOf(el: HTMLElement) {
+  try {
+    return readChart(JSON.parse(el.dataset.chart ?? 'null'))
+  } catch {
+    return readChart(null)
+  }
+}
+
 /**
  * Page content without an editor: for far-away board cards, print bundles and previews. Built
  * through the page schema, so it never sees raw HTML.
@@ -38,6 +48,7 @@ export function StaticPageContent({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [pictures, setPictures] = useState<readonly HTMLElement[]>([])
+  const [charts, setCharts] = useState<readonly HTMLElement[]>([])
   const fragment = useMemo(() => {
     if (!json || typeof document === 'undefined') return null
     try {
@@ -56,11 +67,13 @@ export function StaticPageContent({
     else el.replaceChildren()
     drawMath(el)
     setPictures([...el.querySelectorAll<HTMLElement>('figure[data-picture]')])
+    setCharts([...el.querySelectorAll<HTMLElement>('figure[data-chart]')])
   }, [fragment])
 
   return (
     <div className="mynota-editor">
       <div ref={ref} dir="auto" className={cn('mynota-prosemirror ProseMirror', className)} />
+      {charts.map((el, i) => createPortal(<ChartSvg data={chartOf(el)} />, el, `chart:${i}`))}
       {pictures.map((el, i) =>
         createPortal(
           <StaticPicture id={el.dataset.pictureId ?? ''} data={el.getAttribute('data-picture')} />,
