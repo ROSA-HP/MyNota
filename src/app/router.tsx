@@ -186,6 +186,11 @@ export const router = createBrowserRouter([
                 })),
             },
             {
+              path: '/dev/buddy',
+              lazy: () =>
+                import('@/features/dev/BuddySheet').then((m) => ({ Component: m.BuddySheet })),
+            },
+            {
               path: '/dev/layout',
               lazy: () =>
                 import('@/features/dev/LayoutGalleryPage').then((m) => ({
