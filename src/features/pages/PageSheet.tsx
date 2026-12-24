@@ -44,6 +44,7 @@ import { SheetGuides } from './notebook/SheetGuides'
 import {
   A4_HEIGHT_PX,
   SHEET_WIDTH_PX,
+  TEXT_SCALE,
   ZOOM_DEFAULT,
   ZOOM_MAX,
   ZOOM_MIN,
@@ -419,6 +420,8 @@ export function PageSheet({
   const mode = writingMode(page.settings)
   const sheetStyle = {
     '--zoom': zoom / 100,
+    // Cards on a board have their own sizes, which a larger text would push apart.
+    '--ts': mode === 'board' ? 1 : TEXT_SCALE[nb.textSize],
     ...(nb.lineStep ? { '--nb-line-step': `${nb.lineStep}px` } : {}),
   } as CSSProperties
   const showMarginLine = nb.paper === 'margin' || nb.paper === 'cornell'
@@ -426,7 +429,7 @@ export function PageSheet({
   const handleFitWidth = () => {
     const scroller = onScrollParent?.()
     const vw = scroller && scroller !== window ? (scroller as HTMLElement).clientWidth : window.innerWidth
-    const baseW = SHEET_WIDTH_PX[nb.width] ?? 1100
+    const baseW = SHEET_WIDTH_PX[nb.width] ?? 1360
     applyZoom(computeFitWidthZoom(vw, baseW, 48))
   }
 
@@ -434,7 +437,7 @@ export function PageSheet({
     const scroller = onScrollParent?.()
     const vw = scroller && scroller !== window ? (scroller as HTMLElement).clientWidth : window.innerWidth
     const vh = scroller && scroller !== window ? (scroller as HTMLElement).clientHeight : window.innerHeight
-    const baseW = SHEET_WIDTH_PX[nb.width] ?? 1100
+    const baseW = SHEET_WIDTH_PX[nb.width] ?? 1360
     applyZoom(computeFitPageZoom(vw, vh, baseW, A4_HEIGHT_PX, 48))
   }
 

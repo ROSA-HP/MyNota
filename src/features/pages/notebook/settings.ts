@@ -11,6 +11,7 @@ import type {
   PagePaper,
   PageRings,
   PageSettings,
+  PageTextSize,
   PageTitleStyle,
   PageWidth,
 } from '@/lib/database.types'
@@ -29,6 +30,9 @@ export const PAGE_FONT_PAIRS = ['pencil', 'pen', 'script', 'clean'] as const
 export const PAGE_RINGS = ['none', 'binder', 'spiral'] as const
 export const PAGE_WIDTHS = ['a4', 'wide', 'full', 'fluid'] as const
 export const PAGE_DENSITIES = ['compact', 'normal', 'relaxed'] as const
+export const PAGE_TEXT_SIZES = ['small', 'normal', 'large', 'xlarge', 'huge'] as const
+/** Letters and lines grow together, so text stays on the ruled lines. */
+export const TEXT_SCALE: Record<PageTextSize, number> = { small: 0.9, normal: 1, large: 1.15, xlarge: 1.3, huge: 1.5 }
 export const PAGE_TITLE_STYLES = ['brush', 'ribbon', 'tape', 'outline', 'plain'] as const
 export const PAGE_BULLET_STYLES = ['dot', 'dash', 'arrow', 'star', 'heart', 'check'] as const
 export const PAGE_BORDERS = ['none', 'line', 'double', 'dashed', 'corners'] as const
@@ -56,7 +60,7 @@ export function isSketchCanvas(page: { kind: string; settings?: PageSettings | n
 
 export const SHEET_WIDTH_PX: Record<PageWidth, number | null> = {
   a4: 794,
-  wide: 1100,
+  wide: 1360,
   full: null,
   fluid: null,
 }
@@ -70,6 +74,7 @@ export const fontPairSchema = z.enum(PAGE_FONT_PAIRS)
 export const ringsSchema = z.enum(PAGE_RINGS)
 export const widthSchema = z.enum(PAGE_WIDTHS)
 export const densitySchema = z.enum(PAGE_DENSITIES)
+export const textSizeSchema = z.enum(PAGE_TEXT_SIZES)
 export const titleStyleSchema = z.enum(PAGE_TITLE_STYLES)
 export const bulletStyleSchema = z.enum(PAGE_BULLET_STYLES)
 export const borderSchema = z.enum(PAGE_BORDERS)
@@ -92,6 +97,7 @@ export interface NotebookSettings {
   sketchy: boolean
   smartSymbols: boolean
   arrowFlip: PageArrowFlip
+  textSize: PageTextSize
   lang?: 'en' | 'ar' | 'de'
   moveDoneToBottom?: boolean
   canvas?: PageCanvasMode
@@ -113,6 +119,7 @@ export const DEFAULT_NOTEBOOK_SETTINGS: NotebookSettings = {
   sketchy: false,
   smartSymbols: true,
   arrowFlip: 'auto',
+  textSize: 'large',
 }
 
 export const notebookLookSchema = z.object({
@@ -128,6 +135,7 @@ export const notebookLookSchema = z.object({
   sketchy: z.boolean().default(DEFAULT_NOTEBOOK_SETTINGS.sketchy),
   smartSymbols: z.boolean().default(DEFAULT_NOTEBOOK_SETTINGS.smartSymbols),
   arrowFlip: arrowFlipSchema.default(DEFAULT_NOTEBOOK_SETTINGS.arrowFlip),
+  textSize: textSizeSchema.default(DEFAULT_NOTEBOOK_SETTINGS.textSize),
 })
 
 export const pageSettingsSchema = notebookLookSchema.extend({
@@ -227,6 +235,7 @@ export function normalizeNotebookSettings(
     sketchy: typeof obj.sketchy === 'boolean' ? obj.sketchy : baseSketchy,
     smartSymbols: typeof obj.smartSymbols === 'boolean' ? obj.smartSymbols : baseSmart,
     arrowFlip: safeEnum(arrowFlipSchema, obj.arrowFlip, baseArrowFlip),
+    textSize: safeEnum(textSizeSchema, obj.textSize, safeEnum(textSizeSchema, fallback.textSize, DEFAULT_NOTEBOOK_SETTINGS.textSize)),
     ...(langParsed.success ? { lang: langParsed.data } : {}),
     ...(moveDone !== undefined ? { moveDoneToBottom: moveDone } : {}),
     ...(canvasParsed.success ? { canvas: canvasParsed.data } : {}),
@@ -263,6 +272,8 @@ export function sanitizeLookPatch(raw: unknown): NotebookLookSettings {
   if (typeof obj.smartSymbols === 'boolean') out.smartSymbols = obj.smartSymbols
   const af = arrowFlipSchema.safeParse(obj.arrowFlip)
   if (af.success) out.arrowFlip = af.data
+  const size = textSizeSchema.safeParse(obj.textSize)
+  if (size.success) out.textSize = size.data
   return out
 }
 
@@ -281,6 +292,7 @@ export function extractLookFromSettings(settings: PageSettings | null | undefine
     sketchy: norm.sketchy,
     smartSymbols: norm.smartSymbols,
     arrowFlip: norm.arrowFlip,
+    textSize: norm.textSize,
   }
 }
 
