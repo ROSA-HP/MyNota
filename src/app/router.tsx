@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { createBrowserRouter } from 'react-router'
+import { Navigate, createBrowserRouter } from 'react-router'
 import { Spinner } from '@/components/ui'
 import { AdminLayout } from '@/features/admin/AdminLayout'
 import { LoginsPage, MapsPage, ReportsPage, SharingPage } from '@/features/admin/ModerationPages'
@@ -24,7 +24,6 @@ import { HomePage } from '@/features/home/HomePage'
 import { LandingPage } from '@/features/landing/LandingPage'
 import { LibraryPage } from '@/features/library/LibraryPage'
 import { NewMapPage } from '@/features/new-map/NewMapPage'
-import { PagesIndexPage } from '@/features/pages/PagesIndexPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { LinkPage } from '@/features/sharing/LinkPage'
 import { DeckPage } from '@/features/study/deck/DeckPage'
@@ -94,7 +93,8 @@ export const router = createBrowserRouter([
         children: [
           { path: '/home', element: <HomePage /> },
           { path: '/library', element: <LibraryPage /> },
-          { path: '/pages', element: <PagesIndexPage /> },
+          // Pages live in the library now; old links and bookmarks still work.
+          { path: '/pages', element: <Navigate to="/library?show=lessons" replace /> },
           { path: '/flashcards', element: <FlashcardsPage /> },
           { path: '/maps/:mapId/deck', element: <DeckPage /> },
           { path: '/settings', element: <SettingsPage /> },

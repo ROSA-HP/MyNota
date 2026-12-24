@@ -7,6 +7,7 @@ import {
   FolderInput,
   LogOut,
   MoreHorizontal,
+  Network,
   Pencil,
   Plus,
   RotateCcw,
@@ -37,7 +38,8 @@ import { supabase } from '@/lib/supabase'
 import { chapterColor } from '@/features/workspace/canvas/visuals'
 import { useAppSettings } from '@/lib/appSettings'
 import { cn } from '@/lib/cn'
-import type { ChapterColor, MapRow, MapStatsRow, SubjectRow } from '@/lib/database.types'
+import type { ChapterColor, LessonRow, MapRow, MapStatsRow, SubjectRow } from '@/lib/database.types'
+import { LessonGrid, NewLessonButton, NewLessonDialog } from './Lessons'
 import { COVER, SubjectDot, useUpdated } from './mapBits'
 import { MapPreviewArt } from './MapPreviewArt'
 import { useLibrary } from './useLibrary'
@@ -370,7 +372,7 @@ function SubjectDialog({
           label={t('library.subject.name')}
           value={name}
           maxLength={80}
-          autoFocus
+          data-autofocus
           dir="auto"
           error={error}
           onChange={(e) => setName(e.target.value)}
@@ -409,7 +411,15 @@ function SubjectDialog({
   )
 }
 
-type Group = { key: string; subject: SubjectRow | null; shared?: boolean; maps: MapRow[] }
+type Group = {
+  key: string
+  subject: SubjectRow | null
+  shared?: boolean
+  maps: MapRow[]
+  lessons: LessonRow[]
+}
+/** `?show=`: both kinds, or only one of them. */
+const SHOW = ['all', 'lessons', 'maps'] as const
 
 export function LibraryPage() {
   const { t } = useTranslation()
@@ -419,6 +429,8 @@ export function LibraryPage() {
     useLibrary()
   const [params, setParams] = useSearchParams()
   const filter = params.get('subject')
+  const show = pagesEnabled ? (SHOW.find((s) => s === params.get('show')) ?? 'all') : 'maps'
+  const [writing, setWriting] = useState<Group | null>(null)
   const [editing, setEditing] = useState<{ open: boolean; subject: SubjectRow | null }>({
     open: false,
     subject: null,
@@ -444,23 +456,28 @@ export function LibraryPage() {
 
   const groups = useMemo<Group[]>(() => {
     if (!ready) return []
-    const out: Group[] = subjects.map((s) => ({
-      key: s.id,
-      subject: s,
-      maps: ready.maps.filter((m) => m.subject_id === s.id),
-    }))
+    // A lesson sits where its map sits, so moving a map takes its lessons along.
+    const group = (g: Omit<Group, 'lessons'>): Group => {
+      const ids = new Set(g.maps.map((m) => m.id))
+      return { ...g, lessons: ready.lessons.filter((l) => ids.has(l.map_id)) }
+    }
+    const out: Group[] = subjects.map((s) =>
+      group({ key: s.id, subject: s, maps: ready.maps.filter((m) => m.subject_id === s.id) }),
+    )
     const known = new Set(subjects.map((s) => s.id))
-    out.push({
-      key: 'none',
-      subject: null,
-      maps: ready.maps.filter((m) => own(m) && (!m.subject_id || !known.has(m.subject_id))),
-    })
-    out.push({
-      key: 'shared',
-      subject: null,
-      shared: true,
-      maps: ready.maps.filter((m) => !own(m)),
-    })
+    out.push(
+      group({
+        key: 'none',
+        subject: null,
+        maps: ready.maps.filter((m) => own(m) && (!m.subject_id || !known.has(m.subject_id))),
+      }),
+      group({
+        key: 'shared',
+        subject: null,
+        shared: true,
+        maps: ready.maps.filter((m) => !own(m)),
+      }),
+    )
     return out
     // own() depends only on userId
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -498,6 +515,12 @@ export function LibraryPage() {
       if (map && map.subject_id !== subjectId) move(id, subjectId)
     },
   })
+  const setShow = (value: (typeof SHOW)[number]) => {
+    const next = new URLSearchParams(params)
+    if (value === 'all') next.delete('show')
+    else next.set('show', value)
+    setParams(next, { replace: true })
+  }
   const setFilter = (id: string | null) => {
     const next = new URLSearchParams(params)
     if (id) next.set('subject', id)
@@ -567,6 +590,29 @@ export function LibraryPage() {
         </div>
       )}
 
+      {ready && pagesEnabled && ready.maps.length > 0 && (
+        <div
+          role="group"
+          aria-label={t('library.show.label')}
+          className="mt-4 inline-flex rounded-neo border-2 border-line bg-surface p-1"
+        >
+          {SHOW.map((s) => (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={show === s}
+              onClick={() => setShow(s)}
+              className={cn(
+                'h-8 cursor-pointer rounded-[7px] px-3 text-sm font-semibold transition-colors',
+                show === s ? 'bg-selected text-selected-ink' : 'hover:bg-surface-muted',
+              )}
+            >
+              {t(`library.show.${s}`)}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="mt-6">
         {state.status === 'loading' && (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" role="status">
@@ -593,7 +639,7 @@ export function LibraryPage() {
         )}
         {ready && ready.maps.length === 0 && subjects.length === 0 && <EmptyLibrary />}
         {ready && (ready.maps.length > 0 || subjects.length > 0) && (
-          <div className="flex flex-col gap-8">
+          <div className="flex flex-col gap-10">
             {visible.map((g) => {
               const headed = subjects.length > 0 || g.shared
               const zone = g.shared ? {} : dropZone(`group:${g.key}`, g.subject?.id ?? null)
@@ -622,6 +668,8 @@ export function LibraryPage() {
                             : t('library.noSubject')}
                       </h2>
                       <span className="text-xs font-semibold tabular-nums text-ink-muted">
+                        {pagesEnabled &&
+                          `${t('library.lessonCount', { count: g.lessons.length })} · `}
                         {t('library.mapCount', { count: g.maps.length })}
                       </span>
                       {g.subject && (
@@ -670,7 +718,29 @@ export function LibraryPage() {
                       )}
                     </div>
                   )}
-                  {g.maps.length ? (
+                  {show !== 'maps' && (
+                    <div className="mb-5">
+                      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="flex items-center gap-2 text-sm font-bold text-ink-muted">
+                          <FileText size={15} aria-hidden /> {t('library.lessons')}
+                        </h3>
+                        {!g.shared && <NewLessonButton onClick={() => setWriting(g)} />}
+                      </div>
+                      {g.lessons.length ? (
+                        <LessonGrid lessons={g.lessons} color={g.subject?.color ?? null} />
+                      ) : (
+                        <p className="rounded-neo-lg border-2 border-dashed border-line-soft p-4 text-sm text-ink-muted">
+                          {t('library.emptyLessons')}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {show === 'all' && (
+                    <h3 className="mb-2.5 flex items-center gap-2 text-sm font-bold text-ink-muted">
+                      <Network size={15} aria-hidden /> {t('library.mindMaps')}
+                    </h3>
+                  )}
+                  {show === 'lessons' ? null : g.maps.length ? (
                     <div className="mynota-stagger grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                       {g.maps.map((m) => (
                         <MapCard
@@ -698,9 +768,13 @@ export function LibraryPage() {
                       </Link>
                     </div>
                   )}
-                  {!g.subject && !g.shared && subjects.length > 0 && g.maps.length > 0 && (
-                    <p className="mt-2 text-xs text-ink-muted">{t('library.dragHint')}</p>
-                  )}
+                  {show !== 'lessons' &&
+                    !g.subject &&
+                    !g.shared &&
+                    subjects.length > 0 &&
+                    g.maps.length > 0 && (
+                      <p className="mt-2 text-xs text-ink-muted">{t('library.dragHint')}</p>
+                    )}
                 </section>
               )
             })}
@@ -708,6 +782,12 @@ export function LibraryPage() {
         )}
       </div>
 
+      <NewLessonDialog
+        open={Boolean(writing)}
+        subject={writing?.subject ?? null}
+        maps={writing?.maps ?? []}
+        onClose={() => setWriting(null)}
+      />
       <SubjectDialog
         open={editing.open}
         subject={editing.subject}

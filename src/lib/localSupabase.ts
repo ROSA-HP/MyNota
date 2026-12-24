@@ -1,3 +1,4 @@
+import { lessonsFrom } from '@/lib/lessons'
 import type { AuthChangeEvent, RealtimeChannel, Session, SupabaseClient, User } from '@supabase/supabase-js'
 import { localSignedUrls, localStorageApi } from './localMedia'
 import { sampleMap } from '@/features/dev/sampleMap'
@@ -374,7 +375,11 @@ class LocalQueryBuilder<Row extends Record<string, unknown>> {
 
   private execute(): QueryResult<unknown> {
     const store = loadStore()
-    const rawRows = store[this.table]
+    // The one view of the database: worked out from the tables on every read.
+    const rawRows =
+      (this.table as string) === 'lessons'
+        ? lessonsFrom(store.pages, store.maps, store.subjects)
+        : store[this.table]
     const rows = (Array.isArray(rawRows) ? rawRows : []) as unknown as Row[]
     const uid = this.getCurrentUserId()
     const now = new Date().toISOString()

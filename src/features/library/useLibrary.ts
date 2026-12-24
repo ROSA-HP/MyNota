@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { deleteMapById } from '@/features/workspace/mapRepo'
-import type { ChapterColor, MapRow, MapStatsRow, SubjectRow } from '@/lib/database.types'
+import type { ChapterColor, LessonRow, MapRow, MapStatsRow, SubjectRow } from '@/lib/database.types'
 import { MAP_COLUMNS, SUBJECT_COLUMNS, supabase } from '@/lib/supabase'
+import { fetchLessons } from './lessonsRepo'
 
 type LibraryState =
   | { status: 'loading' }
@@ -10,6 +11,8 @@ type LibraryState =
       status: 'ready'
       maps: MapRow[]
       subjects: SubjectRow[]
+      /** Written pages, newest first. Their subject is the subject of their map. */
+      lessons: LessonRow[]
       /** Card numbers by map id (missing while loading or if stats are unavailable). */
       stats: Record<string, MapStatsRow>
     }
@@ -32,8 +35,11 @@ async function fetchLibrary(): Promise<LibraryState> {
     supabase.from('subjects').select(SUBJECT_COLUMNS).order('sort_order'),
   ])
   if (maps.error || subjects.error) return { status: 'error' }
-  const stats = await fetchStats(maps.data.map((m) => m.id)).catch(() => ({}))
-  return { status: 'ready', maps: maps.data, subjects: subjects.data, stats }
+  const [stats, lessons] = await Promise.all([
+    fetchStats(maps.data.map((m) => m.id)).catch(() => ({})),
+    fetchLessons(maps.data, subjects.data).catch(() => []),
+  ])
+  return { status: 'ready', maps: maps.data, subjects: subjects.data, lessons, stats }
 }
 
 /**
@@ -142,6 +148,7 @@ export function useLibrary() {
       optimistic(
         (s) => ({
           maps: s.maps.filter((m) => m.id !== mapId),
+          lessons: s.lessons.filter((l) => l.map_id !== mapId),
           stats: Object.fromEntries(Object.entries(s.stats).filter(([id]) => id !== mapId)),
         }),
         async () => {
