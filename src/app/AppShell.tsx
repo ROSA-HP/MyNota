@@ -50,7 +50,7 @@ function NavIcon({ Icon, tile }: { Icon: typeof House; tile: string }) {
   )
 }
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarContent({ onNavigate, docked }: { onNavigate?: () => void; docked?: boolean }) {
   const { t } = useTranslation()
   const profile = useAuth((s) => s.profile)
   const signOut = useAuth((s) => s.signOut)
@@ -61,7 +61,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full flex-col gap-4 p-3">
-      <nav aria-label={t('nav.main')} className="flex flex-col gap-1.5">
+      <nav
+        aria-label={t('nav.main')}
+        data-buddy-avoid={docked ? '' : undefined}
+        className="flex flex-col gap-1.5"
+      >
         <NavLink to="/home" className={navLinkClass} onClick={onNavigate}>
           <NavIcon Icon={House} tile="group-aria-[current=page]:bg-ch-yellow" />
           {t('nav.home')}
@@ -106,7 +110,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </nav>
 
-      <div className="mt-auto flex flex-col gap-3 border-t-2 border-line-soft pt-3">
+      <div
+        // Nota may stand on this line: the space above it is always empty.
+        data-buddy-perch={docked ? 'edge' : undefined}
+        className="mt-auto flex flex-col gap-3 border-t-2 border-line-soft pt-3"
+      >
         {profile && (
           <Link
             to="/settings"
@@ -175,7 +183,10 @@ export function AppShell() {
         {t('common.skipToContent')}
       </a>
 
-      <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b-2 border-line bg-surface px-3 sm:px-5">
+      <header
+        data-buddy-avoid
+        className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b-2 border-line bg-surface px-3 sm:px-5"
+      >
         <IconButton
           label={drawerOpen ? t('common.closeMenu') : t('common.openMenu')}
           aria-expanded={drawerOpen}
@@ -212,7 +223,7 @@ export function AppShell() {
 
       <div className="flex flex-1">
         <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 border-e-2 border-line bg-surface-muted lg:block">
-          <SidebarContent />
+          <SidebarContent docked />
         </aside>
 
         {/* Drawer (tablet / phone) */}
@@ -244,7 +255,7 @@ export function AppShell() {
           </div>
         </aside>
 
-        <main id="main" className="min-w-0 flex-1">
+        <main id="main" data-buddy-perch="corner" className="min-w-0 flex-1">
           {/* Each part of the app rises in when you move to it (keyed by its first path segment,
               so moving inside admin or settings does not replay it). */}
           <div key={pathname.split('/')[1]} className="mynota-page">

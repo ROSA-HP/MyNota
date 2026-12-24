@@ -361,7 +361,7 @@ export function NewMapPage() {
 
   return (
     <div className="min-h-dvh bg-paper">
-      <header className="flex h-16 items-center gap-3 border-b-2 border-line bg-surface px-4 sm:px-6">
+      <header data-buddy-avoid className="flex h-16 items-center gap-3 border-b-2 border-line bg-surface px-4 sm:px-6">
         <Link to="/library" className="rounded-neo">
           <Logo />
         </Link>
@@ -373,6 +373,8 @@ export function NewMapPage() {
 
       <main
         id="main"
+        data-buddy-perch="margin"
+        data-buddy-avoid="soft"
         className={cn(
           'mx-auto flex flex-col gap-6 px-4 py-8 sm:px-6',
           step === 1 ? 'max-w-3xl' : 'max-w-6xl',

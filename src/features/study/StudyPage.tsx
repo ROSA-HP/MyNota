@@ -231,9 +231,10 @@ function Study({ mapId, data }: { mapId: string; data: StudyData }) {
         />
         <main
           id="main"
+          data-buddy-perch="corner margin"
           className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-4 py-10"
         >
-          <Panel className="flex flex-col gap-4 p-6 sm:p-8">
+          <Panel data-buddy-avoid="soft" className="flex flex-col gap-4 p-6 sm:p-8">
             <span className="flex size-12 items-center justify-center rounded-full border-2 border-line bg-ch-sky">
               {empty === 'noCards' ? (
                 <Layers size={22} aria-hidden />

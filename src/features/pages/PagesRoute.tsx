@@ -715,7 +715,7 @@ export function PagesRoute() {
 
   return (
     <div className="flex h-dvh flex-col bg-paper text-ink">
-      <header className="mynota-print-hide z-[var(--z-panel,20)] flex h-[60px] shrink-0 items-center gap-1 border-b-2 border-line bg-surface px-2 sm:gap-2.5 sm:px-4">
+      <header data-buddy-avoid className="mynota-print-hide z-[var(--z-panel,20)] flex h-[60px] shrink-0 items-center gap-1 border-b-2 border-line bg-surface px-2 sm:gap-2.5 sm:px-4">
         <IconButton
           label={t('pages.tree.title')}
           className="lg:hidden"

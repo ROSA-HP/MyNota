@@ -79,10 +79,12 @@ export function Summary({
   return (
     <main
       id="main"
+      data-buddy-perch="corner margin"
       className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-4 py-10"
     >
       <Panel
         shadow="lg"
+        data-buddy-avoid="soft"
         className="relative flex animate-pop flex-col gap-6 overflow-hidden p-6 sm:p-8"
         aria-labelledby="summary-title"
       >

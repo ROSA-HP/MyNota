@@ -403,7 +403,10 @@ function Workspace() {
 
   return (
     <div className="flex h-dvh flex-col bg-paper text-ink">
-      <header className="z-20 flex h-[60px] shrink-0 items-center gap-1.5 border-b-2 border-line bg-surface px-2.5 sm:gap-2.5 sm:px-4">
+      <header
+        data-buddy-avoid
+        className="z-20 flex h-[60px] shrink-0 items-center gap-1.5 border-b-2 border-line bg-surface px-2.5 sm:gap-2.5 sm:px-4"
+      >
         <IconButton
           label={t('ws.outline')}
           className="xl:hidden"
@@ -484,6 +487,7 @@ function Workspace() {
         {/* Outline: docked on desktop, drawer on tablet. */}
         <aside
           aria-label={t('ws.outline')}
+          data-buddy-avoid
           className={cn(
             'z-30 w-[264px] shrink-0 border-e-2 border-line bg-surface-muted',
             'max-xl:absolute max-xl:inset-y-0 max-xl:start-0 max-xl:neo-shadow-lg max-xl:transition-[translate,visibility] max-xl:duration-300 max-xl:ease-soft',
@@ -495,7 +499,7 @@ function Workspace() {
           <OutlinePanel onNavigate={() => setOutlineOpen(false)} />
         </aside>
 
-        <main id="main" className="relative min-w-0 flex-1">
+        <main id="main" data-buddy-perch="corner" className="relative min-w-0 flex-1">
           <MapCanvas />
           <FocusFromUrl />
           <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center gap-2 px-3 [&>*]:pointer-events-auto">
@@ -526,6 +530,7 @@ function Workspace() {
         {panelOpen && (
           <aside
             aria-label={t('ws.panel.label')}
+            data-buddy-avoid
             // The sheet slides in; each block opened in it fades in.
             className="mynota-sheet z-30 w-[360px] max-w-[92vw] shrink-0 border-s-2 border-line bg-surface max-xl:absolute max-xl:inset-y-0 max-xl:end-0 max-xl:neo-shadow-lg [&>*]:animate-fade"
           >

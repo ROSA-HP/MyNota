@@ -45,7 +45,7 @@ export function SessionHeader({
   const practice = useSession((s) => s.practice)
   const total = done + left
   return (
-    <header className="flex items-center gap-3 border-b-2 border-line bg-surface px-3 py-2 sm:gap-4 sm:px-5">
+    <header data-buddy-avoid className="flex items-center gap-3 border-b-2 border-line bg-surface px-3 py-2 sm:gap-4 sm:px-5">
       <IconButton label={t('study.end')} onClick={onEnd}>
         <X size={18} aria-hidden />
       </IconButton>
@@ -181,12 +181,14 @@ export function SessionView({
   return (
     <main
       id="main"
+      data-buddy-perch="margin corner"
       className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-6 sm:py-10"
     >
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {where && (
           <span
             dir="auto"
+            data-buddy-avoid
             className="rounded-full border-2 border-line bg-surface px-3 py-0.5 font-semibold"
           >
             {where}
@@ -197,6 +199,7 @@ export function SessionView({
           <button
             type="button"
             onClick={undo}
+            data-buddy-avoid
             className="ms-auto inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-neo px-2 font-semibold text-ink-muted hover:bg-paper-sunken hover:text-ink pointer-coarse:min-h-11"
           >
             <Undo2 size={16} aria-hidden className="rtl:-scale-x-100" />
@@ -213,6 +216,9 @@ export function SessionView({
         aria-live="polite"
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
+        // Nota sits on the edge of the card and never on it.
+        data-buddy-perch="edge"
+        data-buddy-avoid
         className={cn(
           'flex min-h-64 touch-pan-y flex-col rounded-neo-lg border-2 border-line bg-surface neo-shadow-lg select-none',
           flipped ? 'mynota-flip' : 'mynota-deal cursor-pointer',
@@ -276,6 +282,7 @@ export function SessionView({
           <button
             type="button"
             onClick={flip}
+            data-buddy-avoid
             className="neo-btn inline-flex min-h-13 cursor-pointer items-center justify-center gap-3 rounded-neo border-2 border-line bg-brand px-6 text-base font-semibold text-brand-ink neo-shadow hover:bg-brand-hover"
           >
             {t('study.showAnswer')}
@@ -283,13 +290,14 @@ export function SessionView({
               Space
             </kbd>
           </button>
-          <p className="text-center text-sm text-ink-muted">{t('study.hintFront')}</p>
+          <p data-buddy-avoid="soft" className="text-center text-sm text-ink-muted">{t('study.hintFront')}</p>
         </>
       ) : (
         <>
           <div
             role="group"
             aria-label={t('study.rateGroup')}
+            data-buddy-avoid
             className="mynota-stagger grid grid-cols-2 gap-3 sm:grid-cols-4"
           >
             {GRADES.map((g) => {
@@ -318,7 +326,7 @@ export function SessionView({
               )
             })}
           </div>
-          <p className="text-center text-sm text-ink-muted">{t('study.hintBack')}</p>
+          <p data-buddy-avoid="soft" className="text-center text-sm text-ink-muted">{t('study.hintBack')}</p>
         </>
       )}
     </main>

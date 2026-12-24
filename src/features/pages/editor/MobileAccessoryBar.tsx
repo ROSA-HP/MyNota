@@ -117,6 +117,7 @@ export function MobileAccessoryBar({ editor }: { editor: Editor }) {
   return (
     <div
       style={{ bottom }}
+      data-buddy-avoid
       className="fixed inset-x-0 z-[var(--z-popover,40)] sm:hidden"
     >
       {sheet && (

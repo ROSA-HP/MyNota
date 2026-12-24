@@ -319,6 +319,9 @@ export function PagesView({
       <main
         ref={mainRef}
         id="main"
+        data-buddy-perch="corner"
+        // On a board there is no margin: Nota only looks over the edge.
+        data-buddy-avoid={sketch || board ? 'soft' : undefined}
         className={cn(
           'relative min-w-0 flex-1',
           sketch
@@ -401,6 +404,7 @@ export function PagesView({
       {activePage && !sketch && !board && !outlineCollapsed && !focusMode && (
         <aside
           aria-label={t('pages.outline.title')}
+          data-buddy-perch="corner"
           className="mynota-outline-sidebar mynota-pages-scroll mynota-print-hide hidden w-[216px] shrink-0 overflow-y-auto border-s border-line-subtle bg-paper px-3 lg:block"
         >
           <div className="flex justify-end pt-2">
@@ -413,7 +417,9 @@ export function PagesView({
               ×
             </button>
           </div>
-          <OutlineRail items={tocItems} onJump={handleJump} className="pt-0" />
+          <div data-buddy-avoid="soft">
+            <OutlineRail items={tocItems} onJump={handleJump} className="pt-0" />
+          </div>
         </aside>
       )}
 
