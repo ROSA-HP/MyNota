@@ -3,6 +3,8 @@ import type { Editor } from '@tiptap/core'
 import {
   ALargeSmall,
   AlignCenter,
+  Camera,
+  Image as ImageIcon,
   AlignJustify,
   AlignLeft,
   AlignRight,
@@ -34,7 +36,9 @@ import {
   setActiveTextAlign,
   type FontSizeStep,
 } from './formattingExtensions'
-import { openMathNodeFromEditor, openSymbolPicker } from './slashRegistry'
+import { insertImages } from '../media/ImageNode'
+import { pickImages } from '../media/imageUploads'
+import { imagesAllowed, openMathNodeFromEditor, openSymbolPicker } from './slashRegistry'
 import { HIGHLIGHT_COLORS, type HighlightColor } from './tokens'
 import {
   TEXT_INK_SHORTCUT_ORDER,
@@ -396,6 +400,28 @@ export function MobileAccessoryBar({ editor }: { editor: Editor }) {
         >
           <Sparkles size={18} aria-hidden />
         </button>
+        {imagesAllowed() ? (
+          <>
+            <button
+              type="button"
+              className={btn(false)}
+              aria-label={t('pages.slash.image')}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pickImages((files) => insertImages(editor, files))}
+            >
+              <ImageIcon size={18} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className={btn(false)}
+              aria-label={t('pages.slash.camera')}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pickImages((files) => insertImages(editor, files), { camera: true, multiple: false })}
+            >
+              <Camera size={18} aria-hidden />
+            </button>
+          </>
+        ) : null}
         <button
           type="button"
           className={btn(false)}
