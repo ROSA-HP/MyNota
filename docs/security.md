@@ -45,7 +45,25 @@ Permissions are enforced in the database, not the UI, and the user's API key nev
 - Allowed types: PDF, images (PNG, JPEG, WebP), plain text.
 - Limits (decided 2026-10-30): up to **300 pages and 50 MB per book**; photos up to 20 MB each, at most 300 per upload. Checked in the browser before reading and by a database check on `sources.file_size`. Map counts per user are part of the Phase 7 rate limits.
 - PDFs and photos are parsed in the browser. pdf.js and the OCR engine come from our own origin; the CSP adds only `'wasm-unsafe-eval'` (WebAssembly for OCR), never JS `eval`.
-- Original files stay on the device (IndexedDB) and are parsed in the browser (pdf.js, Tesseract). Only extracted text and page numbers reach Postgres (decided 2026-10-30). If Storage is ever used: private buckets and short-lived signed URLs.
+- Original files stay on the device (IndexedDB) and are parsed in the browser (pdf.js, Tesseract). Only extracted text and page numbers reach Postgres (decided 2026-10-30). The one exception is pictures a person puts on a page, below.
+
+## Pictures on pages (Pages V2, prompt 15)
+
+- **Where**: the private Storage bucket `page-media`, path `{map_id}/{page_id}/{media_id}.webp|.jpg|.png`. Only WebP, JPEG and PNG; no SVG, GIF or HEIC. The browser checks the first bytes of the file, not its name.
+- **Before upload** the picture is drawn again in the browser (longer side at most 2,000 px, about 1.2 MB). That removes EXIF data such as place and camera.
+- **Who may add**: `media_reserve()` checks role, limits and duplicates in one step and writes the `page_media` row; the Storage rule accepts only a file that was reserved. Limits live in `app_settings`: `media.user_quota_bytes` (100 MB), `media.map_quota_bytes` (300 MB), `media.max_image_bytes`.
+- **Who may see**: `media-sign` hands out links that last one hour, at most 50 ids per call, to people on the map or with a valid share link, and only for pictures of that map. At most 600 calls an hour per person, 300 per visitor. The service key stays in the function.
+- **In the page**: a picture is only ever an id. The browser loads the signed link, checks the bytes and shows a `blob:` address; addresses typed or pasted by people are never loaded. Labels are text, never HTML.
+- **Removal**: a picture that no page uses is marked, and its file is deleted 24 hours later (`media-gc`), so Undo works. Deleting a page, map or account does the same.
+- **CSP** (`server/csp.ts`): `img-src` allows `blob:` and the Storage address of this project, nothing wider.
+- **Switch**: `features.images` in Admin › System.
+
+## Page builder and Ask AI
+
+- Text, page pictures and settings go from the browser to the chosen AI provider with the user's own key, after a notice that names the provider. Nothing goes to MyNota's servers until "Create page".
+- The model never writes page text. It returns pointers to numbered lines; code copies the words, checks that every line is there and puts back what is missing. Source text that reads like an instruction stays text.
+- Ask AI returns operations from a fixed list. Code applies them, refuses values that are not in the element, its picture or the request, and shows the result before anything changes.
+- Drafts, with their pictures, stay on the device (`pageBuilds` in IndexedDB) until the page is created or the draft discarded. They are removed when the account is removed from the device.
 
 ## Admin mapping through MCP
 

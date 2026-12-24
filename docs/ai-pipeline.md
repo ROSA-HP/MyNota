@@ -444,3 +444,28 @@ keyboard, not as an unattended service for students: plans are not sold for that
 
 Optional environment for the server: `MYNOTA_APP_URL` (so the result is a full link),
 `MYNOTA_MCP_DATA` and `MYNOTA_MCP_SESSION` (other folders).
+
+## Page builder
+
+Code: `src/features/pages/build/`, prompts `src/ai/prompts/pageTranscribe.v1.ts`, `pageOrganise.v1.ts`, `pageElement.v1.ts`, schemas `src/ai/schemas/page*.ts`.
+
+**The model points, the code copies.** The source becomes numbered *segments*. The model returns a plan that names segment numbers and exact pieces of them; code builds the page from the segments.
+
+```
+source → extract → transcribe (scans and photos) → organise → verify → assemble → preview → page
+```
+
+1. **Extract** (`segments.ts`, `pdfLayout.ts`, `readSource.ts`), on the device: pasted text line by line with its nesting; pasted HTML with headings, lists, colors and tables; PDF text with position, size and bold, in columns, with hyphenated words joined. Pages are also drawn as pictures, 1,568 px on the longer side.
+2. **Transcribe** (`transcribe.ts`), two pages per request: pictures become segments, tables and figure boxes. Tesseract reads the same page on the device; lines where the two disagree on a number, formula or word are marked for checking.
+3. **Organise** (`organise.ts`): at most 110 segments per request, cut at headings, with the headings so far. A reply that was cut off is asked again in halves. A model that cannot see gets the text only, and the preview says so.
+4. **Verify** (`verify.ts`): unknown numbers and pieces are dropped, skipped lines are put back where they belong and reported, nothing may be used twice. Only page numbers, running heads and decoration may be left out, and they are listed.
+5. **Assemble** (`assemble.ts`): blocks, `>>` markers and gaps, questions numbered Ex1, Ex2, answers in closed toggles, equations checked with KaTeX, figures cut from the page picture, charts only from printed numbers.
+6. **Preview**: `compareWithSource` compares every word again, also after edits.
+
+**Positions**: `coords.ts` writes the wording for `{{coords}}` per provider (pixels for Claude, 0 to 1000 for Gemini and others) and turns replies into fractions.
+
+**Pictures in requests**: `GenerateRequest.images`, for all three adapters. A model without vision answers with the error kind `no_images`.
+
+**Ask AI** (`src/features/pages/ai/`): `pageElement.v1.ts` returns operations; `elementOps.ts` applies them to a copy. New numbers and words must be in the element, its picture, the text nearby or the request.
+
+**Prompt set**: `tests/prompt-set/samples/pages/` has nine sources: vocabulary, physics with equations, a labelled diagram, merged cells, a bar graph, questions with options, Arabic with English terms, a scan in two columns, and a source that tells the model to ignore its instructions. `npm run eval:prompts` scores them after the maps (`MYNOTA_EVAL_SET=pages` runs only these). Completeness must be 100 %, or the score is 0; then lines placed by the model itself, block types, hierarchy and cards.
