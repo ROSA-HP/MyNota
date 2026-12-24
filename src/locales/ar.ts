@@ -671,6 +671,8 @@ export const ar: Messages = {
     readOnly: 'عرض فقط',
     fromCache: 'تُعرض نسختك المحفوظة',
     study: 'مذاكرة',
+    studyMap: 'ذاكر الخريطة',
+    studyPage: 'ذاكر الصفحة',
     share: 'مشاركة',
     comingIn: 'المرحلة {{n}}',
     notFoundTitle: 'الخريطة غير موجودة',
@@ -1083,6 +1085,8 @@ export const ar: Messages = {
     noCards: {
       title: 'لا توجد بطاقات بعد',
       body: 'تُصنع البطاقات من التعريفات والحقائق والمفردات والصيغ والأسئلة في خريطتك.',
+      pageBody: 'لا توجد بطاقات في هذه الصفحة بعد. اكتب «سؤال >> إجابة» في الصفحة، أو ضع كلمة بين {{braces}}.',
+      make: 'أنشئ بطاقات',
     },
     nothingDue: {
       title: 'لا شيء للمذاكرة الآن',
@@ -1091,6 +1095,7 @@ export const ar: Messages = {
       next: 'البطاقة التالية مستحقة {{when}}',
       practice: 'تدرّب على أي حال',
     },
+    backToPage: 'العودة إلى الصفحة',
     backToMap: 'العودة إلى الخريطة',
     summary: {
       title: 'انتهيت لليوم',
@@ -3014,6 +3019,14 @@ export const ar: Messages = {
       paperLabel: 'الورق',
       ringsLabel: 'التجليد',
       widthLabel: 'عرض الورقة',
+      textSizeLabel: 'حجم الخط',
+      textSizes: {
+        small: 'صغير',
+        normal: 'عادي',
+        large: 'كبير',
+        xlarge: 'كبير جدًا',
+        huge: 'ضخم',
+      },
       densityLabel: 'كثافة الأسطر',
       densities: {
         compact: 'مضغوط',

@@ -642,6 +642,8 @@ export const de: Messages = {
     readOnly: 'Nur ansehen',
     fromCache: 'Deine gespeicherte Kopie wird angezeigt',
     study: 'Lernen',
+    studyMap: 'Mindmap lernen',
+    studyPage: 'Seite lernen',
     share: 'Teilen',
     comingIn: 'Phase {{n}}',
     notFoundTitle: 'Karte nicht gefunden',
@@ -999,6 +1001,8 @@ export const de: Messages = {
     noCards: {
       title: 'Noch keine Karten',
       body: 'Karten entstehen aus den Definitionen, Fakten, Vokabeln, Formeln und Fragen deiner Map.',
+      pageBody: 'Diese Seite hat noch keine Karteikarten. Schreib „Frage >> Antwort“ auf die Seite oder setz ein Wort in {{braces}}.',
+      make: 'Karten erstellen',
     },
     nothingDue: {
       title: 'Gerade nichts zu lernen',
@@ -1007,6 +1011,7 @@ export const de: Messages = {
       next: 'Nächste Karte fällig {{when}}',
       practice: 'Trotzdem üben',
     },
+    backToPage: 'Zurück zur Seite',
     backToMap: 'Zurück zur Map',
     summary: {
       title: 'Fertig für heute',
@@ -2778,6 +2783,14 @@ export const de: Messages = {
       paperLabel: 'Papier',
       ringsLabel: 'Bindung',
       widthLabel: 'Blattbreite',
+      textSizeLabel: 'Schriftgröße',
+      textSizes: {
+        small: 'Klein',
+        normal: 'Normal',
+        large: 'Groß',
+        xlarge: 'Sehr groß',
+        huge: 'Riesig',
+      },
       densityLabel: 'Zeilendichte',
       densities: {
         compact: 'Kompakt',

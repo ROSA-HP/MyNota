@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronRight, Download, Eye, Layers, PanelLeft } from 'lucide-react'
+import { Check, ChevronRight, Download, Eye, PanelLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type * as Y from 'yjs'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
@@ -9,8 +9,7 @@ import { ExportDialog } from '@/features/export/ExportDialog'
 import { SearchButton, SearchPalette } from '@/features/search/SearchPalette'
 import { ThemeButton } from '@/features/settings/ThemeToggle'
 import { ShareControls } from '@/features/sharing/ShareControls'
-import { useDeck } from '@/features/study/deckStore'
-import { deckCounts } from '@/features/study/mastery'
+import { StudyButton } from '@/features/study/StudyButton'
 import { useDeckSync } from '@/features/study/useDeckSync'
 import { useLivePresence } from '@/features/workspace/live/LivePresence'
 import type { ChannelStatus, LiveMessage } from '@/features/workspace/live/transport'
@@ -88,29 +87,6 @@ function PagesSaveIndicator() {
       {state === 'saved' && <Check size={14} strokeWidth={3} aria-hidden className="animate-pop" />}
       {label}
     </span>
-  )
-}
-
-function StudyLinkButton({ mapId }: { mapId: string }) {
-  const { t } = useTranslation()
-  const due = useDeck((s) =>
-    s.mapId === mapId && s.status === 'ready'
-      ? deckCounts(Object.values(s.cards), s.progress).due
-      : 0,
-  )
-  const hasCards = useDeck(
-    (s) => s.mapId === mapId && Object.values(s.cards).some((c) => !c.suspended),
-  )
-  if (!hasCards) return null
-  return (
-    <Link
-      to={`/maps/${mapId}/study`}
-      className={buttonClasses({ variant: 'secondary', size: 'sm' })}
-    >
-      <Layers size={16} aria-hidden />
-      <span className="hidden xl:inline">{t('ws.study')}</span>
-      {due > 0 && <Badge tone="brand">{due}</Badge>}
-    </Link>
   )
 }
 
@@ -784,7 +760,7 @@ export function PagesRoute() {
           >
             <Download size={18} aria-hidden />
           </IconButton>
-          <StudyLinkButton mapId={mapId} />
+          <StudyButton mapId={mapId} target={urlPageId ? (pages[urlPageId] ?? null) : null} />
           <ShareControls mapId={mapId} />
         </div>
       </header>

@@ -620,6 +620,8 @@ export const en = {
     readOnly: 'View only',
     fromCache: 'Showing your saved copy',
     study: 'Study',
+    studyMap: 'Study map',
+    studyPage: 'Study page',
     share: 'Share',
     comingIn: 'Phase {{n}}',
     notFoundTitle: 'Map not found',
@@ -966,6 +968,8 @@ export const en = {
     noCards: {
       title: 'No cards yet',
       body: 'Cards are made from the definitions, facts, vocabulary, formulas and questions in your map.',
+      pageBody: 'This page has no flashcards yet. Write “Question >> answer” on the page, or put a word in {{braces}}.',
+      make: 'Make cards',
     },
     nothingDue: {
       title: 'Nothing to study right now',
@@ -974,6 +978,7 @@ export const en = {
       next: 'Next card due {{when}}',
       practice: 'Practice anyway',
     },
+    backToPage: 'Back to page',
     backToMap: 'Back to map',
     summary: {
       title: 'Done for today',
@@ -2728,6 +2733,14 @@ export const en = {
       paperLabel: 'Paper',
       ringsLabel: 'Binding',
       widthLabel: 'Sheet width',
+      textSizeLabel: 'Text size',
+      textSizes: {
+        small: 'Small',
+        normal: 'Normal',
+        large: 'Large',
+        xlarge: 'Extra large',
+        huge: 'Huge',
+      },
       densityLabel: 'Line density',
       densities: {
         compact: 'Compact',

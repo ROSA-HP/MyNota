@@ -116,6 +116,8 @@ function Study({ mapId, data }: { mapId: string; data: StudyData }) {
     if (folderParam) return pagesUnderFolder(data, folderParam)
     return null
   })
+  /** Where the student came from: the page they study, or the map. */
+  const home = scopedPage && !scopedFolder ? `/maps/${mapId}/pages/${scopedPage.id}` : `/maps/${mapId}`
   const started = useSession((s) => s.mapId === mapId)
   const finished = useSession((s) => s.finished)
   const answered = useSession((s) => s.history.length)
@@ -184,7 +186,7 @@ function Study({ mapId, data }: { mapId: string; data: StudyData }) {
 
   const end = () => {
     if (answered > 0 && !finished) useSession.getState().finish()
-    else void flushWrites().then(() => navigate(`/maps/${mapId}`))
+    else void flushWrites().then(() => navigate(home))
   }
 
   const scopeLabel = practice
@@ -217,7 +219,7 @@ function Study({ mapId, data }: { mapId: string; data: StudyData }) {
         <SessionHeader
           title={data.title}
           scope={scopeLabel}
-          onEnd={() => navigate(`/maps/${mapId}`)}
+          onEnd={() => navigate(home)}
           counts={false}
         />
         <main
@@ -235,7 +237,9 @@ function Study({ mapId, data }: { mapId: string; data: StudyData }) {
             <h1 className="text-2xl font-bold tracking-tight">{t(`study.${empty}.title`)}</h1>
             <p className="text-ink-muted">
               {empty === 'noCards'
-                ? t('study.noCards.body')
+                ? scopedPage
+                  ? t('study.noCards.pageBody', { braces: '{{ }}' })
+                  : t('study.noCards.body')
                 : limitHit
                   ? t('study.nothingDue.limit', {
                       newLimit: data.limits.daily_new_limit,
@@ -249,9 +253,20 @@ function Study({ mapId, data }: { mapId: string; data: StudyData }) {
               </p>
             )}
             <div className="flex flex-wrap gap-3">
-              <Link to={`/maps/${mapId}`} className={buttonClasses({ variant: 'secondary' })}>
-                {t('study.backToMap')}
+              <Link to={home} className={buttonClasses({ variant: 'secondary' })}>
+                {t(home.includes('/pages/') ? 'study.backToPage' : 'study.backToMap')}
               </Link>
+              {empty === 'noCards' && !pageIds && (
+                <Link to={`/maps/${mapId}/deck`} className={buttonClasses({ variant: 'primary' })}>
+                  {t('study.noCards.make')}
+                </Link>
+              )}
+              {empty === 'noCards' && pageIds && Object.keys(useDeck.getState().cards).length > 0 && (
+                // A full load, because the queue is planned once when this screen opens.
+                <a href={`/maps/${mapId}/study`} className={buttonClasses({ variant: 'primary' })}>
+                  {t('ws.studyMap')}
+                </a>
+              )}
               {empty === 'nothingDue' && (
                 <Button onClick={practiceAnyway}>{t('study.nothingDue.practice')}</Button>
               )}
