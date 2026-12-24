@@ -68,13 +68,14 @@ export function removedSegments(
   segments: readonly Segment[],
   sources: Record<string, number[]>,
   left: ReadonlySet<number>,
+  title = '',
 ): Segment[] {
   const now = jsonByUid(doc)
   const placed = new Set<number>()
   for (const [uid, list] of Object.entries(sources)) if (now.has(uid)) for (const s of list) placed.add(s)
   const candidates = segments.filter((s) => !placed.has(s.n) && !left.has(s.n) && s.text.trim())
   if (!candidates.length) return []
-  const all = lineKey(textOf(doc))
+  const all = lineKey(`${title} ${textOf(doc)}`)
   return candidates.filter((s) => {
     const key = lineKey(s.text)
     return key && !all.includes(key)

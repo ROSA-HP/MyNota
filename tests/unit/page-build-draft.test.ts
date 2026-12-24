@@ -8,7 +8,7 @@ import type { PageJsonContent } from '@/lib/database.types'
 import { localDb } from '@/lib/localdb'
 import { createBasePageExtensions, getPageSchema } from '@/features/pages/editor/extensions'
 import { appendToBoard, appendToPage, cardChunks, swapMedia } from '@/features/pages/build/createPage'
-import { deleteDraft, listDrafts, makeDraft, openDraft, saveDraft, type DraftFigure } from '@/features/pages/build/draft'
+import { deleteDraft, listDrafts, makeDraft, openDraft, saveDraft, type BuildTarget, type DraftFigure } from '@/features/pages/build/draft'
 import { blocksByUid, editedBlocks, removedSegments, resetBlock, restoreSegment, sectionAt, setBlockKind } from '@/features/pages/build/draftBlocks'
 import { coversForPrinted, labelsForProposed, moveExtras } from '@/features/pages/build/figureTools'
 import { segmentsFromText } from '@/features/pages/build/segments'
@@ -69,6 +69,28 @@ describe('a draft on this device', () => {
     await saveDraft(d, doc)
     expect(await openDraft(d.id)).toBeNull()
     expect(upload).not.toHaveBeenCalled()
+  })
+})
+
+describe('the title of the source', () => {
+  const build = (title: string, target: BuildTarget, planTitle: { s: number } | null = { s: 1 }) => {
+    const segments = segmentsFromText('# Cells\nA cell is alive.')
+    const plan = verifyPlan({ title: planTitle, suggestedTitle: null, blocks: [], figures: [], omitted: [], uncertain: [], takeaways: [] }, segments, [])
+    return makeDraft(
+      { source: { segments, pages: [], figures: [] }, plan } as never,
+      { userId: 'u', mapId: 'm', title, target, look: {}, language: null, settings: DEFAULT_BUILD_SETTINGS, strings: { answer: 'Answer', takeaways: 'Key', untitled: 'Untitled' } },
+    )
+  }
+  it('names a new page, and is not reported as deleted', async () => {
+    const { draft: d } = await build('', { kind: 'new', parentId: null })
+    expect(d.title).toBe('Cells')
+    expect(removedSegments(d.aiDoc, d.source.segments, d.sources, new Set(), d.title)).toEqual([])
+  })
+  it('stays as a heading when the page has another title or already exists', async () => {
+    for (const made of [await build('Mine', { kind: 'new', parentId: null }), await build('', { kind: 'append', pageId: 'p' })]) {
+      expect(made.draft.aiDoc.content?.[0]).toMatchObject({ type: 'heading', content: [{ text: 'Cells' }] })
+      expect(removedSegments(made.draft.aiDoc, made.draft.source.segments, made.draft.sources, new Set())).toEqual([])
+    }
   })
 })
 
