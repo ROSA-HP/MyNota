@@ -225,7 +225,7 @@ describe('from source to checked plan', () => {
   })
 
   it('estimates the number of requests', () => {
-    expect(estimateRequests({ text: segmentsFromText('A\nB'), textPages: [], scans: 0 })).toBe(1)
-    expect(estimateRequests({ text: [], textPages: [], scans: 5 })).toBe(5)
+    expect(estimateRequests({ segments: 2, pages: 0, scans: 0 })).toBe(1)
+    expect(estimateRequests({ segments: 0, pages: 5, scans: 5 })).toBe(5)
   })
 })

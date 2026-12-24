@@ -50,6 +50,7 @@ import {
 import { BoardItemView, StrokePaths } from './BoardItemView'
 import {
   BOARD_MEASURE,
+  drawnHeights,
   DEFAULT_CARD_WIDTH,
   MAIN_CARD_ID,
   MAX_BOARD_ITEMS,
@@ -526,6 +527,10 @@ export function BoardCanvas({
     )
     return () => clearTimeout(timer)
   }, [heights, editingId, items, canEdit, doc])
+
+  useEffect(() => {
+    drawnHeights.set(doc, heights)
+  }, [doc, heights])
 
   // ---- who is moving what -------------------------------------------------------------------
   const pageCursors = usePresence((s) => s.pageCursors)

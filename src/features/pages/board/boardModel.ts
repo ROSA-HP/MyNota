@@ -94,6 +94,9 @@ export function getBoardMap(doc: Y.Doc): Y.Map<unknown> {
   return doc.getMap<unknown>(BOARD_MAP)
 }
 
+/** Heights as last drawn on this device. The stored one is only renewed by whoever types in a card. */
+export const drawnHeights = new WeakMap<Y.Doc, ReadonlyMap<string, number>>()
+
 /** Items whose height follows from what is in them. */
 export function growsWithContent(item: Pick<BoardItem, 'type' | 'fixedH'>): boolean {
   return item.type === 'image' || (hasText(item) && !item.fixedH)

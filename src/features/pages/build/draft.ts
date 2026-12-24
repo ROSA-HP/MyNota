@@ -52,14 +52,19 @@ export interface BuildDraft {
   media: Array<{ id: string; blob: Blob }>
 }
 
+/** A figure with a little air around it, so that a line at the edge is not cut off. */
+export function cropArea(box: Box): Box {
+  const pad = 0.006
+  return { x0: Math.max(0, box.x0 - pad), y0: Math.max(0, box.y0 - pad), x1: Math.min(1, box.x1 + pad), y1: Math.min(1, box.y1 + pad) }
+}
+
 export async function cropFigure(image: Blob, box: Box): Promise<FigureCrop | null> {
   const page = await blobToCanvas(image)
-  // A little air, so that a line at the edge is not cut off.
-  const pad = 0.006
-  const x = Math.max(0, Math.floor((box.x0 - pad) * page.width))
-  const y = Math.max(0, Math.floor((box.y0 - pad) * page.height))
-  const w = Math.min(page.width, Math.ceil((box.x1 + pad) * page.width)) - x
-  const h = Math.min(page.height, Math.ceil((box.y1 + pad) * page.height)) - y
+  const area = cropArea(box)
+  const x = Math.floor(area.x0 * page.width)
+  const y = Math.floor(area.y0 * page.height)
+  const w = Math.ceil(area.x1 * page.width) - x
+  const h = Math.ceil(area.y1 * page.height) - y
   if (w < 12 || h < 12) return null
   const canvas = document.createElement('canvas')
   canvas.width = w
@@ -159,6 +164,9 @@ export function mediaIdsIn(json: PageJsonContent): string[] {
   return [...out]
 }
 
+/** Drafts that were finished or discarded: a last save on its way must not bring them back. */
+const gone = new Set<string>()
+
 /** Saves the draft with its pictures; the picture cache alone may be emptied at any time. */
 export async function saveDraft(draft: BuildDraft, doc: Y.Doc): Promise<BuildDraft> {
   const media: BuildDraft['media'] = []
@@ -168,6 +176,7 @@ export async function saveDraft(draft: BuildDraft, doc: Y.Doc): Promise<BuildDra
     if (blob) media.push({ id, blob })
   }
   const next = { ...draft, state: Y.encodeStateAsUpdate(doc), media }
+  if (gone.has(draft.id)) return next
   await localDb.pageBuilds.put({
     id: draft.id,
     userId: draft.userId,
@@ -206,4 +215,7 @@ export async function listDrafts(userId: string, mapId: string): Promise<DraftSu
   }
 }
 
-export const deleteDraft = (id: string) => localDb.pageBuilds.delete(id)
+export async function deleteDraft(id: string): Promise<void> {
+  gone.add(id)
+  await localDb.pageBuilds.delete(id)
+}

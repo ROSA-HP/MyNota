@@ -2,7 +2,7 @@ import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap'
 import * as Y from 'yjs'
 import type { PageJsonContent, PageSettings } from '@/lib/database.types'
 import { addCardFromJson } from '../board/boardActions'
-import { addBoardItem, listBoardItems, MAX_CARD_CHARS, nextZ } from '../board/boardModel'
+import { drawnHeights, addBoardItem, listBoardItems, MAX_CARD_CHARS, nextZ } from '../board/boardModel'
 import { buildBoardJson } from '../board/boardSnapshot'
 import { boundsOf } from '../board/boardGeometry'
 import { getPageSchema } from '../editor/extensions'
@@ -66,7 +66,8 @@ export function appendToBoard(target: Y.Doc, json: PageJsonContent, imgx: unknow
   const blocks = json.content ?? []
   const pictures = blocks.filter((b) => b.type === 'image')
   const chunks = cardChunks(blocks.filter((b) => b.type !== 'image'))
-  const before = boundsOf(listBoardItems(target))
+  const drawn = drawnHeights.get(target)
+  const before = boundsOf(listBoardItems(target).map((i) => ({ ...i, h: Math.max(i.h, drawn?.get(i.id) ?? 0) })))
   const top = before ? before.y + before.h + 40 : 0
   const left = before?.x ?? 0
   const width = 560
