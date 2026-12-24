@@ -97,8 +97,8 @@ export function Summary({
             <h1 id="summary-title" className="text-2xl font-bold tracking-tight">
               {practice ? t('study.summary.titlePractice') : t('study.summary.title')}
             </h1>
-            <p className="text-ink-muted" dir="auto">
-              {title} · {t('study.summary.cards', { count: unique })}{' '}
+            <p className="text-ink-muted">
+              <bdi>{title}</bdi> · {t('study.summary.cards', { count: unique })}{' '}
               {t('study.summary.minutes', { count: minutes })}
             </p>
           </div>
