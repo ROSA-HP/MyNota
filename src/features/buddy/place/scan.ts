@@ -15,6 +15,7 @@ const HARD = [
   // The block the student is working on.
   '.react-flow__node.selected',
 ].join(',')
+const CONTROLS = 'button, a[href], input, select, textarea, [role="button"], [role="switch"]'
 const SOFT = '[data-buddy-avoid="soft"]'
 const KINDS: readonly string[] = ['edge', 'margin', 'corner']
 
@@ -42,8 +43,11 @@ export function caretBox(): Box | null {
   return { x: own.left - 60, y: own.top - 30, w: Math.min(own.width, 40) + 120, h: 74 }
 }
 
-/** Reads the screen as it is now. `perchEls` belong to `scene.perches`, in the same order. */
-export function scan(size: number): { scene: Scene; perchEls: Element[] } {
+/**
+ * Reads the screen as it is now. `perchEls` belong to `scene.perches`, in the same order. The
+ * controls are many and only needed to choose a place, not to watch over it.
+ */
+export function scan(size: number, controls = false): { scene: Scene; perchEls: Element[] } {
   const w = document.documentElement.clientWidth
   const h = window.innerHeight
   const mine = (el: Element) => el.closest('[data-buddy]')
@@ -75,6 +79,7 @@ export function scan(size: number): { scene: Scene; perchEls: Element[] } {
       perches,
       hard: [...boxes(HARD), ...(caret ? [caret] : [])],
       soft: boxes(SOFT),
+      controls: controls ? boxes(CONTROLS) : [],
     },
   }
 }
