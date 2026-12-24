@@ -378,6 +378,9 @@ export const en = {
     testing: 'Testing…',
     works: 'Key works',
     geminiReady: 'Built in · ready to use',
+    geminiShared:
+      'This built-in key is shared by every student, so it runs out quickly. A free key of your own from Google AI Studio gives you your own daily allowance. No card or subscription needed.',
+    useOwnKey: 'Use my own free key',
     testedOn: 'Tested {{date}}',
     storedHere: 'Stored on this device',
     memoryOnly: 'Only for this tab',
@@ -396,7 +399,7 @@ export const en = {
     providers: {
       gemini: {
         name: 'Google Gemini',
-        note: 'Built in — works automatically with no API key needed',
+        note: 'Free: use your own key from Google AI Studio, no subscription needed',
         getKey: 'Get a free key from Google AI Studio',
       },
       anthropic: {

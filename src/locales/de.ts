@@ -388,6 +388,9 @@ export const de: Messages = {
     testing: 'Wird getestet …',
     works: 'Schlüssel funktioniert',
     geminiReady: 'Integriert · einsatzbereit',
+    geminiShared:
+      'Dieser eingebaute Schlüssel wird von allen Lernenden geteilt und ist schnell aufgebraucht. Mit einem eigenen kostenlosen Schlüssel aus Google AI Studio hast du dein eigenes Tageskontingent, ohne Karte und ohne Abo.',
+    useOwnKey: 'Eigenen kostenlosen Schlüssel nutzen',
     testedOn: 'Getestet {{date}}',
     storedHere: 'Auf diesem Gerät gespeichert',
     memoryOnly: 'Nur für diesen Tab',
@@ -407,7 +410,7 @@ export const de: Messages = {
     providers: {
       gemini: {
         name: 'Google Gemini',
-        note: 'Integriert — funktioniert automatisch ohne API-Schlüssel',
+        note: 'Kostenlos: eigener Schlüssel aus Google AI Studio, kein Abo nötig',
         getKey: 'Kostenlosen Schlüssel bei Google AI Studio holen',
       },
       anthropic: {

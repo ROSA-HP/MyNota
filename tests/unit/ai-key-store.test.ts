@@ -19,32 +19,33 @@ describe('useAiKey built-in Gemini behavior', () => {
     expect(state.key?.apiKey).toBe('')
   })
 
-  it('strips legacy client Gemini API keys from IndexedDB on load while keeping BYOK providers', async () => {
+  it("keeps the student's own Gemini key and its model on this device", async () => {
     await localDb.keys.put({
       id: 'u1:gemini',
       provider: 'gemini',
-      apiKey: 'AIzaLegacyClientKey00000000000000000',
+      apiKey: 'AIzaOwnClientKey000000000000000000',
       model: 'gemini-2.5-flash',
       testedAt: '2026-01-01T00:00:00.000Z',
     })
-    await localDb.keys.put({
-      id: 'u1:anthropic',
-      provider: 'anthropic',
-      apiKey: 'sk-ant-test-1234567890',
-      model: 'claude-sonnet-5-5',
+    await useAiKey.getState().load('u1')
+    expect(useAiKey.getState().keys.gemini).toMatchObject({
+      apiKey: 'AIzaOwnClientKey000000000000000000',
+      model: 'gemini-2.5-flash',
+    })
+  })
+
+  it('goes back to the built-in Gemini when the own key is removed', async () => {
+    await useAiKey.getState().load('u3')
+    await useAiKey.getState().save({
+      provider: 'gemini',
+      apiKey: 'AIzaOwnClientKey000000000000000000',
+      model: 'gemini-2.5-flash',
+      remembered: true,
       testedAt: '2026-01-01T00:00:00.000Z',
     })
-
-    await useAiKey.getState().load('u1')
-
-    const state = useAiKey.getState()
-    expect(state.keys.gemini?.apiKey).toBe('')
-    expect(state.keys.gemini?.model).toBe(GEMINI_DEFAULT_MODEL)
-    expect(state.keys.anthropic?.apiKey).toBe('sk-ant-test-1234567890')
-
-    const storedGemini = await localDb.keys.get('u1:gemini')
-    expect(storedGemini?.apiKey).toBe('')
-    expect(storedGemini?.model).toBe(GEMINI_DEFAULT_MODEL)
+    await useAiKey.getState().remove('gemini')
+    expect(useAiKey.getState().keys.gemini).toMatchObject({ apiKey: '', model: GEMINI_DEFAULT_MODEL })
+    expect((await localDb.keys.get('u3:gemini'))?.apiKey).toBe('')
   })
 
   it('allows switching Gemini models and keeps Gemini enabled if remove is called', async () => {

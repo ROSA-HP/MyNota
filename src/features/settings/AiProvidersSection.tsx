@@ -50,6 +50,8 @@ function ProviderCard({ provider }: { provider: AiProvider }) {
   const { save, setModel, setDefault, remove } = useAiKey()
   const isGemini = provider === 'gemini'
   const isCustom = provider === 'openai_compatible'
+  /** Gemini without a key of one's own: it works, but all students share one quota. */
+  const builtIn = isGemini && !key?.apiKey
 
   const [editing, setEditing] = useState(false)
   const [draftKey, setDraftKey] = useState('')
@@ -73,7 +75,7 @@ function ProviderCard({ provider }: { provider: AiProvider }) {
     return () => ctrl.abort()
   }, [key, isGemini, models.length])
 
-  const showForm = !isGemini && (!key || editing)
+  const showForm = !key || editing
   const canSubmit = isCustom ? Boolean(baseUrl.trim()) : Boolean(draftKey.trim())
 
   async function onTest(e: FormEvent) {
@@ -190,9 +192,9 @@ function ProviderCard({ provider }: { provider: AiProvider }) {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="inline-flex items-center gap-1.5 font-bold text-success">
               <CircleCheck size={18} aria-hidden />{' '}
-              {isGemini ? t('settings.geminiReady') : t('settings.works')}
+              {builtIn ? t('settings.geminiReady') : t('settings.works')}
             </span>
-            {!isGemini && (
+            {!builtIn && (
               <span className="text-sm text-ink-muted">
                 {t('settings.testedOn', {
                   date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(
@@ -203,7 +205,7 @@ function ProviderCard({ provider }: { provider: AiProvider }) {
                 {key.remembered ? t('settings.storedHere') : t('settings.memoryOnly')}
               </span>
             )}
-            {!isGemini && masked && (
+            {masked && (
               <span className="font-mono text-sm text-ink-muted" dir="ltr">
                 {masked}
               </span>
@@ -221,17 +223,18 @@ function ProviderCard({ provider }: { provider: AiProvider }) {
             options={modelOptions}
             className="max-w-md"
           />
-          {!isGemini && (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setBaseUrl(key.baseUrl ?? '')
-                  setEditing(true)
-                }}
-              >
-                {t('settings.replace')}
-              </Button>
+          {builtIn && <Alert tone="info">{t('settings.geminiShared')}</Alert>}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setBaseUrl(key.baseUrl ?? '')
+                setEditing(true)
+              }}
+            >
+              {t(builtIn ? 'settings.useOwnKey' : 'settings.replace')}
+            </Button>
+            {!builtIn && (
               <Button
                 variant="ghost"
                 icon={<Trash size={17} aria-hidden />}
@@ -243,8 +246,8 @@ function ProviderCard({ provider }: { provider: AiProvider }) {
               >
                 {t('settings.remove')}
               </Button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
 
