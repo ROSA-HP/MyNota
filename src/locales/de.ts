@@ -432,6 +432,7 @@ export const de: Messages = {
         'Die KI-Antwort war zu lang und wurde abgeschnitten. Versuche einen kürzeren Abschnitt.',
       invalid_output:
         'Die KI-Antwort hatte auch nach einem Reparaturversuch nicht das erwartete Format.',
+      no_images: 'Dieses Modell kann keine Bilder lesen. Wähle ein anderes Modell oder mache nur mit dem Text weiter.',
       too_long: 'Dieser Text ist für eine Anfrage mit diesem Modell zu lang.',
       network: 'KI-Dienst nicht erreichbar. Prüfe deine Verbindung.',
       unreachable: 'Dieser KI-Dienst ist aus dem Browser nicht erreichbar.',

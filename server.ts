@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
-import { createGeminiHandlers } from './server/gemini.ts'
+import { createGeminiHandlers, GENERATE_BODY_LIMIT } from './server/gemini.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = Number(process.env.PORT) || 3000
@@ -12,6 +12,7 @@ export async function createApp() {
   const app = express()
   const { modelsHandler, generateHandler } = createGeminiHandlers()
 
+  app.use('/api/gemini/generate', express.json({ limit: GENERATE_BODY_LIMIT }))
   app.use('/api', express.json({ limit: '4mb' }))
   app.get('/api/gemini/models', modelsHandler)
   app.post('/api/gemini/generate', generateHandler)

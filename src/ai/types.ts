@@ -8,9 +8,22 @@ export interface ModelInfo {
   outputTokenLimit?: number
 }
 
+/** A page image or picture sent along with the prompt. */
+export interface PromptImage {
+  mediaType: 'image/jpeg' | 'image/png' | 'image/webp'
+  /** The file without the `data:` prefix. */
+  base64: string
+  /** Written before the image, so the model can refer to it ("Page 3"). */
+  label: string
+}
+
+/** At most this many images go into one request. */
+export const MAX_PROMPT_IMAGES = 8
+
 export interface GenerateRequest {
   system: string
   prompt: string
+  images?: readonly PromptImage[]
   /** JSON Schema for structured output (see toProviderSchema). */
   jsonSchema: Record<string, unknown>
   maxOutputTokens?: number
