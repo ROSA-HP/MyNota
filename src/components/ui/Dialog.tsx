@@ -21,7 +21,12 @@ export function Dialog({ open, onClose, title, children, footer, className }: Di
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    if (open && !el.open) el.showModal()
+    if (open && !el.open) {
+      el.showModal()
+      // showModal() moves the focus to the close button and React's autoFocus sets no attribute,
+      // so a field that wants to be typed in first says so itself.
+      el.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    }
     if (!open && el.open) el.close()
   }, [open])
 
