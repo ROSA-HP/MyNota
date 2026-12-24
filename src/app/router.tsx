@@ -188,7 +188,7 @@ export const router = createBrowserRouter([
             {
               path: '/dev/buddy',
               lazy: () =>
-                import('@/features/dev/BuddySheet').then((m) => ({ Component: m.BuddySheet })),
+                import('@/features/dev/BuddyPage').then((m) => ({ Component: m.BuddyPage })),
             },
             {
               path: '/dev/layout',
