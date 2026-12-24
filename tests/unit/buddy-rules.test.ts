@@ -63,6 +63,16 @@ describe('priorities', () => {
     m.request('right')
     expect(m.next()).toBe('idle')
   })
+  it('puts its own book away for a card, and takes it up again', () => {
+    const m = new Machine()
+    m.request('read')
+    expect(m.studying).toBe(true)
+    expect(m.request('wait')).toBe(true)
+    expect(m.request('read')).toBe(false)
+    expect(m.release('wait')).toBe('read')
+    expect(m.release('read')).toBe('idle')
+    expect(m.studying).toBe(false)
+  })
   it('does a level up and a walk later instead of forgetting them', () => {
     const m = new Machine()
     m.request('right')
@@ -71,7 +81,14 @@ describe('priorities', () => {
     expect([m.next(), m.next(), m.next()]).toEqual(['levelUp', 'walk', 'idle'])
   })
   it('knows what ends by itself', () => {
-    expect(STATES.filter(isLasting)).toEqual(['idle', 'wait', 'sleep', 'drag', 'talk'])
+    expect(STATES.filter(isLasting)).toEqual([
+      'idle',
+      'wait',
+      'read',
+      'sleep',
+      'drag',
+      'talk',
+    ])
   })
 })
 
@@ -134,6 +151,29 @@ describe('left alone', () => {
     expect(a.state).toBe('wake')
     run(a, 3)
     expect(a.state).toBe('idle')
+  })
+  it('tells when it leaves the ground, once per hop, also after turning round', () => {
+    for (const to of [200, -200]) {
+      const a = actor()
+      const air: number[] = []
+      a.hopTo(to, (seconds) => air.push(seconds))
+      run(a, 3)
+      expect(air).toHaveLength(1)
+      expect(air[0]).toBeGreaterThan(0.4)
+      expect(a.x).toBeCloseTo(to, 1)
+      expect(a.shown.lift).toBe(0)
+    }
+  })
+  it('reads through a focus timer without playing or sleeping', () => {
+    const states: string[] = []
+    const a = actor(states)
+    a.read(true)
+    run(a, SLEEP_AFTER + 20)
+    expect(states.every((s) => /^(idle|read) /.test(s))).toBe(true)
+    expect(a.shown.items.book.size).toBeGreaterThan(1)
+    a.read(false)
+    run(a, 1)
+    expect(a.shown.items.book.size).toBeLessThan(0.05)
   })
   it('neither plays nor sleeps beside an open study card', () => {
     const states: string[] = []

@@ -11,5 +11,7 @@ export interface Options {
   streak?: 3 | 5 | 10
   /** Lets the actor change the phase in the middle of a level up. */
   grow?: () => void
+  /** Hop: called when it leaves the ground, with the seconds it will be in the air. */
+  air?: (seconds: number) => void
 }
 export type Clip = (s: Score, o: Options) => void
