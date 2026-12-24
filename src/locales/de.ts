@@ -397,7 +397,7 @@ export const de: Messages = {
     signedInAs: 'Angemeldet als {{email}}',
     aiTitle: 'KI-Anbieter',
     aiHint:
-      'Google Gemini ist integriert und ohne API-Schlüssel sofort einsatzbereit. Optionale Schlüssel für andere Anbieter werden nur auf diesem Gerät gespeichert. Wähle den Standard für neue Maps.',
+      'Nutze Google Gemini mit deinem eigenen kostenlosen Schlüssel oder starte mit dem eingebauten. Schlüssel werden nur auf diesem Gerät gespeichert und gehen nur an ihren Anbieter. Wähle den Standard für neue Maps.',
     recommended: 'Empfohlen',
     testedModels: 'Mit MyNota getestet:',
     keyLabel: 'API-Schlüssel',
