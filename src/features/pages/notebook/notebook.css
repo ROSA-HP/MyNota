@@ -1306,7 +1306,7 @@
   vertical-align: baseline;
   padding: 0.04em 0.16em;
   border-radius: 5px;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   color: inherit;
   background-color: transparent;
   transition: background-color 120ms ease;
@@ -1334,7 +1334,7 @@
   margin-inline: auto;
   padding: 0.8rem 2.6rem;
   border-radius: 10px;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   color: var(--nb-ink, #121c1b);
   overflow-x: auto;
   break-inside: avoid;
@@ -1451,7 +1451,7 @@
   background: transparent;
   color: var(--nb-ink-muted, #5c6865);
   border-radius: 6px;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   font-size: 0.9rem;
   font-weight: 700;
   opacity: 0;
@@ -1984,7 +1984,7 @@
 
 /* Annotation overlay */
 .mynota-ann-layer.mynota-ann-connecting {
-  cursor: crosshair;
+  cursor: var(--cur-cross);
 }
 
 .mynota-ann-note {
@@ -2066,7 +2066,7 @@
 /* Prompt 8: Hide to recall blur mode */
 .mynota-hide-recall .mynota-card-back-blur {
   filter: blur(6px);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   user-select: none;
   border-radius: 4px;
   transition: filter 150ms ease;
@@ -2120,7 +2120,7 @@
   border: 1.5px solid currentcolor;
   border-radius: 5px;
   color: var(--nb-a, #0f766e);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   user-select: none;
 }
 .mynota-card-preview-btn::before {
@@ -2656,7 +2656,7 @@
   box-shadow: 0 0 0 3px var(--nb-hl);
 }
 [data-picture-editing] .mynota-label-pin {
-  cursor: move;
+  cursor: var(--cur-move);
 }
 .mynota-label-text,
 .mynota-label-input {
@@ -2700,7 +2700,7 @@
   color: var(--nb-paper);
 }
 [data-picture-editing] .mynota-label-text {
-  cursor: move;
+  cursor: var(--cur-move);
 }
 .mynota-picture-legend {
   display: flex;
@@ -2734,7 +2734,7 @@
   color: var(--nb-paper);
   font-size: clamp(9px, 2.2cqw, 16px);
   font-weight: 800;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 .mynota-cover[data-shape='ellipse'] {
   border-radius: 50%;
@@ -2765,7 +2765,7 @@
   backdrop-filter: none;
 }
 .mynota-cover.is-editing {
-  cursor: move;
+  cursor: var(--cur-move);
 }
 .mynota-cover:focus-visible,
 .mynota-cover.is-selected {
@@ -2810,7 +2810,7 @@
   z-index: calc(var(--z-base, 0) + 6);
   border: 2px solid var(--brand);
   box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.45);
-  cursor: move;
+  cursor: var(--cur-move);
   touch-action: none;
 }
 [data-picture-editing] .mynota-picture-stage:has(.mynota-crop) {
