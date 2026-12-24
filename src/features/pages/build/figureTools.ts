@@ -59,11 +59,24 @@ export function moveExtras(extras: Pick<ImageExtras, 'labels' | 'covers'>, from:
 }
 
 /** The printed words as real labels on the picture, to edit, move or restyle. */
+/** The size whose letters are about as wide as the printed ones, so the labels hide the words. */
+export function sizeForPrinted(printed: ReadonlyArray<{ width: number; text: string }>): ImageLabel['size'] {
+  const letter = printed.reduce((n, p) => n + p.width, 0) / Math.max(1, printed.reduce((n, p) => n + [...p.text].length, 0))
+  // Shares of the picture's width: small 1.9 %, normal 2.5 % and large 3.4 % per font size.
+  return letter > 0.0145 ? 'large' : letter > 0.0105 ? 'normal' : 'small'
+}
+
 export function labelsForPrinted(figure: DraftFigure, newId = () => crypto.randomUUID()): ImageLabel[] {
+  const size = sizeForPrinted(
+    figure.printed.map((l) => {
+      const b = intoCrop(l.box, cropArea(figure.box))
+      return { width: b.x1 - b.x0, text: l.text }
+    }),
+  )
   return figure.printed.map((l) => {
     const b = intoCrop(l.box, cropArea(figure.box))
     const at = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }
-    return { id: newId(), ...at, style: 'box' as const, text: l.text.slice(0, 120), tx: at.x, ty: at.y, color: 'palette', size: 'small' as const }
+    return { id: newId(), ...at, style: 'box' as const, text: l.text.slice(0, 120), tx: at.x, ty: at.y, color: 'palette', size }
   })
 }
 

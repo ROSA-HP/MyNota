@@ -2662,6 +2662,8 @@
 .mynota-label-input {
   position: absolute;
   z-index: calc(var(--z-base, 0) + 4);
+  /* Near an edge the room that is left must not squeeze the word into a column. */
+  width: max-content;
   max-width: 46%;
   padding: 0.1em 0.45em;
   border: 1.5px solid;
