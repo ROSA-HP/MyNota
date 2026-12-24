@@ -3,6 +3,7 @@ import {
   ChevronRight,
   Copy,
   Download,
+  FileInput,
   Eye,
   EyeOff,
   FileText,
@@ -68,6 +69,7 @@ interface PageHeaderProps {
   onOpenExport?: () => void
   onOpenPrint?: () => void
   onOpenPictures?: () => void
+  onAddFromSource?: () => void
   onOpenFind?: () => void
   onOpenShortcuts?: () => void
   onRestoreSnapshot?: () => void
@@ -117,6 +119,7 @@ export function PageHeader({
   onOpenExport,
   onOpenPrint,
   onOpenPictures,
+  onAddFromSource,
   onOpenFind,
   onOpenShortcuts,
   onRestoreSnapshot,
@@ -823,6 +826,20 @@ export function PageHeader({
             >
               <Download size={14} aria-hidden />
               <span>{t('pages.export.menuItem')}</span>
+            </button>
+          )}
+          {onAddFromSource && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                onAddFromSource()
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-xs font-semibold hover:bg-paper-sunken"
+            >
+              <FileInput size={14} aria-hidden />
+              <span>{t('pages.build.menuAppend')}</span>
             </button>
           )}
           {onOpenPictures && (
