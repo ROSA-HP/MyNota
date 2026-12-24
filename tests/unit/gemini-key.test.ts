@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { GeminiKeyAdapter } from '@/ai/providers/geminiKey'
+import { GeminiKeyAdapter, testGeminiKey } from '@/ai/providers/geminiKey'
 import type { GenerateRequest } from '@/ai/types'
 
 const req: GenerateRequest = {
@@ -21,6 +21,13 @@ describe('Gemini with the student’s own key', () => {
     const body = JSON.parse(String(init?.body)) as { contents: Array<{ parts: unknown[] }> }
     expect(body.contents[0]?.parts).toEqual([{ text: 'Page 1' }, { inlineData: { mimeType: 'image/jpeg', data: 'AAAA' } }, { text: 'PROMPT' }])
     expect(result.text).toBe('{"ok":true}')
+  })
+
+  it('tells a suspended project from a wrong key', async () => {
+    const refused = (reason: string) => async () =>
+      json({ error: { code: 403, status: 'PERMISSION_DENIED', message: 'Permission denied', details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason }] } }, 403)
+    await expect(testGeminiKey('some-long-key', refused('CONSUMER_SUSPENDED'))).rejects.toMatchObject({ kind: 'key_suspended' })
+    await expect(testGeminiKey('some-long-key', refused('API_KEY_SERVICE_BLOCKED'))).rejects.toMatchObject({ kind: 'invalid_key' })
   })
 
   it('tells a short pause from a quota that is used up for the day', async () => {
