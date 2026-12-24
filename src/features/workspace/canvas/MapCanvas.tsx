@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { camera, motionMs } from '@/lib/motion'
+import { wheelZoomFactor, zoomAround } from '@/lib/wheelZoom'
 import {
   Background,
   BackgroundVariant,
@@ -50,6 +51,9 @@ import { chapterColor, relationColor } from './visuals'
 import { cn } from '@/lib/cn'
 
 /** Dashed line that follows the pointer while dragging a new link. */
+const MIN_ZOOM = 0.08
+const MAX_ZOOM = 2.5
+
 function LinkLine({
   fromX,
   fromY,
@@ -167,7 +171,7 @@ export function MapCanvas() {
   const { connecting, connectFrom, multi, pick, cancelConnect, openMenu, askDelete } = useCanvasUi()
   const spotlight = useCanvasUi((s) => s.spotlight)
   const focusId = useCanvasUi((s) => s.focusId)
-  const { fitView } = useReactFlow()
+  const { fitView, getViewport, setViewport } = useReactFlow()
   const [drag, setDrag] = useState<Record<string, { x: number; y: number }>>({})
   const dragRef = useRef<Record<string, { x: number; y: number }>>({})
   const [measured, setMeasured] = useState<Record<string, { width: number; height: number }>>({})
@@ -751,6 +755,26 @@ export function MapCanvas() {
     [layout, nodes, rtl, isSection, kids, updateNode, updateNodes],
   )
 
+  // Pinch and Ctrl+wheel: our own zoom, equally quick on Windows, Mac and Linux.
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return
+      if (!(e.target instanceof Element) || !e.target.closest('.react-flow')) return
+      e.preventDefault()
+      e.stopPropagation()
+      const view = getViewport()
+      const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, view.zoom * wheelZoomFactor(e)))
+      if (zoom === view.zoom) return
+      useCanvasUi.getState().lockView()
+      const r = el.getBoundingClientRect()
+      void setViewport(zoomAround(view, { x: e.clientX - r.left, y: e.clientY - r.top }, zoom))
+    }
+    el.addEventListener('wheel', onWheel, { passive: false, capture: true })
+    return () => el.removeEventListener('wheel', onWheel, { capture: true })
+  }, [getViewport, setViewport])
+
   // Keep the whole map in view while it grows (the AI adds sections, then blocks), until the
   // student pans or zooms themselves.
   const visibleCount = list.length - layout.hidden.size
@@ -960,10 +984,11 @@ export function MapCanvas() {
         deleteKeyCode={null}
         selectionKeyCode={null}
         multiSelectionKeyCode={null}
-        minZoom={0.15}
-        maxZoom={2}
+        minZoom={MIN_ZOOM}
+        maxZoom={MAX_ZOOM}
         zoomOnDoubleClick={false}
         panOnScroll
+        panOnScrollSpeed={1.2}
         proOptions={{ hideAttribution: true }}
         onMoveStart={(event) => {
           if (event) useCanvasUi.getState().lockView() // a real pan/zoom by the student, not ours

@@ -8,6 +8,7 @@ import { personName } from '@/features/workspace/live/LivePresence'
 import { imageFiles, pickImages } from '../media/imageUploads'
 import { usePresence } from '@/features/workspace/live/presenceStore'
 import { cn } from '@/lib/cn'
+import { wheelZoomFactor } from '@/lib/wheelZoom'
 import { nextAnnotationZ, upsertAnnotation } from '../annotations/annDoc'
 import { AnnotationOverlay, type AnnotationBoard } from '../annotations/AnnotationOverlay'
 import { useAnnotationUi } from '../annotations/annStore'
@@ -875,7 +876,7 @@ export function BoardCanvas({
       if (e.ctrlKey || e.metaKey) {
         const r = el.getBoundingClientRect()
         const at = { x: e.clientX - r.left, y: e.clientY - r.top }
-        const factor = Math.exp(-Math.max(-60, Math.min(60, e.deltaY * unit)) * 0.006)
+        const factor = wheelZoomFactor(e)
         setView((v) => zoomAt(v, at, v.k * factor))
       } else {
         const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX
