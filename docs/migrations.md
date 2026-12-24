@@ -23,6 +23,15 @@ security and is meant to run **once**, in order.
 | 13 | `20261101100000_limits_and_logins.sql` | 7.4 | limits from `app_settings` (maps per day, blocks per map, uploads per day; error `MN429`), switches for sign-ups and new share links (`MN403`), `rate_limits` + `rate_hit()`, `log_signin()`, the password-attempt hook. **Also one Auth hook and one Edge Function, below** |
 | 14 | `20261101110000_client_errors.sql` | 7.6 | `client_errors` (scrubbed app errors, 30 days), `report_client_error()` (30 an hour per person, 300 an hour for visitors), `admin_client_errors()` |
 | 15 | `20261104090000_admin_import_map.sql` | Admin mapping | `admin_import_map()`: the only way a map built through MCP reaches the database (admin with two-factor checked here, every call audited). Needs 11 and 12 |
+| 16 | `20261105090000_pages.sql` | Pages | `pages` (tree, text, settings) with search columns; `link_open()` and `copy_map()` learn about pages |
+| 17 | `20261106090000_page_refs.sql` | Pages | `page_refs` and `page_backlinks()` |
+| 18 | `20261107090000_page_refs_equation.sql` | Pages | references to equations |
+| 19 | `20261220090000_page_cards.sql` | Pages | `cards.page_id`, `cards.anchor`: flashcards from page lines |
+| 20 | `20261221090000_pages_bridge_templates.sql` | Pages | `page_node_links`, `page_templates` |
+| 21 | `20261222090000_pages_search_admin_feature.sql` | Pages | pages in `search_all()` and in the admin's map view; the switch `features.pages` |
+| 22 | `20261223090000_pages_soft_delete.sql` | Pages V2 | `pages.deleted_at` (30-day trash) |
+| 23 | `20261224090000_pages_board.sql` | Pages V2, 14 | `pages.board_json` (at most 3 MB, in search, copies and share links); pages in the trash no longer show in share links, copies and search |
+| 24 | `20261224100000_page_media.sql` | Pages V2, 15 | the private bucket `page-media` and its rules, `page_media`, `media_trash`, quotas, the switch `features.images`. **Also two Edge Functions, below** |
 
 ## Which ones does my database already have?
 
@@ -81,6 +90,26 @@ when their token renews (the default is 1 hour); they can never save changes aft
    ```
 
    Until it is deployed, the delete button shows "could not be deleted"; nothing is removed.
+
+### After migration 24: the picture functions
+
+1. Check under Supabase › **Storage** that the bucket `page-media` exists and is **not public**. The
+   migration makes it.
+2. Deploy the functions. `media-sign` also answers visitors of a share link, who have no account, so
+   it checks the caller itself (`--no-verify-jwt`):
+
+   ```bash
+   npx supabase functions deploy media-sign --no-verify-jwt
+   npx supabase functions deploy media-gc
+   npx supabase functions deploy delete-account
+   ```
+
+   Until `media-sign` is deployed, pictures upload but cannot be shown again. `delete-account` was
+   changed: it now removes the pictures of the account too.
+3. Optional, for cleaning up on a schedule:
+   `npx supabase secrets set MEDIA_GC_SECRET=<at least 24 random characters>`, then call `media-gc`
+   once a day with the header `x-gc-secret`. Without it, unused pictures of a map are removed when
+   its owner opens the pages (at most every 6 hours), or by an admin.
 
 ### Option B: Supabase CLI
 
