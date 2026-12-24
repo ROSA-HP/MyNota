@@ -211,7 +211,7 @@ export function openMathNodeFromEditor(
   }, 15)
 }
 
-const imagesAllowed = () => useAppSettings.getState().imagesEnabled && Boolean(currentPageMedia()?.doc)
+export const imagesAllowed = () => useAppSettings.getState().imagesEnabled && Boolean(currentPageMedia()?.doc)
 
 function isInsideStructuredContainer(editor: Editor): boolean {
   const { $from } = editor.state.selection
