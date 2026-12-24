@@ -22,6 +22,7 @@ import { fetchPageNodeLinks } from './bridge/bridgeRepo'
 import { SendToMapDialog } from './bridge/SendToMapDialog'
 import { PageCardsAiDialog } from './cards/PageCardsAiDialog'
 import { AskAiHost } from './ai/AskAiHost'
+import { CardPreviewHost } from './cards/CardPreviewHost'
 import { useBuildStore } from './build/buildStore'
 import { PageEditor } from './editor/PageEditor'
 import { PageEditorErrorBoundary } from './editor/PageEditorErrorBoundary'
@@ -963,6 +964,7 @@ export function PageSheet({
         activeYDoc={yDoc}
         mapTitle={mapTitle}
       />
+      <CardPreviewHost pageId={page.id} title={title} />
       {canEdit ? <AskAiHost editor={editorInst} doc={yDoc ?? null} title={title} language={page.settings?.lang ?? null} /> : null}
     </div>
       {picturesOpen && mediaMap && (

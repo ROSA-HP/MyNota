@@ -17,10 +17,12 @@ import { patchPicture } from '../media/imageUploads'
 import { PageMediaContext, setCurrentPageMedia, type PageMedia } from '../media/pictureContext'
 import { normalizeNotebookSettings } from '../notebook/settings'
 import { AskAiHost } from '../ai/AskAiHost'
+import { CardPreviewHost } from '../cards/CardPreviewHost'
 import { requestAskAi } from '../ai/askAiBridge'
 import { CropDialog } from './CropDialog'
 import { cropFigure, saveDraft, type BuildDraft, type DraftFigure } from './draft'
 import { BLOCK_KINDS, blockKind, blocksByUid, currentUid, editedBlocks, removedSegments, resetBlock, restoreSegment, sectionAt, setBlockKind, type BlockKind } from './draftBlocks'
+import { recropExtras } from './figureTools'
 import { SidePanel, type SideTab } from './SidePanel'
 import { SourcePane } from './SourcePane'
 import type { BuildWarning, Segment } from './types'
@@ -156,6 +158,7 @@ export function BuildPreview({ draft, doc, onDraft, onRebuild, rebuilding }: Pre
     const crop = image ? await cropFigure(image, box).catch(() => null) : null
     if (!crop) return toast(t('pages.build.figure.cropFailed'), 'danger')
     patchPicture(doc, figure.uid, { mediaId: crop.mediaId, nw: crop.nw, nh: crop.nh, crop: null, rot: 0 })
+    recropExtras(doc, figure.uid, figure.box, box)
     onDraft((d) => ({ ...d, figures: d.figures.map((f) => (f.uid === figure.uid ? { ...f, box } : f)) }))
   }
 
@@ -320,6 +323,7 @@ export function BuildPreview({ draft, doc, onDraft, onRebuild, rebuilding }: Pre
           onDone={(box) => void recrop(cropping, box)}
         />
       ) : null}
+      <CardPreviewHost pageId={draft.pageId} title={draft.title} />
       <AskAiHost editor={editor} doc={doc} title={draft.title} language={draft.language} source={draft} />
     </PageMediaContext.Provider>
   )

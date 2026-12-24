@@ -3253,6 +3253,9 @@ export const ar: Messages = {
       },
     },
     cards: {
+      preview: 'معاينة البطاقات',
+      hideAnswer: 'إخفاء الإجابة',
+      noPreview: 'هذا السطر لا ينشئ بطاقة بعد.',
       gap: 'فراغ',
       studyThisPage: 'ذاكر بطاقات هذه الصفحة',
       countDue: '{{total}} بطاقة · {{due}} مستحقة',

@@ -1,7 +1,15 @@
 import { Extension } from '@tiptap/core'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
-import { splitCardMarker } from './pageCardDrafts'
+import i18n from '@/lib/i18n'
+import { clozeGaps, splitCardMarker } from './pageCardDrafts'
+
+export const CARD_PREVIEW_EVENT = 'mynota:card-preview'
+export interface CardPreviewDetail {
+  uid: string
+  /** The text the line stands in: the page, or one card of a board. */
+  doc: unknown
+}
 
 export const cardSyntaxPluginKey = new PluginKey('mynota-card-syntax')
 
@@ -13,6 +21,42 @@ export function setCardSyntaxEnabledGetter(fn: () => boolean): void {
 
 const SKIP_NODES = new Set(['codeBlock', 'mathInline', 'mathBlock'])
 const CLOZE_RE = /\{\{[^{}]+\}\}/g
+
+/** What a marker looks like on the page. The text stays as it was typed. */
+const ARROWS: Record<string, string> = { '>>': '→', '==': '→', '<<': '←', '::': '↔', '<>': '↔' }
+
+/** At the end of the line with the cursor: opens the preview of its cards. */
+function previewButton(state: EditorState): Decoration | null {
+  const { $head } = state.selection
+  for (let d = $head.depth; d > 0; d -= 1) {
+    const node = $head.node(d)
+    if (SKIP_NODES.has(node.type.name)) return null
+    if (!node.isTextblock) continue
+    const uid: unknown = node.attrs.uid
+    const line = node.textContent
+    if (typeof uid !== 'string' || !uid || !(splitCardMarker(line) || clozeGaps(line).length)) return null
+    return Decoration.widget(
+      $head.end(d),
+      (view) => {
+        const b = document.createElement('button')
+        b.type = 'button'
+        b.className = 'mynota-card-preview-btn'
+        b.contentEditable = 'false'
+        b.tabIndex = -1
+        b.title = i18n.t('pages.cards.preview')
+        b.setAttribute('aria-label', b.title)
+        // The cursor stays in the line.
+        b.addEventListener('mousedown', (e) => e.preventDefault())
+        b.addEventListener('click', () =>
+          window.dispatchEvent(new CustomEvent<CardPreviewDetail>(CARD_PREVIEW_EVENT, { detail: { uid, doc: view.state.doc.toJSON() } })),
+        )
+        return b
+      },
+      { side: 1, key: `preview-${uid}`, ignoreSelection: true, stopEvent: () => true },
+    )
+  }
+  return null
+}
 
 function isInIgnoredContext(nodeNames: string[]): boolean {
   return nodeNames.some((n) => SKIP_NODES.has(n))
@@ -40,6 +84,7 @@ function buildCardDecorations(doc: Parameters<typeof DecorationSet.create>[0]): 
             class: marker.suspended
               ? 'mynota-card-marker mynota-card-marker-suspended'
               : 'mynota-card-marker',
+            ...(ARROWS[marker.marker] ? { 'data-arrow': ARROWS[marker.marker] } : {}),
           }),
         )
       }
@@ -91,6 +136,7 @@ export const CardSyntaxExtension = Extension.create<CardSyntaxOptions>({
   },
 
   addProseMirrorPlugins() {
+    const isEditable = () => this.editor.isEditable
     const enabled = () => this.options.isEnabled?.() ?? cardSyntaxEnabledGetter()
 
     return [
@@ -108,7 +154,10 @@ export const CardSyntaxExtension = Extension.create<CardSyntaxOptions>({
         },
         props: {
           decorations(state) {
-            return enabled() ? cardSyntaxPluginKey.getState(state) : DecorationSet.empty
+            if (!enabled()) return DecorationSet.empty
+            const set = cardSyntaxPluginKey.getState(state) as DecorationSet
+            const button = isEditable() ? previewButton(state) : null
+            return button ? set.add(state.doc, [button]) : set
           },
           handleTextInput(view, from, to, text) {
             if (!enabled() || text !== '{' || from === to) return false
