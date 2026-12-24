@@ -10,6 +10,11 @@ import {
   AlignStartHorizontal,
   AlignVerticalJustifyCenter,
   ArrowDown,
+  ArrowDownAZ,
+  ArrowDownZA,
+  ArrowLeft,
+  ArrowLeftRight,
+  ArrowRight,
   ArrowUp,
   ChartColumn,
   Check,
@@ -22,7 +27,9 @@ import {
   Plus,
   Rows,
   Sparkles,
+  SlidersHorizontal,
   Split,
+  SquareSplitHorizontal,
   Trash2,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -43,9 +50,21 @@ import {
 import { requestAskAi } from '../ai/askAiBridge'
 import { chartFromTable } from '../chart/ChartNode'
 import type { TableStyleVariant } from './TablePresets'
+import { runTableAction, type TableAction } from './tableTools'
 import { HIGHLIGHT_COLORS } from './tokens'
 
-type TableMenu = null | 'style' | 'bg' | 'export'
+type TableMenu = null | 'style' | 'bg' | 'export' | 'arrange'
+
+const ARRANGE = [
+  { action: 'sortAsc', Icon: ArrowDownAZ, flip: false },
+  { action: 'sortDesc', Icon: ArrowDownZA, flip: false },
+  { action: 'moveColBack', Icon: ArrowLeft, flip: true },
+  { action: 'moveColOn', Icon: ArrowRight, flip: true },
+  { action: 'swap', Icon: ArrowLeftRight, flip: false },
+  { action: 'splitColumn', Icon: SquareSplitHorizontal, flip: false },
+  { action: 'deleteRow', Icon: Trash2, flip: false },
+  { action: 'deleteCol', Icon: Trash2, flip: false },
+] as const
 
 /** Calm floating toolbar shown only while the caret is inside a table. */
 export function TableToolbar({ editor }: { editor: Editor }) {
@@ -113,6 +132,13 @@ export function TableToolbar({ editor }: { editor: Editor }) {
     a.remove()
     URL.revokeObjectURL(url)
     setMenu(null)
+  }
+
+  const arrange = (action: TableAction | 'deleteRow' | 'deleteCol') => {
+    setMenu(null)
+    if (action === 'deleteRow') editor.chain().focus().deleteRow().run()
+    else if (action === 'deleteCol') editor.chain().focus().deleteColumn().run()
+    else if (!runTableAction(editor, action)) toast(t(action === 'splitColumn' ? 'pages.table.noSeparator' : 'pages.table.cannot'), 'info')
   }
 
   const btn = (active = false) =>
@@ -296,6 +322,42 @@ export function TableToolbar({ editor }: { editor: Editor }) {
       >
         <Split size={14} aria-hidden />
       </button>
+
+      {/* Rows and columns as a whole */}
+      <div className="relative">
+        <button
+          type="button"
+          className={btn(menu === 'arrange')}
+          title={t('pages.table.arrange')}
+          aria-label={t('pages.table.arrange')}
+          aria-haspopup="menu"
+          aria-expanded={menu === 'arrange'}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setMenu((m) => (m === 'arrange' ? null : 'arrange'))}
+        >
+          <SlidersHorizontal size={14} aria-hidden />
+        </button>
+        {menu === 'arrange' && (
+          <div role="menu" className="absolute end-0 top-9 z-[var(--z-popover,40)] w-56 rounded-neo border-2 border-line bg-surface-overlay p-1 neo-shadow">
+            {ARRANGE.map(({ action, Icon, flip }) => (
+              <button
+                key={action}
+                type="button"
+                role="menuitem"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => arrange(action)}
+                className={cn(
+                  'flex min-h-8 w-full cursor-pointer items-center gap-2 rounded px-2 text-start text-xs font-semibold hover:bg-paper-sunken pointer-coarse:min-h-11',
+                  action.startsWith('delete') && 'text-danger',
+                )}
+              >
+                <Icon size={13} aria-hidden className={flip ? 'rtl:-scale-x-100' : undefined} />
+                <span>{t(`pages.table.${action}`)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       <span aria-hidden className="mx-0.5 h-4 w-px bg-line-subtle" />
 
