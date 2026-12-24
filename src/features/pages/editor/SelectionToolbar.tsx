@@ -23,6 +23,7 @@ import {
   RectangleHorizontal,
   RemoveFormatting,
   Sigma,
+  Table2,
   Sparkles,
   Strikethrough,
   Subscript,
@@ -35,6 +36,7 @@ import type { ParseKeys } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { PAGE_AI_ACTIONS, type PageAiAction } from '@/ai/schemas/pageAi'
 import { useAiKey } from '@/features/settings/aiKeyStore'
+import { toast } from '@/components/ui/toast'
 import { cn } from '@/lib/cn'
 import type { PageJsonContent } from '@/lib/database.types'
 import { getAnnotationBridge } from '../annotations/AnnotationOverlay'
@@ -77,6 +79,7 @@ import {
   getFormattedShortcut,
   type ShortcutOverrides,
 } from '../shortcuts/registry'
+import { linesToTable } from './tableTools'
 import { validateSafeUrl } from './url'
 
 type OpenPopover = null | 'turn' | 'color' | 'highlight' | 'size' | 'align' | 'link' | 'more' | 'ai'
@@ -1067,6 +1070,19 @@ export function SelectionToolbar({
             >
               <RectangleHorizontal size={13} aria-hidden />
               <span className="truncate">{t('pages.cards.gap')}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                if (!linesToTable(editor)) toast(t('pages.table.noLines'), 'info')
+                setPopover(null)
+              }}
+              className="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-semibold hover:bg-paper-sunken"
+            >
+              <Table2 size={13} aria-hidden />
+              <span className="truncate">{t('pages.table.fromLines')}</span>
             </button>
             <button
               type="button"

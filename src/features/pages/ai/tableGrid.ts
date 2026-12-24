@@ -179,7 +179,7 @@ export function sortRows(g: Grid, col: number, descending: boolean): Grid | null
 }
 
 /** Cuts inline content at the first separator, keeping bold, colours and equations. */
-function cut(nodes: readonly PageJsonContent[], sep: string): [PageJsonContent[], PageJsonContent[]] | null {
+export function cutInline(nodes: readonly PageJsonContent[], sep: string): [PageJsonContent[], PageJsonContent[]] | null {
   const para = nodes.length === 1 ? nodes[0] : null
   if (para?.type !== 'paragraph') return null
   const inline = para.content ?? []
@@ -199,12 +199,12 @@ function cut(nodes: readonly PageJsonContent[], sep: string): [PageJsonContent[]
 export function splitColumn(g: Grid, col: number, sep: string): Grid | null {
   if (!sep || !whole(col, g.cols - 1)) return null
   const own = g.cells.filter((x) => x.c === col)
-  if (own.some((x) => x.cs > 1) || !own.some((x) => cut(x.content, sep))) return null
+  if (own.some((x) => x.cs > 1) || !own.some((x) => cutInline(x.content, sep))) return null
   const next = insertLine(g, 'col', col + 1, [])
   if (!next) return null
   for (const x of next.cells) {
     if (x.c !== col || x.cs > 1) continue
-    const halves = cut(x.content, sep)
+    const halves = cutInline(x.content, sep)
     const right = next.cells.find((y) => y.r === x.r && y.c === col + 1)
     if (!halves || !right) continue
     x.content = halves[0]

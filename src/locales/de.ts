@@ -3110,6 +3110,21 @@ export const de: Messages = {
       },
     },
     table: {
+      arrange: 'Sortieren und anordnen',
+      sortAsc: 'Nach dieser Spalte sortieren, A bis Z',
+      sortDesc: 'Nach dieser Spalte sortieren, Z bis A',
+      moveColBack: 'Spalte nach vorn schieben',
+      moveColOn: 'Spalte nach hinten schieben',
+      swap: 'Zeilen und Spalten tauschen',
+      splitColumn: 'Diese Spalte in zwei teilen',
+      deleteRow: 'Zeile löschen',
+      deleteCol: 'Spalte löschen',
+      cannot: 'Diese Tabelle lässt sich so nicht ändern. Teile zuerst ihre verbundenen Zellen.',
+      noSeparator:
+        'In dieser Spalte trennt nichts den Text in zwei Teile, etwa ein Doppelpunkt oder Komma.',
+      fromLines: 'Zeilen in eine Tabelle umwandeln',
+      noLines:
+        'Diese Zeilen haben kein gemeinsames Trennzeichen, etwa einen Doppelpunkt oder ein Komma.',
       pickerTitle: 'Tabelle einfügen',
       gridHint: 'Größe mit Maus wählen',
       presetsLabel: 'Lernvorlagen',
