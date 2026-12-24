@@ -1,4 +1,4 @@
-import { AiError, isAbortError, registerSecret } from '../errors'
+import { AiError, isAbortError, isDailyLimit, registerSecret } from '../errors'
 import { rankGeminiModels } from './gemini'
 import type {
   GenerateRequest,
@@ -62,7 +62,11 @@ async function toAiError(res: Response): Promise<AiError> {
     (Number(res.headers.get('retry-after')) * 1000 || undefined)
 
   if (status === 429 || apiStatus === 'RESOURCE_EXHAUSTED')
-    return new AiError('rate_limited', message, { status, retryAfterMs })
+    return new AiError('rate_limited', message, {
+      status,
+      retryAfterMs,
+      final: isDailyLimit(`${message} ${JSON.stringify(body.error?.details ?? [])}`),
+    })
   if (
     status === 401 ||
     status === 403 ||
