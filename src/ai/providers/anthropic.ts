@@ -46,6 +46,21 @@ function headers(apiKey: string): HeadersInit {
   }
 }
 
+/** Images first, each after its name: Claude reads them best before the question. */
+function userContent(req: GenerateRequest) {
+  if (!req.images?.length) return req.prompt
+  return [
+    ...req.images.flatMap((image) => [
+      { type: 'text', text: `${image.label}:` },
+      {
+        type: 'image',
+        source: { type: 'base64', media_type: image.mediaType, data: image.base64 },
+      },
+    ]),
+    { type: 'text', text: req.prompt },
+  ]
+}
+
 async function toAiError(res: Response): Promise<AiError> {
   let body: AnthropicErrorBody = {}
   try {
@@ -71,6 +86,8 @@ async function toAiError(res: Response): Promise<AiError> {
     return new AiError('overloaded', message, { status, retryAfterMs })
   if (status === 413 || type === 'request_too_large')
     return new AiError('too_long', message, { status })
+  if (/image/i.test(message) && /not support|unsupported|does not accept|cannot/i.test(message))
+    return new AiError('no_images', message, { status })
   return new AiError('bad_request', message, { status })
 }
 
@@ -87,6 +104,8 @@ export class AnthropicAdapter implements ProviderAdapter {
   readonly provider = 'anthropic' as const
   /** Models that refuse `temperature` (remembered after the first refusal). */
   private static noTemperature = new Set<string>()
+  /** The longest reply a model allows, learned from its refusal. */
+  private static maxTokens = new Map<string, number>()
 
   constructor(
     private readonly apiKey: string,
@@ -99,9 +118,12 @@ export class AnthropicAdapter implements ProviderAdapter {
   private body(req: GenerateRequest, withTemperature: boolean): string {
     return JSON.stringify({
       model: this.model,
-      max_tokens: req.maxOutputTokens ?? DEFAULT_MAX_TOKENS,
+      max_tokens: Math.min(
+        req.maxOutputTokens ?? DEFAULT_MAX_TOKENS,
+        AnthropicAdapter.maxTokens.get(this.model) ?? Infinity,
+      ),
       system: req.system,
-      messages: [{ role: 'user', content: req.prompt }],
+      messages: [{ role: 'user', content: userContent(req) }],
       tools: [
         {
           name: TOOL_NAME,
@@ -124,13 +146,15 @@ export class AnthropicAdapter implements ProviderAdapter {
   }
 
   async generate(req: GenerateRequest): Promise<GenerateResult> {
-    const useTemp = !AnthropicAdapter.noTemperature.has(this.model)
-    let res = await this.post(req, useTemp)
-    if (!res.ok && res.status === 400 && useTemp) {
+    let res = await this.post(req, !AnthropicAdapter.noTemperature.has(this.model))
+    for (let attempt = 0; attempt < 2 && res.status === 400; attempt++) {
       const err = await toAiError(res.clone())
-      if (!/temperature/i.test(err.message)) throw err
-      AnthropicAdapter.noTemperature.add(this.model)
-      res = await this.post(req, false)
+      const allowed = /max_tokens: \d+ > (\d+)/.exec(err.message)?.[1]
+      if (allowed) AnthropicAdapter.maxTokens.set(this.model, Number(allowed))
+      else if (/temperature/i.test(err.message) && !AnthropicAdapter.noTemperature.has(this.model))
+        AnthropicAdapter.noTemperature.add(this.model)
+      else throw err
+      res = await this.post(req, !AnthropicAdapter.noTemperature.has(this.model))
     }
     if (!res.ok) throw await toAiError(res)
 

@@ -28,6 +28,12 @@ export const SERVER_GEMINI_MODELS: readonly ServerGeminiModel[] = [
 const ALLOWED_MODELS = new Set(SERVER_GEMINI_MODELS.map((m) => m.id))
 const MAX_PROMPT_CHARS = 2_000_000
 const MAX_OUTPUT_TOKENS = 65_536
+const MAX_IMAGES = 8
+/** Base64 characters of one image, about 4 MB as a file. */
+const MAX_IMAGE_CHARS = 5_600_000
+const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+/** Room for eight page images; `server.ts` allows this much for the generate route only. */
+export const GENERATE_BODY_LIMIT = '24mb'
 
 export type GeminiErrorKind =
   | 'no_key'
@@ -43,12 +49,16 @@ export type GeminiErrorKind =
   | 'bad_request'
   | 'unknown'
 
+export type GeminiInputPart =
+  | { type: 'text'; text: string }
+  | { type: 'image'; mime_type: string; data: string }
+
 export interface GeminiClient {
   interactions: {
     create(
       params: {
         model: string
-        input: string
+        input: string | GeminiInputPart[]
         system_instruction: string
         store: false
         response_format: {
@@ -102,8 +112,24 @@ interface ParsedGenerateBody {
   model: string
   system: string
   prompt: string
+  images?: Array<{ mediaType: string; base64: string; label: string }>
   jsonSchema: Record<string, unknown>
   maxOutputTokens?: number
+}
+
+function parseImages(raw: unknown): ParsedGenerateBody['images'] | null {
+  if (raw === undefined) return undefined
+  if (!Array.isArray(raw) || raw.length > MAX_IMAGES) return null
+  const out: NonNullable<ParsedGenerateBody['images']> = []
+  for (const image of raw) {
+    if (!isPlainObject(image)) return null
+    const { mediaType, base64, label } = image
+    if (typeof mediaType !== 'string' || !IMAGE_TYPES.has(mediaType)) return null
+    if (typeof base64 !== 'string' || !base64 || base64.length > MAX_IMAGE_CHARS) return null
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return null
+    out.push({ mediaType, base64, label: typeof label === 'string' ? label.slice(0, 120) : '' })
+  }
+  return out
 }
 
 export function parseGenerateBody(
@@ -127,6 +153,8 @@ export function parseGenerateBody(
   if (!isPlainObject(body.jsonSchema)) {
     return { ok: false, message: 'jsonSchema must be an object.' }
   }
+  const images = parseImages(body.images)
+  if (images === null) return { ok: false, message: 'images must be up to 8 JPEG, PNG or WebP files.' }
   let maxOutputTokens: number | undefined
   if (body.maxOutputTokens !== undefined) {
     if (
@@ -145,6 +173,7 @@ export function parseGenerateBody(
       model,
       system: body.system,
       prompt: body.prompt,
+      images,
       jsonSchema: body.jsonSchema,
       maxOutputTokens,
     },
@@ -259,11 +288,19 @@ export function createGeminiHandlers(deps: GeminiHandlersDeps = {}) {
 
     try {
       const client = createClient(apiKey)
-      const { model, system, prompt, jsonSchema, maxOutputTokens } = parsed.data
+      const { model, system, prompt, images, jsonSchema, maxOutputTokens } = parsed.data
       const interaction = await client.interactions.create(
         {
           model,
-          input: prompt,
+          input: images?.length
+            ? [
+                ...images.flatMap((image): GeminiInputPart[] => [
+                  { type: 'text', text: `${image.label}:` },
+                  { type: 'image', mime_type: image.mediaType, data: image.base64 },
+                ]),
+                { type: 'text', text: prompt },
+              ]
+            : prompt,
           system_instruction: system,
           store: false,
           response_format: {

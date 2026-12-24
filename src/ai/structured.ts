@@ -1,11 +1,12 @@
 import type { z } from 'zod'
 import { AiError } from './errors'
-import type { GenerateRequest, ProviderAdapter } from './types'
+import type { GenerateRequest, PromptImage, ProviderAdapter } from './types'
 
 export interface StructuredOptions<T> {
   adapter: ProviderAdapter
   system: string
   prompt: string
+  images?: readonly PromptImage[]
   /** Full schema including cross-field checks (superRefine). */
   schema: z.ZodType<T>
   /** JSON Schema sent to the provider (from the base schema). */
@@ -122,6 +123,7 @@ export async function generateStructured<T>(
   const base: GenerateRequest = {
     system: opts.system,
     prompt: opts.prompt,
+    ...(opts.images?.length ? { images: opts.images } : {}),
     jsonSchema: opts.jsonSchema,
     maxOutputTokens: opts.maxOutputTokens,
     signal: opts.signal,

@@ -11,6 +11,8 @@ export type AiErrorKind =
   | 'truncated'
   | 'invalid_output'
   | 'too_long'
+  /** The model or endpoint cannot read images. */
+  | 'no_images'
   | 'network'
   /** A custom endpoint that can't be reached from the browser (CORS, wrong URL, server down). */
   | 'unreachable'

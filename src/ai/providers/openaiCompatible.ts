@@ -24,7 +24,8 @@ export type JsonMode = 'json_schema' | 'json_object' | 'none'
 interface Capabilities {
   mode: JsonMode
   temperature: boolean
-  maxTokensField: 'max_tokens' | 'max_completion_tokens'
+  /** null: the endpoint takes no such limit, or a smaller one than we ask for. */
+  maxTokensField: 'max_tokens' | 'max_completion_tokens' | null
 }
 
 interface OpenAiErrorBody {
@@ -60,6 +61,17 @@ export function normalizeBaseUrl(raw: string): string | null {
 function errorMessage(body: OpenAiErrorBody, status: number): string {
   if (typeof body.error === 'string') return body.error
   return body.error?.message ?? body.message ?? `HTTP ${status}`
+}
+
+function userContent(req: GenerateRequest) {
+  if (!req.images?.length) return req.prompt
+  return [
+    ...req.images.flatMap((image) => [
+      { type: 'text', text: `${image.label}:` },
+      { type: 'image_url', image_url: { url: `data:${image.mediaType};base64,${image.base64}` } },
+    ]),
+    { type: 'text', text: req.prompt },
+  ]
 }
 
 async function toAiError(res: Response): Promise<AiError> {
@@ -108,6 +120,7 @@ export function downgrade(caps: Capabilities, message: string): Capabilities | n
     /max_completion_tokens/.test(m)
   )
     return { ...caps, maxTokensField: 'max_completion_tokens' }
+  if (caps.maxTokensField && /max_(completion_)?tokens/.test(m)) return { ...caps, maxTokensField: null }
   if (/response_format|json_schema|json_object|structured|schema/.test(m)) {
     if (caps.mode === 'json_schema') return { ...caps, mode: 'json_object' }
     if (caps.mode === 'json_object') return { ...caps, mode: 'none' }
@@ -146,7 +159,7 @@ export class OpenAiCompatibleAdapter implements ProviderAdapter {
       model: this.model,
       messages: [
         { role: 'system', content: system },
-        { role: 'user', content: req.prompt },
+        { role: 'user', content: userContent(req) },
       ],
       ...(caps.mode === 'json_schema'
         ? {
@@ -159,7 +172,7 @@ export class OpenAiCompatibleAdapter implements ProviderAdapter {
           ? { response_format: { type: 'json_object' } }
           : {}),
       ...(caps.temperature ? { temperature: 0.2 } : {}),
-      ...(req.maxOutputTokens ? { [caps.maxTokensField]: req.maxOutputTokens } : {}),
+      ...(req.maxOutputTokens && caps.maxTokensField ? { [caps.maxTokensField]: req.maxOutputTokens } : {}),
     })
   }
 
@@ -179,6 +192,9 @@ export class OpenAiCompatibleAdapter implements ProviderAdapter {
       })
       if (res.ok || (res.status !== 400 && res.status !== 422)) break
       const err = await toAiError(res.clone())
+      // Many small and local models read text only, and say so in different words.
+      if (req.images?.length && /image|vision|multimodal|content.*(string|array)/i.test(err.message))
+        throw new AiError('no_images', err.message, { status: err.status })
       const next = downgrade(caps, err.message)
       if (!next) throw err
       caps = next

@@ -420,6 +420,7 @@ export const en = {
       truncated: 'The AI reply was too long and got cut off. Try a shorter section.',
       invalid_output:
         'The AI reply did not match the expected format, even after one repair attempt.',
+      no_images: 'This model cannot read images. Choose another model, or continue with the text only.',
       too_long: 'This text is too long for one request with this model.',
       network: 'Cannot reach the AI service. Check your connection.',
       unreachable: 'This AI endpoint could not be reached from the browser.',
