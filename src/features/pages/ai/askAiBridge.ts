@@ -1,6 +1,7 @@
 /** Lets a table, chart or picture ask for the "Ask AI" dialog without knowing who shows it. */
 export interface AskAiTarget {
-  kind: 'table' | 'chart' | 'image'
+  /** `block`: whatever holds this id; a cell or paragraph finds the table around it. */
+  kind: 'table' | 'chart' | 'image' | 'block'
   uid: string
   /** Fills in the request, e.g. "Estimate the values from the picture". */
   request?: string
