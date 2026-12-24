@@ -9,6 +9,8 @@ export interface PageMedia {
   pageId: string
   doc: Y.Doc | null
   imgx?: unknown
+  /** A draft that is not a page yet: pictures stay on this device. */
+  local?: boolean
 }
 
 export const PageMediaContext = createContext<PageMedia | null>(null)
