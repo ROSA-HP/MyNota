@@ -61,7 +61,9 @@ function Nota({ userId, first }: { userId: string; first: Phase }) {
   const openMap = mapOf(pathname)
   const { size, play, sleep, focus, kept } = useBuddy()
   const xp = useLevel((s) => s.xp)
-  const [phase, setPhase] = useState(first)
+  // Later ages come through the stage, which plays the change.
+  const [start] = useState(first)
+  const [phase, setPhase] = useState(start)
   const [say, setSay] = useState<Say | null>(null)
   const [byKey, setByKey] = useState(false)
 
@@ -137,7 +139,7 @@ function Nota({ userId, first }: { userId: string; first: Phase }) {
     if (!clip.current || !svg.current || !scale.current) return
     const s = new Stage({
       parts: { clip: clip.current, svg: svg.current, scale: scale.current },
-      phase: first,
+      phase: start,
       onPhase: setPhase,
       onMove: (b) => {
         box.current = b
@@ -161,7 +163,7 @@ function Nota({ userId, first }: { userId: string; first: Phase }) {
       s.destroy()
       stage.current = null
     }
-  }, [first, layout, speak])
+  }, [start, layout, speak])
 
   // Size, habits, place ------------------------------------------------------------------------
   const running = focus?.part === 'focus' && focus.endsAt !== null
@@ -226,7 +228,9 @@ function Nota({ userId, first }: { userId: string; first: Phase }) {
           playTune('right')
         }
       } else if (s.history.length < p.history.length) inARow = 0
-      if (asking(s) !== asking(p)) stage.current?.wait(asking(s))
+      // An answer ends the waiting; the next card begins it again after the reaction.
+      if (asking(s) !== asking(p) || (asking(s) && s.history !== p.history))
+        stage.current?.wait(asking(s))
     })
     const s = stage.current
     return () => {

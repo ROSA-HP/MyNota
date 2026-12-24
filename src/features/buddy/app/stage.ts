@@ -252,14 +252,16 @@ export class Stage {
     if (!spot.peek && spot.perch === null) {
       this.ground = spot.y
       this.actor.enterFrom(this.world(right ? scene.w + 70 : -70), this.world(spot.x))
+      this.resume()
       this.start()
       return
     }
     this.ground = spot.peek ? scene.h + this.size : scene.h - 6
     const from = spot.peek ? spot.x - 1 : right ? scene.w + 70 : -70
     this.actor.placeAt(this.world(from), right ? -1 : 1)
-    this.start()
     this.go(spot, scene)
+    if (!spot.peek) this.resume()
+    this.start()
   }
 
   private go(spot: Spot, scene: Scene) {
@@ -298,9 +300,13 @@ export class Stage {
       this.actor.wait(false)
       this.actor.read(false)
     } else {
-      if (this.lasting.wait) this.actor.wait(true)
-      if (this.lasting.read) this.actor.read(true)
+      this.resume()
     }
+  }
+  /** Takes up again what lasts: a card on the table, or its own book. */
+  private resume() {
+    if (this.lasting.wait) this.actor.wait(true)
+    if (this.lasting.read) this.actor.read(true)
   }
   private put(spot: Spot) {
     this.s = this.scaleFor(spot.peek)
@@ -536,8 +542,7 @@ export class Stage {
       this.ground = ground
       this.actor.release(floor)
       this.place()
-      if (this.lasting.wait) this.actor.wait(true)
-      else if (this.lasting.read) this.actor.read(true)
+      this.resume()
       return
     }
     if (cancelled) return
