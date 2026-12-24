@@ -1,0 +1,15 @@
+{
+  "id": "merged-cells",
+  "language": "en",
+  "html": "<h2>States of matter</h2><table><tr><th rowspan=\"2\">State</th><th colspan=\"2\">Has a fixed</th></tr><tr><th>shape</th><th>volume</th></tr><tr><td>Solid</td><td>yes</td><td>yes</td></tr><tr><td>Liquid</td><td>no</td><td>yes</td></tr><tr><td>Gas</td><td colspan=\"2\">no</td></tr></table><p>Heating turns a solid into a liquid.</p>",
+  "expect": {
+    "types": [
+      "table"
+    ],
+    "merged": 3,
+    "cards": [
+      0,
+      6
+    ]
+  }
+}

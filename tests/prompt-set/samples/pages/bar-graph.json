@@ -1,0 +1,22 @@
+{
+  "id": "bar-graph",
+  "language": "en",
+  "images": [
+    {
+      "file": "rainfall.jpg",
+      "width": 900,
+      "height": 900
+    }
+  ],
+  "truth": "Rainfall in Aswan and Bergen\nJan Apr Jul Oct 190 110 140 200\nFig. 1: Rainfall in Bergen in mm\nBergen is wet all year. Aswan has almost no rain.",
+  "expect": {
+    "types": [
+      "chart"
+    ],
+    "figures": 1,
+    "cards": [
+      0,
+      4
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "biology-diagram",
+  "language": "en",
+  "images": [
+    {
+      "file": "plant-cell.jpg",
+      "width": 900,
+      "height": 900
+    }
+  ],
+  "truth": "The plant cell\nA plant cell has a stiff wall and a large vacuole.\nNucleus Vacuole Cell wall\nFig. 2: A plant cell\nThe nucleus controls the cell. The vacuole stores water.",
+  "expect": {
+    "types": [
+      "image"
+    ],
+    "figures": 1,
+    "printedLabels": 3,
+    "cards": [
+      1,
+      6
+    ]
+  }
+}
