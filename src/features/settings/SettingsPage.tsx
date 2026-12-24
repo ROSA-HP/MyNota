@@ -1,7 +1,8 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { ParseKeys } from 'i18next'
 import { LogOut } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useLocation } from 'react-router'
 import { Alert, Button, Panel, SelectField, TextField, toast } from '@/components/ui'
 import { useAuth } from '@/features/auth/authStore'
 import {
@@ -21,6 +22,7 @@ import { z } from 'zod'
 import { usePreferences } from './preferencesStore'
 import { AiProvidersSection } from './AiProvidersSection'
 import { DataSection } from './DataSection'
+import { NotaSection } from './NotaSection'
 import { SecuritySection } from './SecuritySection'
 import { ShortcutsSettingsSection } from './ShortcutsSettingsSection'
 import { StudySection } from './StudySection'
@@ -41,7 +43,7 @@ function Section({
   children: ReactNode
 }) {
   return (
-    <Panel id={id} className="mynota-scroll-in scroll-mt-6 p-5 sm:p-6">
+    <Panel id={id} className="mynota-scroll-in scroll-mt-22 p-5 sm:p-6">
       <h2 className="flex items-center gap-2.5 text-lg font-bold">
         <span aria-hidden className={cn('h-5 w-2 rounded-full border-2 border-line', tone)} />
         {title}
@@ -140,6 +142,11 @@ function ProfileForm() {
 }
 
 export function SettingsPage() {
+  const { hash } = useLocation()
+  // Links such as /settings#nota go to their section.
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
+  }, [hash])
   const { t } = useTranslation()
   const session = useAuth((s) => s.session)
   const signOut = useAuth((s) => s.signOut)
@@ -180,6 +187,15 @@ export function SettingsPage() {
         tone="bg-ch-pink"
       >
         <StudySection />
+      </Section>
+
+      <Section
+        id="nota"
+        title={t('buddy.prefs.title')}
+        hint={t('buddy.prefs.hint')}
+        tone="bg-ch-mint"
+      >
+        <NotaSection />
       </Section>
 
       <Section
