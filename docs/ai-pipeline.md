@@ -452,15 +452,22 @@ Code: `src/features/pages/build/`, prompts `src/ai/prompts/pageTranscribe.v1.ts`
 **The model points, the code copies.** The source becomes numbered *segments*. The model returns a plan that names segment numbers and exact pieces of them; code builds the page from the segments.
 
 ```
-source → extract → transcribe (scans and photos) → organise → verify → assemble → preview → page
+source → extract → read scans on the device → find pictures on the device
+       → transcribe (only what the device cannot read) → organise → verify → assemble → preview → page
 ```
 
 1. **Extract** (`segments.ts`, `pdfLayout.ts`, `readSource.ts`), on the device: pasted text line by line with its nesting; pasted HTML with headings, lists, colors and tables; PDF text with position, size and bold, in columns, with hyphenated words joined. Pages are also drawn as pictures, 1,568 px on the longer side.
-2. **Transcribe** (`transcribe.ts`), two pages per request: pictures become segments, tables and figure boxes. Tesseract reads the same page on the device; lines where the two disagree on a number, formula or word are marked for checking.
-3. **Organise** (`organise.ts`): at most 110 segments per request, cut at headings, with the headings so far. A reply that was cut off is asked again in halves. A model that cannot see gets the text only, and the preview says so.
-4. **Verify** (`verify.ts`): unknown numbers and pieces are dropped, skipped lines are put back where they belong and reported, nothing may be used twice. Only page numbers, running heads and decoration may be left out, and they are listed.
-5. **Assemble** (`assemble.ts`): blocks, `>>` markers and gaps, questions numbered Ex1, Ex2, answers in closed toggles, equations checked with KaTeX, figures cut from the page picture, charts only from printed numbers.
-6. **Preview**: `compareWithSource` compares every word again, also after edits.
+2. **Read on the device** (`deviceRead.ts`): Tesseract reads every scan and photo with its layout (headings, bullets, columns, Arabic lines). `readsWell` decides whether that is good enough.
+3. **Find pictures on the device** (`figureDetect.ts`): what is drawn and is not text is a picture; short words at it are its labels. On scans each picture gets a second look for single words, because a pointer line that touches a label hides it from the first.
+4. **Transcribe** (`transcribe.ts`) only the pages that the device could not read, such as handwriting. Lines where the two readings disagree on a number, formula or word are marked for checking.
+5. **Organise** (`organise.ts`): only numbered text is sent, no page pictures. Long sources are cut at headings (`MAX_SEGMENTS`), with the headings so far. A reply that was cut off is asked again in halves.
+6. **Verify** (`verify.ts`): unknown numbers and pieces are dropped, skipped lines are put back where they belong and reported, nothing may be used twice. Only page numbers, running heads and decoration may be left out, and they are listed.
+7. **Assemble** (`assemble.ts`): blocks, `>>` markers and gaps, questions numbered Ex1, Ex2, answers in closed toggles, equations checked with KaTeX, figures cut from the page picture, charts only from printed numbers.
+8. **Preview**: `compareWithSource` compares every word again, also after edits.
+
+**Modes** (`BuildSettings.mode`): `organise` uses the model for the arrangement; `extract` keeps text and pictures without any AI (`localPlan.ts`); `pictures` keeps only the pictures and their labels. The student chooses what goes on a picture: nothing, covers over the labels, or the labels as text, and can change it per picture in the preview.
+
+**Few requests** (decided 2026-12-24, for free keys): `estimateRequests` shows the count before anything is sent. `ThriftyAdapter` (`thrifty.ts`) keeps answers for the session, so a retry costs nothing twice, and moves on to the student's next free model when one has used up its day. A pause of a minute is waited for; a used-up day is not. When nothing is left, the page is laid out on the device and the preview says so.
 
 **Positions**: `coords.ts` writes the wording for `{{coords}}` per provider (pixels for Claude, 0 to 1000 for Gemini and others) and turns replies into fractions.
 
