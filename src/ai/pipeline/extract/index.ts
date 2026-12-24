@@ -10,7 +10,7 @@ export { MAX_FILE_BYTES, MAX_PAGES, MAX_PHOTO_BYTES, PHOTO_TYPES }
 
 export class ExtractError extends Error {
   constructor(
-    readonly kind: 'too_big' | 'too_many_pages' | 'bad_type' | 'unreadable' | 'encrypted' | 'empty',
+    readonly kind: 'too_big' | 'too_many_pages' | 'bad_type' | 'unreadable' | 'encrypted' | 'empty' | 'no_pictures',
     message = kind,
   ) {
     super(message)

@@ -78,6 +78,36 @@ export async function ocrImage(
   return { lines, height: image.height }
 }
 
+/** One word with its place in image pixels and the line it stands in. */
+export interface OcrWord {
+  text: string
+  /** 0 to 100. */
+  confidence: number
+  x0: number
+  x1: number
+  /** Bottom of the line's letters, from the top of the image. */
+  baseline: number
+  lineHeight: number
+}
+
+/** Reads the single words of a page image, for a page that has to keep its layout. */
+export async function ocrWords(image: HTMLCanvasElement, lang: OcrLanguage): Promise<OcrWord[]> {
+  const worker = await getWorker(lang)
+  const { data } = await worker.recognize(image, {}, { blocks: true, text: false })
+  const out: OcrWord[] = []
+  for (const block of data.blocks ?? [])
+    for (const para of block.paragraphs)
+      for (const line of para.lines) {
+        const lineHeight = line.bbox.y1 - line.bbox.y0
+        const baseline = line.bbox.y1 - lineHeight * 0.2
+        for (const w of line.words) {
+          const text = w.text.trim()
+          if (text) out.push({ text, confidence: w.confidence, x0: w.bbox.x0, x1: w.bbox.x1, baseline, lineHeight })
+        }
+      }
+  return out
+}
+
 /** Decodes a photo (honouring its orientation) and scales it so the long side is ≤ 2400 px. */
 export async function photoToCanvas(file: Blob): Promise<HTMLCanvasElement> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
