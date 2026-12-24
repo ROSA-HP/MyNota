@@ -270,7 +270,8 @@ function blockToMarkdown(node: PageJsonContent): string {
       const text = (raw: unknown) => (typeof raw === 'string' ? raw.replace(/[[\]\n]/g, ' ').trim() : '')
       const alt = text(node.attrs?.alt) || text(node.attrs?.caption)
       const caption = text(node.attrs?.caption)
-      return `![${alt || 'image'}](image)${caption ? `\n\n*${caption}*` : ''}`
+      const labels = text(node.attrs?.labelText)
+      return [`![${alt || 'image'}](image)`, caption && `*${caption}*`, labels].filter(Boolean).join('\n\n')
     }
 
     case 'drawing': {

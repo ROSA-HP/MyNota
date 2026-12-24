@@ -4,6 +4,8 @@ import { download, fileName } from '@/features/export/download'
 import type { PageBoardJson, PageJsonContent, PageRow } from '@/lib/database.types'
 import i18n from '@/lib/i18n'
 import { getAnnMap } from '../annotations/annDoc'
+import { extrasFromJson } from '../media/imgxDoc'
+import { altFromLabels } from '../media/mediaTypes'
 import { appendCardsAsSections } from '../board/boardConvert'
 import { boardJsonItems, buildBoardJson } from '../board/boardSnapshot'
 import { readDrawingStrokes, readSketchStrokes } from '../ink/inkDoc'
@@ -84,11 +86,21 @@ export function pageExportDoc(
   const main = active?.content ?? page.content_json
   const board = active?.yDoc ? buildBoardJson(active.yDoc) : (page.board_json ?? null)
   const items = boardJsonItems(board)
-  if (!items.length) return { doc: main, board }
-  return {
-    doc: appendCardsAsSections(main, items, { untitled: i18n.t('pages.board.emptyCard') }),
-    board,
+  const doc = items.length ? appendCardsAsSections(main, items, { untitled: i18n.t('pages.board.emptyCard') }) : main
+  return { doc: withLabelTexts(doc, board?.imgx), board }
+}
+
+/** What is written on a picture as text, for exports that cannot carry the picture itself. */
+export function withLabelTexts(doc: PageJsonContent | null, imgx: unknown): PageJsonContent | null {
+  if (!doc || !imgx) return doc
+  const visit = (node: PageJsonContent): PageJsonContent => {
+    if (node.type === 'image' && typeof node.attrs?.uid === 'string') {
+      const labelText = altFromLabels(extrasFromJson(imgx, node.attrs.uid).labels, i18n.t('pages.img.altLabels'))
+      return labelText ? { ...node, attrs: { ...node.attrs, labelText } } : node
+    }
+    return node.content ? { ...node, content: node.content.map(visit) } : node
   }
+  return visit(doc)
 }
 
 /** Computes a folder-prefixed relative `.md` path inside a ZIP archive (unique across siblings). */
