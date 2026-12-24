@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Camera, FileText, FileUp, Image as ImageIcon, RotateCw, Trash2, Type } from 'lucide-react'
+import { ArrowDown, ArrowUp, Camera, FileText, FileUp, Image as ImageIcon, Images, RotateCw, ScanText, Sparkles, Trash2, Type } from 'lucide-react'
+import { Link } from 'react-router'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { useTranslation } from 'react-i18next'
 import { Alert, Button, IconButton, SelectField, Spinner, TextField } from '@/components/ui'
@@ -15,7 +16,7 @@ import { deleteDraft, listDrafts, type BuildTarget, type DraftSummary } from './
 import { estimateRequests } from './pipeline'
 import { MAX_BUILD_PAGES, MAX_BUILD_PHOTOS, openBuildPdf, parsePageRange } from './readSource'
 import { hasStructure, segmentsFromHtml, segmentsFromText } from './segments'
-import type { BuildSettings } from './types'
+import { BUILD_MODES, PICTURE_MARKS, SCAN_READERS, type BuildSettings, type PictureMarks, type ScanReader } from './types'
 
 export interface PhotoItem {
   id: string
@@ -44,6 +45,9 @@ export const segmentsOfSetup = (s: Pick<SetupState, 'text' | 'html'>) =>
   s.html ? segmentsFromHtml(s.html) : segmentsFromText(s.text)
 
 const SETTINGS = ['cards', 'keywordGaps', 'takeaways', 'keepNumbers', 'figures'] as const
+/** What is left to choose when no AI arranges the page. */
+const WITHOUT_AI: readonly string[] = ['cards', 'figures']
+const MODE_ICON = { organise: Sparkles, extract: ScanText, pictures: Images } as const
 
 export function BuildSetup({
   state,
@@ -126,8 +130,11 @@ export function BuildSetup({
   const segments = useMemo(() => segmentsOfSetup({ text: state.text, html: state.html }), [state.text, state.html])
   const tooMany = (range?.length ?? 0) > MAX_BUILD_PAGES
   const pageCount = (range?.length ?? 0) + state.photos.length
-  const ready = (segments.length > 0 || pageCount > 0) && !(state.pdf && (!range || tooMany))
-  const estimate = estimateRequests({ segments: segments.length, pages: pageCount, scans: state.photos.length })
+  const { mode } = state.settings
+  const withAi = mode === 'organise'
+  const set = (patch: Partial<BuildSettings>) => onChange({ settings: { ...state.settings, ...patch } })
+  const ready = (mode === 'pictures' ? pageCount > 0 : segments.length > 0 || pageCount > 0) && !(state.pdf && (!range || tooMany))
+  const estimate = estimateRequests({ segments: segments.length, pages: pageCount, scans: state.photos.length, settings: state.settings })
   const active = (state.provider && keys[state.provider]) || defaultKey
   const configured = PROVIDERS.filter((p) => keys[p])
   const move = (i: number, by: number) => {
@@ -321,6 +328,28 @@ export function BuildSetup({
       </section>
 
       <section className="flex min-w-0 flex-col gap-4">
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1.5 text-sm font-semibold">{t('pages.build.mode.label')}</legend>
+          {BUILD_MODES.map((m) => {
+            const Icon = MODE_ICON[m]
+            return (
+              <label
+                key={m}
+                className={cn(
+                  'flex cursor-pointer items-start gap-3 rounded-neo border-2 p-2.5 has-focus-visible:outline-3 has-focus-visible:outline-brand',
+                  mode === m ? 'border-line bg-brand-soft/50' : 'border-line-soft hover:border-line',
+                )}
+              >
+                <input type="radio" name="build-mode" className="sr-only" checked={mode === m} onChange={() => set({ mode: m })} />
+                <Icon size={19} aria-hidden className="mt-0.5 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold">{t(`pages.build.mode.${m}`)}</span>
+                  <span className="block text-xs text-ink-muted">{t(`pages.build.mode.${m}Hint`)}</span>
+                </span>
+              </label>
+            )
+          })}
+        </fieldset>
         <TextField label={t('pages.build.title')} hint={t('pages.build.titleHint')} dir="auto" maxLength={200} value={state.title} onChange={(e) => onChange({ title: e.target.value })} />
         <SelectField
           label={t('pages.build.destination')}
@@ -358,7 +387,7 @@ export function BuildSetup({
         </div>
         <fieldset className="flex flex-col gap-1">
           <legend className="mb-1 text-sm font-semibold">{t('pages.build.options')}</legend>
-          {SETTINGS.map((k) => (
+          {SETTINGS.filter((k) => withAi || (mode === 'extract' && WITHOUT_AI.includes(k))).map((k) => (
             <label key={k} className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm pointer-coarse:min-h-11">
               <input
                 type="checkbox"
@@ -369,17 +398,47 @@ export function BuildSetup({
               {t(`pages.build.setting.${k}`)}
             </label>
           ))}
+          {pageCount > 0 && (state.settings.figures || mode === 'pictures') ? (
+            <SelectField
+              label={t('pages.build.marks.label')}
+              value={state.settings.marks}
+              onChange={(e) => set({ marks: e.target.value as PictureMarks })}
+              options={PICTURE_MARKS.map((m) => ({ value: m, label: t(`pages.build.marks.${m}`) }))}
+            />
+          ) : null}
         </fieldset>
-        <ModelSelect activeKey={active} configured={configured} keys={keys} onChange={(provider) => onChange({ provider })} />
-        <Alert tone="info">
-          {t(pageCount ? 'pages.build.noticeImages' : 'pages.build.noticeText', { provider: active ? t(`settings.providers.${active.provider}.name`) : '' })}
-        </Alert>
+        {withAi ? (
+          <>
+            {pageCount > 0 ? (
+              <SelectField
+                label={t('pages.build.reader.label')}
+                value={state.settings.reader}
+                onChange={(e) => set({ reader: e.target.value as ScanReader })}
+                options={SCAN_READERS.map((r) => ({ value: r, label: t(`pages.build.reader.${r}`) }))}
+              />
+            ) : null}
+            <ModelSelect activeKey={active} configured={configured} keys={keys} onChange={(provider) => onChange({ provider })} />
+            {active?.provider === 'gemini' && !active.apiKey ? (
+              <Alert tone="warning">
+                {t('settings.geminiShared')}{' '}
+                <Link to="/settings" className="font-semibold underline underline-offset-4">
+                  {t('settings.useOwnKey')}
+                </Link>
+              </Alert>
+            ) : null}
+            <Alert tone="info">
+              {t(pageCount && state.settings.reader !== 'device' ? `pages.build.noticeImages${state.settings.reader === 'auto' ? 'Auto' : ''}` : 'pages.build.noticeText', { provider: active ? t(`settings.providers.${active.provider}.name`) : '' })}
+            </Alert>
+          </>
+        ) : (
+          <Alert tone="info">{t('pages.build.noticeDevice')}</Alert>
+        )}
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <div className="flex flex-wrap items-center gap-3">
-          <Button size="lg" disabled={!ready || reading || !active} onClick={onStart}>
+          <Button size="lg" disabled={!ready || reading || (withAi && !active)} onClick={onStart}>
             {t('pages.build.start')}
           </Button>
-          <span className="text-sm text-ink-muted">{reading ? <Spinner size={16} /> : ready ? t('pages.build.requests', { count: estimate }) : t('pages.build.addSource')}</span>
+          <span className="text-sm text-ink-muted">{reading ? <Spinner size={16} /> : ready ? withAi ? t('pages.build.requests', { count: estimate }) : t('pages.build.noRequests') : t('pages.build.addSource')}</span>
         </div>
       </section>
     </div>

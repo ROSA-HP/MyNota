@@ -67,7 +67,20 @@ export interface Source {
   figures: SourceFigure[]
 }
 
+/** `organise`: the AI arranges the page. The others work on this device alone. */
+export const BUILD_MODES = ['organise', 'extract', 'pictures'] as const
+export type BuildMode = (typeof BUILD_MODES)[number]
+/** Who reads scans: the device, the AI, or the AI only where the device cannot. */
+export const SCAN_READERS = ['auto', 'device', 'ai'] as const
+export type ScanReader = (typeof SCAN_READERS)[number]
+/** What to put on the pictures: nothing, covers over the labels, or the labels as text. */
+export const PICTURE_MARKS = ['none', 'covers', 'labels'] as const
+export type PictureMarks = (typeof PICTURE_MARKS)[number]
+
 export interface BuildSettings {
+  mode: BuildMode
+  reader: ScanReader
+  marks: PictureMarks
   cards: boolean
   keywordGaps: boolean
   takeaways: boolean
@@ -76,6 +89,9 @@ export interface BuildSettings {
 }
 
 export const DEFAULT_BUILD_SETTINGS: BuildSettings = {
+  mode: 'organise',
+  reader: 'auto',
+  marks: 'none',
   cards: true,
   keywordGaps: false,
   takeaways: false,
@@ -100,6 +116,8 @@ export type WarningCode =
   | 'missingWords'
   | 'labelPositions'
   | 'textOnly'
+  /** The free quota ran out: this part was laid out on the device. */
+  | 'quota'
 
 export interface BuildWarning {
   code: WarningCode

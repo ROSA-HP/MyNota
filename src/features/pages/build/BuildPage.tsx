@@ -6,9 +6,7 @@ import type { ParseKeys } from 'i18next'
 import type * as Y from 'yjs'
 import { AiError, isAbortError } from '@/ai/errors'
 import { ExtractError } from '@/ai/pipeline/extract'
-import { createAdapter } from '@/ai/providers'
 import { AiQueue } from '@/ai/queue'
-import { MAX_PROMPT_IMAGES } from '@/ai/types'
 import { Alert, Button, IconButton, Spinner, toast } from '@/components/ui'
 import { useAiKey } from '@/features/settings/aiKeyStore'
 import { useAppSettings } from '@/lib/appSettings'
@@ -29,20 +27,32 @@ import '../notebook/notebook.css'
 import { CreatePageError, finishDraft } from './createPage'
 import { cropFigures, deleteDraft, draftFigures, makeDraft, openDraft, saveDraft, type BuildDraft } from './draft'
 import { jsonByUid, sectionAt } from './draftBlocks'
+import { addPrintedLabels, addTestCovers } from './figureTools'
 import { organise } from './organise'
-import { buildPlan, withoutFigures, type BuildStage } from './pipeline'
-import { blobToBase64, MAX_BUILD_PAGES, parsePageRange, readPdfPages, readPhoto, type ReadPage } from './readSource'
+import { buildAdapter, buildPlan, keepMeasured, withoutFigures, type BuildStage } from './pipeline'
+import { MAX_BUILD_PAGES, parsePageRange, readPdfPages, readPhoto, type ReadPage } from './readSource'
 import { DEFAULT_BUILD_SETTINGS } from './types'
 import { verifyPlan } from './verify'
 
 type Stage = 'read' | BuildStage | 'figures'
-const STAGES: Stage[] = ['read', 'transcribe', 'organise', 'check', 'figures']
-const queue = new AiQueue({ concurrency: 1 })
+const STAGES: Stage[] = ['read', 'ocr', 'transcribe', 'pictures', 'organise', 'check', 'figures']
+const queue = new AiQueue({ concurrency: 1, maxRetries: 2 })
 
 /** Questions on a page are numbered on: "Ex4" follows "Ex3". */
 export function countQuestions(node: PageJsonContent | null | undefined): number {
   if (!node) return 0
   return (typeof node.attrs?.srcLabel === 'string' ? 1 : 0) + (node.content ?? []).reduce((n, c) => n + countQuestions(c), 0)
+}
+
+/** "Continues in 24 s": a pause that the free limits ask for must not look like a hang. */
+function Waiting({ until }: { until: number }) {
+  const { t } = useTranslation()
+  const [left, setLeft] = useState(() => Math.max(0, Math.ceil((until - Date.now()) / 1000)))
+  useEffect(() => {
+    const timer = setInterval(() => setLeft(Math.max(0, Math.ceil((until - Date.now()) / 1000))), 500)
+    return () => clearInterval(timer)
+  }, [until])
+  return left > 0 ? <p className="max-w-sm text-center text-sm text-ink-muted">{t('pages.build.waiting', { s: left })}</p> : null
 }
 
 export function BuildPage({
@@ -80,7 +90,7 @@ export function BuildPage({
   }))
   const [work, setWork] = useState<{ draft: BuildDraft; doc: Y.Doc } | null>(null)
   const [step, setStep] = useState<'setup' | 'running' | 'preview'>('setup')
-  const [progress, setProgress] = useState<{ stage: Stage; done: number; total: number }>({ stage: 'read', done: 0, total: 1 })
+  const [progress, setProgress] = useState<{ stage: Stage; done: number; total: number; waitUntil?: number }>({ stage: 'read', done: 0, total: 1 })
   const [error, setError] = useState<string | null>(null)
   const [creating, setCreating] = useState<string | null>(null)
   const [rebuilding, setRebuilding] = useState(false)
@@ -114,14 +124,14 @@ export function BuildPage({
   }
 
   const start = async () => {
-    if (!key) return
+    if (!key && setup.settings.mode === 'organise') return
     const ctrl = new AbortController()
     abort.current = ctrl
     setError(null)
     setStep('running')
-    const show = (stage: Stage, done: number, total: number) => setProgress({ stage, done, total })
+    const show = (stage: Stage, done: number, total: number, waitUntil?: number) => setProgress({ stage, done, total, waitUntil })
     try {
-      const settings = { ...setup.settings, figures: setup.settings.figures && imagesEnabled }
+      const settings = { ...setup.settings, figures: (setup.settings.figures || setup.settings.mode === 'pictures') && imagesEnabled }
       const numbers = setup.pdf ? (parsePageRange(setup.pdf.range, setup.pdf.doc.numPages) ?? []).slice(0, MAX_BUILD_PAGES) : []
       const total = numbers.length + setup.photos.length
       show('read', 0, Math.max(1, total))
@@ -133,7 +143,7 @@ export function BuildPage({
         show('read', pages.length, total)
       }
       const language = setup.language === 'auto' ? null : setup.language
-      const result = await buildPlan({ adapter: createAdapter(key), text: segmentsOfSetup(setup), pages, settings, language, signal: ctrl.signal, onProgress: (p) => show(p.stage, p.done, p.total) })
+      const result = await buildPlan({ adapter: key && settings.mode === 'organise' ? buildAdapter(key) : null, text: segmentsOfSetup(setup), pages, settings, language, signal: ctrl.signal, onProgress: (p) => show(p.stage, p.done, p.total, p.waitUntil) })
       ctrl.signal.throwIfAborted()
       show('figures', 0, 1)
       const store = usePagesStore.getState().pages
@@ -150,6 +160,8 @@ export function BuildPage({
         strings: { answer: t('pages.build.word.answer'), takeaways: t('pages.build.word.takeaways'), untitled: setup.pdf?.name.replace(/\.pdf$/i, '') || t('pages.untitled') },
         firstQuestion: 1 + countQuestions(append && live ? pageDocToJson(live) : null),
       })
+      // The student chose beforehand what goes on the pictures; each one can be changed afterwards.
+      if (settings.marks !== 'none') for (const f of made.draft.figures) (settings.marks === 'covers' ? addTestCovers : addPrintedLabels)(made.doc, f)
       // The model's guess is only a suggestion; numbers and formulas were compared already.
       if (work) void deleteDraft(work.draft.id)
       setWork({ ...made, draft: await saveDraft(made.draft, made.doc).catch(() => made.draft) })
@@ -178,18 +190,28 @@ export function BuildPage({
     abort.current = ctrl
     setRebuilding(true)
     try {
-      const numbers = [...new Set(segments.map((s) => s.page))].slice(0, MAX_PROMPT_IMAGES)
-      const images = new Map<number, { mediaType: 'image/jpeg'; base64: string; label: string }>()
-      const sizes = new Map<number, { width: number; height: number }>()
-      for (const p of draft.source.pages) {
-        if (!numbers.includes(p.page) || !p.image) continue
-        images.set(p.page, { mediaType: 'image/jpeg', base64: await blobToBase64(p.image), label: `Page ${p.page}` })
-        sizes.set(p.page, { width: p.width, height: p.height })
-      }
-      const out = await organise({ adapter: createAdapter(key), segments, settings: draft.settings, language: draft.language, images: images.size ? images : null, sizes, signal: ctrl.signal, run: (job) => queue.run('page-rebuild', job, ctrl.signal) })
-      const figures = draft.settings.figures && !out.textOnly
+      const sizes = new Map(draft.source.pages.map((p) => [p.page, { width: p.width, height: p.height }]))
+      // Only the pictures of this part, not all those of its pages.
+      const placed = new Set(draft.figures.filter((f) => section.uids.includes(f.uid)).map((f) => f.id))
+      const known = draft.settings.figures ? draft.source.figures.filter((f) => placed.has(f.id)) : []
+      const printed = new Set(known.flatMap((f) => f.labels.map((l) => l.s)))
+      const out = await organise({
+        adapter: buildAdapter(key),
+        segments: segments.filter((s) => !printed.has(s.n)),
+        settings: draft.settings,
+        language: draft.language,
+        images: null,
+        sizes,
+        figures: known.map((f) => ({ page: f.page, line: `${f.id}: ${f.kind}, page ${f.page}` })),
+        fresh: true,
+        signal: ctrl.signal,
+        run: (job) => queue.run('page-rebuild', job, ctrl.signal),
+      })
+      if (out.unsent.length) throw new AiError('rate_limited', 'The quota is used up.')
+      const figures = known.length > 0
       // The page's title stays; here it would only be a heading.
-      const plan = verifyPlan(figures ? out.plan : withoutFigures(out.plan), segments, figures ? draft.source.figures.filter((f) => numbers.includes(f.page)) : [])
+      const measured = keepMeasured(out.plan, new Set(known.map((f) => f.id)), false)
+      const plan = verifyPlan(figures ? measured : withoutFigures(measured), segments, known)
       const crops = figures ? await cropFigures(draft.source, plan.figures) : new Map()
       const before = editor.state.doc.cut(0, section.from)
       const part = assemblePage({
@@ -277,7 +299,15 @@ export function BuildPage({
   }, [request.draftId, resume])
 
   const at = STAGES.indexOf(progress.stage)
-  const hasScans = setup.photos.length > 0 || setup.pdf !== null
+  const hasFiles = setup.photos.length > 0 || setup.pdf !== null
+  const { mode, reader } = setup.settings
+  // Steps that this build will not take are not listed; a scan may still turn up in a PDF.
+  const listed = STAGES.filter((s) => {
+    if (s === 'read' || s === 'ocr') return hasFiles
+    if (s === 'pictures' || s === 'figures') return hasFiles && (setup.settings.figures || mode === 'pictures')
+    if (s === 'transcribe') return progress.stage === 'transcribe' || (hasFiles && mode === 'organise' && reader === 'ai')
+    return s !== 'organise' || mode === 'organise'
+  })
   const onDraft = useCallback((patch: (d: BuildDraft) => BuildDraft) => setWork((w) => w && { ...w, draft: patch(w.draft) }), [])
 
   return (
@@ -307,7 +337,7 @@ export function BuildPage({
       {step === 'running' && (
         <div className="flex flex-1 flex-col items-center justify-center gap-5 p-6" aria-live="polite">
           <ol className="flex w-full max-w-sm flex-col gap-2">
-            {STAGES.filter((s) => (s !== 'transcribe' && s !== 'read') || hasScans).map((s) => {
+            {listed.map((s) => {
               const i = STAGES.indexOf(s)
               return (
                 <li key={s} className={`flex min-h-11 items-center gap-3 rounded-neo border-2 px-3 text-sm font-semibold ${i === at ? 'border-line bg-surface' : 'border-line-subtle text-ink-muted'}`}>
@@ -318,6 +348,7 @@ export function BuildPage({
               )
             })}
           </ol>
+          {progress.waitUntil ? <Waiting key={progress.waitUntil} until={progress.waitUntil} /> : null}
           <Button
             variant="secondary"
             onClick={() => {

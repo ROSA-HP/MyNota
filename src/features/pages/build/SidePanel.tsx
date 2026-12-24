@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ArrowUpRight, Check, Crop, RotateCcw, Sparkles, Tags } from 'lucide-react'
+import { ArrowUpRight, Check, Crop, Eraser, RotateCcw, Sparkles, Tags } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Editor } from '@tiptap/core'
 import type * as Y from 'yjs'
@@ -12,7 +12,7 @@ import { useMediaUrl } from '../media/mediaClient'
 import { extractOutline } from '../snapshot'
 import { requestAskAi } from '../ai/askAiBridge'
 import type { BuildDraft, DraftFigure } from './draft'
-import { addProposedLabels, addTestCovers, setCoverCards } from './figureTools'
+import { addPrintedLabels, addProposedLabels, addTestCovers, clearPicture, setCoverCards } from './figureTools'
 import { jsonByUid } from './draftBlocks'
 import type { BuildWarning, Segment } from './types'
 
@@ -61,6 +61,16 @@ function FigureCard({ figure, node, doc, onJump, onCrop }: { figure: DraftFigure
         {figure.printed.length && !extras.covers.length ? (
           <Button size="sm" variant="secondary" icon={<Tags size={15} aria-hidden />} onClick={() => addTestCovers(doc, figure)}>
             {t('pages.build.figure.testMe', { count: figure.printed.length })}
+          </Button>
+        ) : null}
+        {figure.printed.length && !extras.labels.length ? (
+          <Button size="sm" variant="secondary" icon={<Tags size={15} aria-hidden />} onClick={() => addPrintedLabels(doc, figure)}>
+            {t('pages.build.figure.addLabels', { count: figure.printed.length })}
+          </Button>
+        ) : null}
+        {extras.labels.length || extras.covers.length ? (
+          <Button size="sm" variant="ghost" icon={<Eraser size={15} aria-hidden />} onClick={() => clearPicture(doc, figure.uid)}>
+            {t('pages.build.figure.clear')}
           </Button>
         ) : null}
         {!figure.printed.length && figure.proposed.length && !extras.labels.length ? (
