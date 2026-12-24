@@ -58,6 +58,15 @@ export function moveExtras(extras: Pick<ImageExtras, 'labels' | 'covers'>, from:
   }
 }
 
+/** The printed words as real labels on the picture, to edit, move or restyle. */
+export function labelsForPrinted(figure: DraftFigure, newId = () => crypto.randomUUID()): ImageLabel[] {
+  return figure.printed.map((l) => {
+    const b = intoCrop(l.box, cropArea(figure.box))
+    const at = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }
+    return { id: newId(), ...at, style: 'box' as const, text: l.text.slice(0, 120), tx: at.x, ty: at.y, color: 'palette', size: 'small' as const }
+  })
+}
+
 export function recropExtras(doc: Y.Doc, uid: string, from: Box, to: Box): void {
   const before = readExtras(doc, uid)
   const after = moveExtras(before, from, to)
@@ -72,6 +81,18 @@ export function recropExtras(doc: Y.Doc, uid: string, from: Box, to: Box): void 
 export function addTestCovers(doc: Y.Doc, figure: DraftFigure): number {
   if (readExtras(doc, figure.uid).covers.length) return 0
   return coversForPrinted(figure).filter((c) => addCover(doc, figure.uid, c)).length
+}
+export function addPrintedLabels(doc: Y.Doc, figure: DraftFigure): number {
+  if (readExtras(doc, figure.uid).labels.length) return 0
+  return labelsForPrinted(figure).filter((l) => addLabel(doc, figure.uid, l)).length
+}
+/** Leaves the bare picture. */
+export function clearPicture(doc: Y.Doc, uid: string): void {
+  const extras = readExtras(doc, uid)
+  doc.transact(() => {
+    removeLabels(doc, uid, extras.labels.map((l) => l.id))
+    removeCovers(doc, uid, extras.covers.map((c) => c.id))
+  }, PAGE_LOCAL)
 }
 export function addProposedLabels(doc: Y.Doc, figure: DraftFigure): number {
   if (readExtras(doc, figure.uid).labels.length) return 0

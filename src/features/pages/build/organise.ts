@@ -5,13 +5,17 @@ import { PagePlanBaseSchema, PagePlanSchema, type PagePlan } from '@/ai/schemas/
 import { generateStructured } from '@/ai/structured'
 import { MAX_PROMPT_IMAGES, type PromptImage, type ProviderAdapter } from '@/ai/types'
 import { coordsFor, toBox, type Coords } from './coords'
+import { onceAnswered, pictureMark } from './thrifty'
 import type { BuildSettings, Segment } from './types'
 
 /** One request's share of the source. The reply is about as long as the text it arranges. */
-const MAX_CHARS = 9_000
-export const MAX_SEGMENTS = 110
+const MAX_CHARS = 26_000
+/** Large, because free quotas count requests; a section whose reply is cut off is split again. */
+export const MAX_SEGMENTS = 320
 const MIN_SPLIT = 6
 export const ORGANISE_MAX_TOKENS = 32_000
+/** Gemini's models write up to 65k tokens in one reply. */
+const GEMINI_MAX_TOKENS = 60_000
 
 export interface Section {
   segments: Segment[]
@@ -21,9 +25,9 @@ const isHeadingLike = (s: Segment) => s.kind === 'title' || s.kind === 'heading'
 
 /**
  * Cuts long material into sections at headings, or between pages, or between lines that start
- * something new, and never inside a table. One section holds at most eight pages (pictures).
+ * something new, and never inside a table. With pictures, one section holds at most eight pages.
  */
-export function splitSections(segments: readonly Segment[], limits = { chars: MAX_CHARS, segments: MAX_SEGMENTS }): Section[] {
+export function splitSections(segments: readonly Segment[], limits: { chars: number; segments: number; pages?: number } = { chars: MAX_CHARS, segments: MAX_SEGMENTS }): Section[] {
   const out: Section[] = []
   let rest = [...segments]
   while (rest.length) {
@@ -35,7 +39,7 @@ export function splitSections(segments: readonly Segment[], limits = { chars: MA
       if (!s) break
       const more = chars + s.text.length
       const newPage = !pages.has(s.page)
-      if (end > 0 && (more > limits.chars || end >= limits.segments || (newPage && pages.size >= MAX_PROMPT_IMAGES))) break
+      if (end > 0 && (more > limits.chars || end >= limits.segments || (newPage && pages.size >= (limits.pages ?? MAX_PROMPT_IMAGES)))) break
       chars = more
       pages.add(s.page)
       end += 1
@@ -96,7 +100,7 @@ export function organisePrompt(input: {
   const { cards, keywordGaps, takeaways, figures } = input.settings
   return [
     `<segments>\n${lines.join('\n')}\n</segments>`,
-    input.figures.length ? `<known_figures>\n${input.figures.join('\n')}\n</known_figures>` : '',
+    input.figures.length ? `<known_figures>\nAlready cut out. Place each one with a "figure" block and its "figureId"; do not repeat them in "figures".\n${input.figures.join('\n')}\n</known_figures>` : '',
     `<previous_outline>\n${input.outline.join('\n') || 'none: this is the beginning'}\n</previous_outline>`,
     `<settings>\n${JSON.stringify({ cards, keywordGaps, takeaways, figures, language: input.language ?? 'as written' })}\n</settings>`,
   ]
@@ -160,15 +164,22 @@ export interface OrganiseInput {
   signal?: AbortSignal
   onRequest?: (done: number, total: number) => void
   run?: <T>(job: () => Promise<T>) => Promise<T>
+  /** Asks again even if this section was answered before. */
+  fresh?: boolean
 }
 
 export interface OrganiseResult {
   plan: PagePlan
   /** Sections that failed: their text is on the page as it was, without a layout. */
   failed: Section[]
+  /** Sections that were not sent any more because the quota is used up or the service is down. */
+  unsent: Section[]
   /** The model turned out to read no images. */
   textOnly: boolean
 }
+
+/** The rest of the page is worth having without the AI, rather than nothing at all. */
+const outOfQuota = (e: unknown) => e instanceof AiError && ['rate_limited', 'overloaded', 'network'].includes(e.kind)
 
 /** A gap in the plan is filled from the source later, so a failed section costs layout, not text. */
 const nothing = (): PagePlan => ({ title: null, suggestedTitle: null, blocks: [], figures: [], takeaways: [], omitted: [], uncertain: [] })
@@ -184,31 +195,35 @@ export async function organise(input: OrganiseInput): Promise<OrganiseResult> {
   const failed: Section[] = []
   const plans: PagePlan[] = []
   let images = input.images
-  const queue = splitSections(input.segments)
+  const unsent: Section[] = []
+  const limits = { chars: MAX_CHARS, segments: MAX_SEGMENTS, pages: images ? MAX_PROMPT_IMAGES : Infinity }
+  const queue = splitSections(input.segments, limits)
   let done = 0
 
   const ask = (section: Section): Promise<PagePlan> => {
     const pages = [...new Set(section.segments.map((s) => s.page))]
     const pictures = images ? pages.flatMap((p) => images?.get(p) ?? []).slice(0, MAX_PROMPT_IMAGES) : []
-    return run(async () => {
+    const prompt = organisePrompt({
+      segments: section.segments,
+      settings: input.settings,
+      language: input.language,
+      outline,
+      figures: (input.figures ?? []).filter((f) => pages.includes(f.page)).map((f) => f.line),
+    })
+    const request = () => run(async () => {
       const result = await generateStructured({
         adapter: input.adapter,
         system,
-        prompt: organisePrompt({
-          segments: section.segments,
-          settings: input.settings,
-          language: input.language,
-          outline,
-          figures: (input.figures ?? []).filter((f) => pages.includes(f.page)).map((f) => f.line),
-        }),
+        prompt,
         images: pictures,
         schema: PagePlanSchema,
         jsonSchema,
-        maxOutputTokens: ORGANISE_MAX_TOKENS,
+        maxOutputTokens: input.adapter.provider === 'gemini' ? GEMINI_MAX_TOKENS : ORGANISE_MAX_TOKENS,
         signal: input.signal,
       })
       return planToFractions(result.data, input.sizes, coords)
     })
+    return input.fresh ? request() : onceAnswered([input.adapter.provider, 'organise', prompt, ...pictures.map((p) => pictureMark(p.base64))], request)
   }
 
   while (queue.length) {
@@ -228,12 +243,16 @@ export async function organise(input: OrganiseInput): Promise<OrganiseResult> {
         queue.unshift(section)
         continue
       }
+      if (!input.signal?.aborted && outOfQuota(e)) {
+        unsent.push(section, ...queue.splice(0))
+        break
+      }
       if (input.signal?.aborted || worthStopping(e)) throw e
       // Too long for one reply: two halves, each cut where something new begins.
       const n = section.segments.length
       if (e instanceof AiError && (e.kind === 'truncated' || e.kind === 'too_long') && n >= MIN_SPLIT) {
         const chars = section.segments.reduce((sum, s) => sum + s.text.length, 0)
-        queue.unshift(...splitSections(section.segments, { chars: Math.ceil(chars * 0.6), segments: Math.ceil(n * 0.6) }))
+        queue.unshift(...splitSections(section.segments, { ...limits, chars: Math.ceil(chars * 0.6), segments: Math.ceil(n * 0.6) }))
         continue
       }
       failed.push(section)
@@ -244,5 +263,5 @@ export async function organise(input: OrganiseInput): Promise<OrganiseResult> {
   input.onRequest?.(done, done)
   if (failed.length && plans.every((p) => !p.blocks.length && !p.title))
     throw new AiError('invalid_output', 'No part of the material could be organised.')
-  return { plan: mergePlans(plans), failed, textOnly: Boolean(input.images) && images === null }
+  return { plan: mergePlans(plans), failed, unsent, textOnly: Boolean(input.images) && images === null }
 }

@@ -162,7 +162,7 @@ export async function runPageBuildSample(adapter: ProviderAdapter, sample: PageB
     )
     const text = sample.html ? segmentsFromHtml(sample.html) : segmentsFromText(sample.text ?? '')
     // The second reading on the device needs a browser; without it nothing is flagged.
-    const result = await buildPlan({ adapter, text, pages, settings: DEFAULT_BUILD_SETTINGS, language: sample.language, ocr: () => Promise.resolve('') })
+    const result = await buildPlan({ adapter, text, pages, settings: { ...DEFAULT_BUILD_SETTINGS, reader: 'ai' }, language: sample.language, read: () => Promise.resolve({ segments: [], confidence: 0, words: 0 }), look: () => Promise.resolve(null) })
     return { ...scorePageBuild(sample, result), seconds: seconds() }
   } catch (e) {
     return { id: sample.id, complete: 0, placed: 0, types: 0, hierarchy: 0, cards: 0, score: 0, problems: [], seconds: seconds(), error: e instanceof Error ? e.message : String(e) }

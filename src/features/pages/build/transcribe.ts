@@ -7,15 +7,18 @@ import type { PromptImage, ProviderAdapter } from '@/ai/types'
 import { coordsFor, toBox, type Coords } from './coords'
 import { newSegment, splitMarker, toHex } from './segments'
 import type { Emphasis, EmphasisStyle, Segment, SourceFigure } from './types'
+import { onceAnswered, pictureMark } from './thrifty'
 import { hasContent, isNumber, wordsOf } from './words'
 
-/** Two pages at a time: enough context for text that runs on, short enough for one reply. */
-export const PAGES_PER_REQUEST = 2
+/** Free quotas count requests, not pages. A reply that gets too long is split up again below. */
+export const PAGES_PER_REQUEST = 4
 const MAX_TOKENS = 32_000
 
 export interface Transcribed {
   segments: Segment[]
   figures: SourceFigure[]
+  /** Pages that were not read any more because the quota is used up. */
+  missed?: number[]
 }
 
 export interface ScanPage {
@@ -145,8 +148,8 @@ export async function transcribe(input: {
     if (!batch) break
     input.onRequest?.(done, done + queue.length + 1)
     try {
-      const { data } = await run(() =>
-        generateStructured({
+      const data = await onceAnswered([input.adapter.provider, 'transcribe', ...batch.map((p) => `${p.page} ${pictureMark(p.image.base64)}`)], () => run(async () => (
+        await generateStructured({
           adapter: input.adapter,
           system,
           prompt: `Transcribe ${batch.map((p) => `page ${p.page} (${p.width} × ${p.height} pixels)`).join(' and ')}. Use these page numbers in "page".`,
@@ -155,8 +158,8 @@ export async function transcribe(input: {
           jsonSchema,
           maxOutputTokens: MAX_TOKENS,
           signal: input.signal,
-        }),
-      )
+        })
+      ).data))
       const part = fromReply(data, batch, coords, out.segments.length + 1, `p${batch[0]?.page ?? 0}.`)
       out.segments.push(...part.segments)
       out.figures.push(...part.figures)
@@ -165,6 +168,8 @@ export async function transcribe(input: {
         queue.unshift(...batch.map((p) => [p]))
         continue
       }
+      if (done > 0 && !input.signal?.aborted && e instanceof AiError && ['rate_limited', 'overloaded', 'network'].includes(e.kind))
+        return { ...out, missed: [batch, ...queue].flat().map((p) => p.page) }
       throw e
     }
     done += 1

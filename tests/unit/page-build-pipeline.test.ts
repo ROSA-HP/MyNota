@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AiError } from '@/ai/errors'
 import type { GenerateRequest, ProviderAdapter } from '@/ai/types'
 import { coordsFor, toBox } from '@/features/pages/build/coords'
@@ -6,6 +6,7 @@ import { mergePlans, segmentLine, splitSections } from '@/features/pages/build/o
 import { segmentsFromRuns, type RunPage, type StyledRun } from '@/features/pages/build/pdfLayout'
 import { buildPlan, estimateRequests } from '@/features/pages/build/pipeline'
 import { parsePageRange, type ReadPage } from '@/features/pages/build/readSource'
+import { forgetAnswers } from '@/features/pages/build/thrifty'
 import { newSegment, segmentsFromText } from '@/features/pages/build/segments'
 import { flagDisagreements, fromReply, namedColor } from '@/features/pages/build/transcribe'
 import { DEFAULT_BUILD_SETTINGS } from '@/features/pages/build/types'
@@ -90,9 +91,9 @@ describe('sections', () => {
     expect(parts.flatMap((p) => p.segments).map((s) => s.n)).toEqual(segs.map((s) => s.n))
   })
 
-  it('sends at most eight pages at once', () => {
+  it('sends at most eight pages at once with pictures', () => {
     const segs = Array.from({ length: 20 }, (_, i) => newSegment(i + 1, `P${i}`, { page: i + 1 }))
-    expect(splitSections(segs).every((p) => p.segments.length <= 8)).toBe(true)
+    expect(splitSections(segs, { chars: 9999, segments: 99, pages: 8 }).every((p) => p.segments.length <= 8)).toBe(true)
   })
 
   it('writes hints the way the prompt shows them', () => {
@@ -168,6 +169,8 @@ const fake = (reply: (req: GenerateRequest, call: number) => unknown) => {
 const base = { pages: [] as ReadPage[], settings: DEFAULT_BUILD_SETTINGS, language: null }
 
 describe('from source to checked plan', () => {
+  beforeEach(forgetAnswers)
+
   it('puts back what the model left out', async () => {
     const { adapter } = fake((r) => {
       const p = plain(r.prompt)
@@ -191,10 +194,10 @@ describe('from source to checked plan', () => {
   })
 
   it('keeps the text of a section that cannot be organised', async () => {
-    const text = Array.from({ length: 150 }, (_, i) => `Fact number ${i + 1}`).join('\n')
+    const text = Array.from({ length: 400 }, (_, i) => `Fact number ${i + 1}`).join('\n')
     const { adapter } = fake((r) => (segNumbers(r.prompt).includes(1) ? plain(r.prompt) : 'sorry'))
     const { plan } = await buildPlan({ ...base, adapter, text: segmentsFromText(text) })
-    expect(plan.blocks).toHaveLength(150)
+    expect(plan.blocks).toHaveLength(400)
     expect(plan.warnings.map((w) => w.code)).toEqual(['unorganised'])
   })
 
@@ -209,7 +212,9 @@ describe('from source to checked plan', () => {
       adapter,
       text: [],
       pages: [{ page: 1, image, width: 10, height: 10, segments: null }],
-      ocr: () => Promise.resolve('Osmosis\nWater moves'),
+      settings: { ...DEFAULT_BUILD_SETTINGS, reader: 'ai' },
+      read: () => Promise.resolve({ segments: segmentsFromText('Osmosis\nWater moves'), confidence: 90, words: 3 }),
+      look: () => Promise.resolve(null),
     })
     expect(source.segments.map((s) => s.text)).toEqual(['Osmosis', 'Water moves'])
     expect(plan.warnings.some((w) => w.code === 'textOnly')).toBe(true)
@@ -226,6 +231,9 @@ describe('from source to checked plan', () => {
 
   it('estimates the number of requests', () => {
     expect(estimateRequests({ segments: 2, pages: 0, scans: 0 })).toBe(1)
-    expect(estimateRequests({ segments: 0, pages: 5, scans: 5 })).toBe(5)
+    const organise = { mode: 'organise' as const }
+    expect(estimateRequests({ segments: 0, pages: 26, scans: 26, settings: { ...organise, reader: 'auto' } })).toBe(4)
+    expect(estimateRequests({ segments: 0, pages: 26, scans: 26, settings: { ...organise, reader: 'ai' } })).toBe(11)
+    expect(estimateRequests({ segments: 0, pages: 26, scans: 26, settings: { mode: 'extract', reader: 'ai' } })).toBe(0)
   })
 })

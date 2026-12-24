@@ -1756,6 +1756,31 @@ export const en = {
   },
   pages: {
     build: {
+      mode: {
+        label: 'How to build',
+        organise: 'Organise with AI',
+        organiseHint: 'Headings, lists, tables and flashcards. Uses a few requests of your free key.',
+        extract: 'Text and pictures, no AI',
+        extractHint: 'Everything is read on this device. No key, no limit, no waiting.',
+        pictures: 'Pictures and labels only',
+        picturesHint: 'Cuts out the pictures with their labels. You decide what goes on them.',
+      },
+      marks: {
+        label: 'On the pictures',
+        none: 'Nothing: I decide for each picture',
+        covers: 'Cover the labels, to test myself',
+        labels: 'Add the labels as text I can edit',
+      },
+      reader: {
+        label: 'Scans and photos',
+        auto: 'This device; AI only for pages it cannot read',
+        device: 'This device only',
+        ai: 'AI reads every page (handwriting; more requests)',
+      },
+      noticeImagesAuto: 'Pages are read on this device. The text goes to {{provider}}, and pictures only of pages this device cannot read.',
+      noticeDevice: 'Nothing leaves this device while the page is built.',
+      noRequests: 'No AI requests',
+      waiting: 'The free limit asks for a short break. Continuing in {{s}} s.',
       heading: 'New page from a source',
       headingAppend: 'Add from a source',
       menu: 'From text, PDF or photos',
@@ -1820,6 +1845,7 @@ export const en = {
       requests_other: 'About {{count}} requests',
       addSource: 'Add a source first.',
       problem: {
+        no_pictures: 'No pictures were found on these pages.',
         too_big: 'The file is too large.',
         too_many_pages: 'The PDF has too many pages.',
         bad_type: 'This file type does not work here. Use PDF, PNG, JPEG or WebP.',
@@ -1830,7 +1856,9 @@ export const en = {
       },
       stage: {
         read: 'Reading the source',
-        transcribe: 'Transcribing scans and photos',
+        ocr: 'Reading scans on this device',
+        transcribe: 'AI reads the pages this device could not',
+        pictures: 'Finding pictures and labels',
         organise: 'Organising the page',
         check: 'Comparing with the source',
         figures: 'Cutting out figures',
@@ -1865,6 +1893,7 @@ export const en = {
         decoration: 'Decoration',
       },
       warning: {
+        quota: 'The free quota ran out, so part of the page was laid out without AI. Use “Rebuild this section” later to organise it.',
         deleted: 'You deleted this source text',
         restored: 'The AI skipped this line. It was put back.',
         badQuote: 'The AI changed the wording. The source wording is used.',
@@ -1939,6 +1968,7 @@ export const en = {
       },
       figure: {
         crop: 'Adjust crop',
+        clear: 'Remove labels and covers',
         cropHint: 'Drag the corners on the source page.',
         cropMove: 'Move the frame',
         cropFailed: 'The figure could not be cut out.',

@@ -1793,6 +1793,31 @@ export const de: Messages = {
   },
   pages: {
     build: {
+      mode: {
+        label: 'Art des Aufbaus',
+        organise: 'Mit KI ordnen',
+        organiseHint: 'Überschriften, Listen, Tabellen und Karteikarten. Braucht wenige Anfragen deines kostenlosen Schlüssels.',
+        extract: 'Text und Bilder, ohne KI',
+        extractHint: 'Alles wird auf diesem Gerät gelesen. Kein Schlüssel, kein Limit, kein Warten.',
+        pictures: 'Nur Bilder und Beschriftungen',
+        picturesHint: 'Schneidet die Bilder mit ihren Beschriftungen aus. Du entscheidest, was darauf kommt.',
+      },
+      marks: {
+        label: 'Auf den Bildern',
+        none: 'Nichts: Ich entscheide bei jedem Bild',
+        covers: 'Beschriftungen abdecken, um mich zu testen',
+        labels: 'Beschriftungen als bearbeitbaren Text hinzufügen',
+      },
+      reader: {
+        label: 'Scans und Fotos',
+        auto: 'Dieses Gerät; KI nur für Seiten, die es nicht lesen kann',
+        device: 'Nur dieses Gerät',
+        ai: 'KI liest jede Seite (Handschrift; mehr Anfragen)',
+      },
+      noticeImagesAuto: 'Die Seiten werden auf diesem Gerät gelesen. Der Text geht an {{provider}}, Bilder nur von Seiten, die dieses Gerät nicht lesen kann.',
+      noticeDevice: 'Beim Aufbau der Seite verlässt nichts dieses Gerät.',
+      noRequests: 'Keine KI-Anfragen',
+      waiting: 'Das kostenlose Limit verlangt eine kurze Pause. Weiter in {{s}} s.',
       heading: 'Neue Seite aus einer Quelle',
       headingAppend: 'Aus einer Quelle hinzufügen',
       menu: 'Aus Text, PDF oder Fotos',
@@ -1859,6 +1884,7 @@ export const de: Messages = {
       requests_other: 'Etwa {{count}} Anfragen',
       addSource: 'Füge zuerst eine Quelle hinzu.',
       problem: {
+        no_pictures: 'Auf diesen Seiten wurden keine Bilder gefunden.',
         too_big: 'Die Datei ist zu groß.',
         too_many_pages: 'Die PDF hat zu viele Seiten.',
         bad_type: 'Dieser Dateityp geht hier nicht. Nimm PDF, PNG, JPEG oder WebP.',
@@ -1869,7 +1895,9 @@ export const de: Messages = {
       },
       stage: {
         read: 'Quelle lesen',
-        transcribe: 'Scans und Fotos abschreiben',
+        ocr: 'Scans auf diesem Gerät lesen',
+        transcribe: 'KI liest, was dieses Gerät nicht lesen konnte',
+        pictures: 'Bilder und Beschriftungen suchen',
         organise: 'Seite ordnen',
         check: 'Mit der Quelle vergleichen',
         figures: 'Abbildungen ausschneiden',
@@ -1905,6 +1933,7 @@ export const de: Messages = {
         decoration: 'Dekoration',
       },
       warning: {
+        quota: 'Das kostenlose Kontingent ist aufgebraucht, deshalb wurde ein Teil der Seite ohne KI angeordnet. Mit „Diesen Abschnitt neu aufbauen“ kannst du ihn später ordnen.',
         deleted: 'Du hast diesen Quelltext gelöscht',
         restored: 'Die KI hat diese Zeile ausgelassen. Sie wurde wieder eingefügt.',
         badQuote: 'Die KI hat den Wortlaut geändert. Es gilt der Wortlaut der Quelle.',
@@ -1983,6 +2012,7 @@ export const de: Messages = {
       },
       figure: {
         crop: 'Zuschnitt anpassen',
+        clear: 'Beschriftungen und Abdeckungen entfernen',
         cropHint: 'Ziehe die Ecken auf der Quellseite.',
         cropMove: 'Rahmen verschieben',
         cropFailed: 'Die Abbildung konnte nicht ausgeschnitten werden.',
