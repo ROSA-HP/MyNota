@@ -1290,6 +1290,16 @@ label,
   text-align: start;
   unicode-bidi: isolate;
 }
+/* dir="auto" skips children that carry a dir of their own, so a list or quote would always
+   read left to right. It takes the direction of its first line instead. */
+.mynota-editor .mynota-prosemirror li {
+  direction: inherit;
+}
+.mynota-editor .mynota-prosemirror :is(ul, ol):has(> li:first-child > p:first-child:dir(rtl)),
+.mynota-editor .mynota-prosemirror ul:has(> li:first-child > div > p:first-child:dir(rtl)),
+.mynota-editor .mynota-prosemirror blockquote:has(> :first-child:dir(rtl)) {
+  direction: rtl;
+}
 .mynota-editor .mynota-prosemirror blockquote {
   border-inline-start: 3px solid var(--ch-sky-strong);
   padding-inline-start: 1em;
