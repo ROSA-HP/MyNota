@@ -23,6 +23,9 @@ window.matchMedia ??= ((query: string) => ({
   removeEventListener: () => undefined,
 })) as unknown as typeof window.matchMedia
 
+// The library must read the seeded browser storage, also where a Supabase address is set (CI).
+vi.stubEnv('VITE_SUPABASE_URL', '')
+
 await import('@/lib/i18n')
 const { createLocalSupabaseClient } = await import('@/lib/localSupabase')
 const { useAuth } = await import('@/features/auth/authStore')
