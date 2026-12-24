@@ -1,4 +1,5 @@
 import type { MapRow, SearchResultRow, SubjectRow } from '@/lib/database.types'
+import { resultHref } from '@/features/search/searchStore'
 import { matchesQuery, normalizeForSearch } from '@/lib/searchText'
 
 /**
@@ -63,7 +64,7 @@ export function findNames(
               kind: 'page',
               title: r.title,
               where: r.map_title,
-              href: `/maps/${r.map_id}/pages/${r.page_id}`,
+              href: resultHref(r),
             },
           ]
         : [],
@@ -114,7 +115,7 @@ export function findSaid(
           title: r.title,
           where: r.map_title,
           text: excerpt(body, query),
-          href: `/maps/${r.map_id}/pages/${r.page_id}`,
+          href: resultHref(r),
         },
       ]
     }
@@ -127,7 +128,7 @@ export function findSaid(
           key: `node:${r.node_id}`,
           kind: 'node',
           text: excerpt(text, query),
-          href: `/maps/${r.map_id}?node=${r.node_id}`,
+          href: resultHref(r),
         },
       ]
     }
@@ -138,7 +139,7 @@ export function findSaid(
           key: `card:${r.card_id}`,
           kind: 'card',
           text: excerpt(`${r.title} — ${r.snippet}`, query),
-          href: `/maps/${r.map_id}/deck?tab=cards&card=${r.card_id}`,
+          href: resultHref(r),
         },
       ]
     if (r.kind === 'source')
@@ -148,7 +149,7 @@ export function findSaid(
           key: `source:${r.map_id}:${r.title}`,
           kind: 'source',
           text: excerpt(r.snippet, query),
-          href: r.node_id ? `/maps/${r.map_id}?node=${r.node_id}` : `/maps/${r.map_id}`,
+          href: resultHref(r),
         },
       ]
     return []

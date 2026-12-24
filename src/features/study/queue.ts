@@ -1,4 +1,5 @@
 import type { CardProgressRow, CardRow } from '@/lib/database.types'
+import { cardMastery } from './mastery'
 
 /** How far ahead a learning card may be shown when nothing else is left (like Anki's 20 min). */
 export const LEARN_AHEAD_MS = 20 * 60_000
@@ -58,6 +59,38 @@ export function buildQueue(input: QueueInput): Queue {
     reviewCount: r.length,
     learningCount: learning.length,
   }
+}
+
+/** A quick quiz is this long. */
+export const QUIZ_SIZE = 5
+
+/**
+ * "Quiz me": what is due, then the weakest cards the student has already seen. Answers count like
+ * in any session. Asked for by the student, so the daily limits do not apply.
+ */
+export function buildQuiz(cards: CardRow[], progress: Record<string, CardProgressRow>, now: Date) {
+  const { ids } = buildQueue({
+    cards,
+    progress,
+    now,
+    scope: null,
+    newLeft: 0,
+    reviewLeft: QUIZ_SIZE,
+    dueOnly: true,
+  })
+  const due = new Set(ids)
+  const weak = cards
+    .filter((c) => {
+      const level = cardMastery(progress[c.id])
+      return !c.suspended && !due.has(c.id) && (level === 'struggling' || level === 'learning')
+    })
+    .map((c) => ({ id: c.id, p: progress[c.id] }))
+    .sort((a, b) => {
+      const bad = (x: typeof a) => (cardMastery(x.p) === 'struggling' ? 0 : 1)
+      return bad(a) - bad(b) || (a.p?.stability ?? 0) - (b.p?.stability ?? 0)
+    })
+    .map((c) => c.id)
+  return [...ids, ...weak].slice(0, QUIZ_SIZE)
 }
 
 /** Spreads b evenly through a, starting with a: [r n r r n r …]. */
