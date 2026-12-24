@@ -25,23 +25,29 @@ export class AiError extends Error {
   /** For rate limits: how long the provider asked us to wait. */
   readonly retryAfterMs?: number
   readonly status?: number
+  /** Waiting a little does not help, for example when the quota of the whole day is used up. */
+  readonly final: boolean
 
   constructor(
     kind: AiErrorKind,
     message: string,
-    opts: { retryAfterMs?: number; status?: number } = {},
+    opts: { retryAfterMs?: number; status?: number; final?: boolean } = {},
   ) {
     super(scrubSecrets(message))
     this.name = 'AiError'
     this.kind = kind
     this.retryAfterMs = opts.retryAfterMs
     this.status = opts.status
+    this.final = opts.final ?? false
   }
 
   get retryable(): boolean {
-    return this.kind === 'rate_limited' || this.kind === 'overloaded' || this.kind === 'network'
+    return !this.final && (this.kind === 'rate_limited' || this.kind === 'overloaded' || this.kind === 'network')
   }
 }
+
+/** Google names the limit that was hit: "…PerDayPerProjectPerModel-FreeTier". */
+export const isDailyLimit = (message: string) => /per[\s_-]?day|daily/i.test(message)
 
 const KEY_PATTERNS: RegExp[] = [
   /AIza[0-9A-Za-z_-]{20,}/g, // Google

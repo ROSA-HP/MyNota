@@ -1,4 +1,4 @@
-import { AiError, isAbortError, type AiErrorKind } from '../errors'
+import { AiError, isAbortError, isDailyLimit, type AiErrorKind } from '../errors'
 import type {
   GenerateRequest,
   GenerateResult,
@@ -87,7 +87,11 @@ async function toAiError(res: Response): Promise<AiError> {
   const retryAfterMs =
     body.retryAfterMs ??
     (Number.isFinite(headerRetry) && headerRetry > 0 ? Math.round(headerRetry * 1000) : undefined)
-  return new AiError(kind, message, { status: res.status, retryAfterMs })
+  return new AiError(kind, message, {
+    status: res.status,
+    retryAfterMs,
+    final: kind === 'rate_limited' && isDailyLimit(message),
+  })
 }
 
 /**
