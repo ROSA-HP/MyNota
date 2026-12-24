@@ -72,6 +72,10 @@ One deck per map, scheduled with FSRS (`ts-fsrs`). Every card links back to its 
 - **AI note tools (`PageAiPanel`)**: When an AI key is configured in Settings, editors can summarize, expand, simplify, translate (EN/AR/DE), turn notes into a study table, generate comprehension Q&A toggles, or extract formula cards (`aiBlocksToDoc`) directly from the current selection or full page, with an explicit provider consent notice.
 - **Live page cursors & scale**: Collaborators on the same page stream lightweight `pcursor` position/selection offsets over `map:<id>:people` (auto-expiring after 10 s idle) rendered with `PageCursorsExtension`; `PageTree` virtualizes trees above 60 visible rows and caches at most 50 offline page Yjs documents via LRU eviction.
 
+- **Library** (decided 2026-12-24): pages are the *lessons* of a subject. The library shows each subject with its lessons and its mind maps, and can show only one of the two. `/pages` leads there. A lesson still belongs to a map, and gets its subject from it (`docs/data-model.md`, view `lessons`).
+- **Study button**: always in the top bar of a map or page; opens the cards of what is on the screen.
+- **Text size and width**: five text sizes (default large) and full-width pages, in the Style panel. Pages saved as A4 stay A4.
+
 ## Search
 
 - Covers map titles, node titles/summaries/details, flashcards, source text, and **pages** (`pages` title and body text, hidden when `features.pages` is off).
@@ -131,6 +135,8 @@ Separate area at `/admin` with its own layout. Admin role verified in the databa
 
 - **New page › From text, PDF or photos**, or **Add from source** on an open page. Up to 40 PDF pages or 20 photos.
 - Rule: the page holds the source in full and in its own words. See `docs/ai-pipeline.md`.
+- Works with a free key from Google AI Studio, and without any AI: *Organise with AI*, *Text and pictures, no AI*, *Pictures and labels only*. The setup screen shows how many requests a build will take.
+- Per picture: cover its labels (test me), add them as text, or leave the bare picture.
 - Two steps: source and settings, then a preview with the source beside the page. Clicking either side shows its counterpart. The preview is a real editor: change block types, move, merge, split, undo, reset a block to the AI's version, rebuild a section, cut a figure again, add covers or labels. Side tabs: outline, cards, figures, things to check, left out.
 - Drafts are saved on the device. Pictures are uploaded only when the page is created.
 - On a board, *Add from source* puts the text in new cards and the figures beside them.

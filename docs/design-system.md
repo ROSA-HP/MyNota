@@ -249,3 +249,14 @@ Tests: `tests/unit/organised-layout.test.ts`.
 - **Single crisp sheet edge & brush title**: Sheets use one `1.5px` border with a soft ambient shadow (no stacked double edges); highlighter `brush` bands sit cleanly behind text via `::before` and `isolation: isolate`.
 - **Calibrated density & typography**: `compact` (`26px`), `normal` (`30px`, default), `relaxed` (`36px`) ruled line steps paired with proportional Latin/Arabic font sizes so ≥ 24 lines fit cleanly at 100% zoom on desktop.
 - **Slim scrollbars**: `.mynota-pages-scroll`, `.mynota-nb-desk`, and `.mynota-pages-shell *` use rounded 8px token-colored scrollbars, with `prefers-reduced-motion` support across Pages chrome.
+
+### Cursors (2026-12-24, `src/styles/cursors.css`)
+
+- One black and green set for the app, pages, maps and boards: arrow, hand, text, pen, grab, grabbing, crosshair, move. A light rim keeps them visible on dark paper.
+- Each is an inline SVG behind a variable (`--cur-*`) with the system cursor as fallback. Use the variable, never a bare `cursor:` keyword, so that pages and maps look the same. Devices without a mouse and forced-colour mode keep the system cursors.
+
+### Nota, the study companion (stage 1 of 3, `src/features/buddy/art/`)
+
+- An original book character in the style of 1930s rubber-hose cartoons, drawn only with SVG paths. Seven colours (`palette.ts`); the cover colour is a variable.
+- Five ages, each with its own silhouette (`phases.ts`): pocket notebook, paperback, hardcover, tome, grimoire. Twelve mouths, six hand poses.
+- The model sheet is at `/dev/buddy` (development only). Movement and the place in the app come after its approval.
