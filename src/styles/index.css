@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@xyflow/react/dist/base.css';
+@import './cursors.css';
 
 /* Self-hosted fonts (no third-party requests; keeps the CSP strict). */
 @import '@fontsource/space-grotesk/latin-400.css';
@@ -936,7 +937,7 @@ label,
   background: var(--surface);
   border: 2.5px solid var(--brand);
   opacity: 0;
-  cursor: crosshair;
+  cursor: var(--cur-cross);
   transition:
     opacity 120ms,
     transform 120ms;
@@ -1349,7 +1350,7 @@ label,
 .mynota-editor .mynota-prosemirror ul[data-type='taskList'] li > label input[type='checkbox'] {
   width: 1rem;
   height: 1rem;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   accent-color: #0f766e;
 }
 .mynota-editor .mynota-prosemirror ul[data-type='taskList'] li > div {
@@ -1376,7 +1377,7 @@ label,
   width: 1.5rem;
   height: 1.5rem;
   margin-top: 0.15em;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   border-radius: 4px;
   background: transparent;
   color: #46524f;
@@ -1406,7 +1407,7 @@ label,
 .mynota-editor .mynota-prosemirror .mynota-toggle > div > summary {
   list-style: none;
   font-weight: 600;
-  cursor: text;
+  cursor: var(--cur-text);
 }
 .mynota-editor .mynota-prosemirror .mynota-toggle > div > [data-type='detailsContent'] {
   margin-top: 0.25em;
@@ -1482,7 +1483,7 @@ label,
   align-items: center;
   gap: 0.28em;
   max-width: 100%;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   border-radius: 6px;
   border: 1px solid #121c1b29;
   background-color: #f2ecdf;
@@ -1502,13 +1503,13 @@ label,
   color: #b91c1c;
   background-color: #fde2df;
   border-color: #b91c1c44;
-  cursor: default;
+  cursor: var(--cur-arrow);
 }
 .mynota-tag-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.05em;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   border-radius: 9999px;
   padding: 0.05em 0.55em;
   font-size: 0.85em;

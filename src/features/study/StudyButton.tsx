@@ -36,7 +36,8 @@ export function StudyButton({ mapId, target = null, className }: { mapId: string
       className={buttonClasses({ variant: 'primary', size: 'sm', className: cn('whitespace-nowrap', className) })}
     >
       <Layers size={16} aria-hidden />
-      <span className="hidden md:inline">{label}</span>
+      <span className="hidden md:inline xl:hidden">{t('ws.study')}</span>
+      <span className="hidden xl:inline">{label}</span>
       {due > 0 && <Badge tone="neutral">{due}</Badge>}
     </Link>
   )
