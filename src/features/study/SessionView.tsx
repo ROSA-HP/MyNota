@@ -6,10 +6,12 @@ import { IconButton } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { ThemeButton } from '@/features/settings/ThemeToggle'
 import { cardFaces } from './cardFace'
+import { CardContext } from './CardContext'
 import { CardText } from './CardText'
 import { useDeck } from './deckStore'
 import { GRADES, interval, previewDue, type Rating } from './fsrs'
 import { useSession } from './sessionStore'
+import { usePageContext } from './usePageContext'
 import type { BlockPlace, StudyPageMeta } from './useStudyData'
 
 const RATING_TONE: Record<Rating, string> = {
@@ -157,6 +159,7 @@ export function SessionView({
     else if (dx > 70) answer(3)
   }
 
+  const context = usePageContext(card?.page_id, card?.anchor)
   if (!card || !faces) return null
   const place = card.node_id ? places.get(card.node_id) : undefined
   const pageMeta = card.page_id ? pageMap?.get(card.page_id) : undefined
@@ -165,14 +168,13 @@ export function SessionView({
       ? pageMeta.outline?.find((o) => o.uid === card.anchor)?.text
       : undefined
   const pageTitle = pageMeta ? pageMeta.title.trim() || t('pages.untitled') : null
+  const folder = pageMeta?.parent_id ? pageMap?.get(pageMeta.parent_id)?.title.trim() : ''
   const where = place?.chapter
     ? t('study.chapter', { n: place.chapter.n, name: place.chapter.title })
     : place?.section
       ? place.section
       : pageTitle
-        ? headingMatch
-          ? `${pageTitle} › ${headingMatch}`
-          : pageTitle
+        ? [folder, pageTitle, headingMatch].filter(Boolean).join(' › ')
         : null
   const state = STATE_KEY[memory?.state ?? 0]
 
@@ -218,6 +220,7 @@ export function SessionView({
       >
         <div className="flex flex-1 flex-col gap-3 p-6 sm:p-8">
           <span className="text-xs font-semibold text-ink-muted">{t('study.question')}</span>
+          {context.length ? <CardContext trail={[]} lines={context} /> : null}
           <div dir="auto" className="text-2xl leading-snug font-bold text-balance sm:text-[1.75rem]">
             <CardText parts={faces.front} pageId={card.page_id} />
           </div>
