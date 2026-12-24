@@ -1,0 +1,25 @@
+{
+  "id": "physics-equations",
+  "language": "en",
+  "text": "Uniform acceleration\nDefinitions\nVelocity is the rate of change of displacement.\nAcceleration is the rate of change of velocity.\nEquations of motion\nv = u + at\ns = ut + 1/2 at^2\nv^2 = u^2 + 2as\nHere u is the initial velocity, v the final velocity, a the acceleration and t the time.\nExample\nA car starts from rest and accelerates at 3 m/s^2 for 4 s. Its final velocity is 12 m/s.",
+  "expect": {
+    "types": [
+      "mathBlock",
+      "heading"
+    ],
+    "cards": [
+      2,
+      8
+    ],
+    "under": [
+      [
+        "Velocity is the rate of change of displacement.",
+        "Definitions"
+      ],
+      [
+        "Here u is the initial velocity",
+        "Equations of motion"
+      ]
+    ]
+  }
+}

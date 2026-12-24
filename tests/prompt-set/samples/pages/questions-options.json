@@ -1,0 +1,15 @@
+{
+  "id": "questions-options",
+  "language": "en",
+  "text": "Revision sheet: cells\n1. Which part controls the cell?\nA) the membrane\nB) the nucleus\nC) the wall\nAnswer: B\n2. What do mitochondria release?\nA) energy\nB) light\nC) water\nAnswer: A\n3. Name two parts that only plant cells have.",
+  "expect": {
+    "types": [
+      "details"
+    ],
+    "questions": 3,
+    "cards": [
+      0,
+      4
+    ]
+  }
+}

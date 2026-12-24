@@ -1,0 +1,18 @@
+{
+  "id": "vocabulary-de-en",
+  "language": "de",
+  "text": "Lektion 4: Im Haus\ndie Küche = kitchen\ndas Schlafzimmer = bedroom\ndie Treppe = stairs\nder Schlüssel = key\ndas Fenster = window\nMerke: Das Geschlecht lernst du immer mit dem Wort.",
+  "expect": {
+    "types": [
+      "callout"
+    ],
+    "cards": [
+      5,
+      7
+    ],
+    "fronts": [
+      "die Küche",
+      "das Fenster"
+    ]
+  }
+}

@@ -144,4 +144,4 @@ export function resultsTable(model: string, results: SampleResult[]): string {
 }
 
 export { runPageAiEval, type PageAiEvalResult, type PageAiEvalSample } from './pageAi.eval'
-
+export { pageBuildTable, runPageBuildSample, type PageBuildSample, type PageBuildScore } from './pageBuild.eval'

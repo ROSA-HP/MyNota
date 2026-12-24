@@ -1,0 +1,25 @@
+{
+  "id": "two-column-scan",
+  "language": "en",
+  "images": [
+    {
+      "file": "two-columns.jpg",
+      "width": 1100,
+      "height": 900
+    }
+  ],
+  "truth": "Plate tectonics\nThe crust is broken into plates. They float on the hot mantle and move a few centimetres every year.\nWhere plates move apart, new rock rises. This is a divergent boundary.\nWhere plates collide, one can sink below the other. This is a subduction zone.\nEarthquakes happen when plates slide past each other and the stress is released.",
+  "expect": {
+    "types": [],
+    "order": [
+      "float on the",
+      "divergent boundary",
+      "subduction zone",
+      "Earthquakes happen"
+    ],
+    "cards": [
+      1,
+      6
+    ]
+  }
+}
