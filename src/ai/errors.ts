@@ -5,6 +5,8 @@
 export type AiErrorKind =
   | 'no_key'
   | 'invalid_key'
+  /** The key is real, but the provider has suspended the project or account behind it. */
+  | 'key_suspended'
   | 'rate_limited'
   | 'overloaded'
   | 'blocked'
@@ -51,6 +53,7 @@ export const isDailyLimit = (message: string) => /per[\s_-]?day|daily/i.test(mes
 
 const KEY_PATTERNS: RegExp[] = [
   /AIza[0-9A-Za-z_-]{20,}/g, // Google
+  /\bAQ\.[0-9A-Za-z_-]{20,}/g, // Google, newer format
   /sk-ant-[A-Za-z0-9_-]{16,}/g, // Anthropic
   /sk-[A-Za-z0-9_-]{16,}/g, // OpenAI-style
 ]

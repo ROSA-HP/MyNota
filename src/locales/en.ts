@@ -438,6 +438,8 @@ export const en = {
     errors: {
       no_key: 'Add your AI key in Settings first.',
       invalid_key: 'This key was rejected. Check it in Settings.',
+      key_suspended:
+        'The provider has suspended the project this key belongs to. Use a key from another project, or check the project with the provider.',
       rate_limited: 'Your key hit its rate limit. Try again in a minute.',
       overloaded: 'The AI service is busy right now. Try again shortly.',
       blocked: 'The AI provider refused this text.',

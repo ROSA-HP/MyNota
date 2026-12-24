@@ -67,6 +67,9 @@ async function toAiError(res: Response): Promise<AiError> {
       retryAfterMs,
       final: isDailyLimit(`${message} ${JSON.stringify(body.error?.details ?? [])}`),
     })
+  const reasons = (body.error?.details ?? []).map((d) => d.reason)
+  if (reasons.includes('CONSUMER_SUSPENDED'))
+    return new AiError('key_suspended', message, { status })
   if (
     status === 401 ||
     status === 403 ||

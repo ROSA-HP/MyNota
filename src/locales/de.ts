@@ -449,6 +449,8 @@ export const de: Messages = {
     errors: {
       no_key: 'Füge zuerst deinen KI-Schlüssel in den Einstellungen hinzu.',
       invalid_key: 'Dieser Schlüssel wurde abgelehnt. Prüfe ihn in den Einstellungen.',
+      key_suspended:
+        'Der Anbieter hat das Projekt gesperrt, zu dem dieser Schlüssel gehört. Nutze einen Schlüssel aus einem anderen Projekt oder prüfe das Projekt beim Anbieter.',
       rate_limited: 'Dein Schlüssel hat sein Limit erreicht. Versuche es in einer Minute erneut.',
       overloaded: 'Der KI-Dienst ist gerade ausgelastet. Versuche es gleich noch einmal.',
       blocked: 'Der KI-Anbieter hat diesen Text abgelehnt.',
