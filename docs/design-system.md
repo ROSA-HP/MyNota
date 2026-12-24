@@ -255,8 +255,13 @@ Tests: `tests/unit/organised-layout.test.ts`.
 - One black and green set for the app, pages, maps and boards: arrow, hand, text, pen, grab, grabbing, crosshair, move. A light rim keeps them visible on dark paper.
 - Each is an inline SVG behind a variable (`--cur-*`) with the system cursor as fallback. Use the variable, never a bare `cursor:` keyword, so that pages and maps look the same. Devices without a mouse and forced-colour mode keep the system cursors.
 
-### Nota, the study companion (stage 1 of 3, `src/features/buddy/art/`)
+### Nota, the study companion (stages 1 and 2 of 3, `src/features/buddy/`)
 
-- An original book character in the style of 1930s rubber-hose cartoons, drawn only with SVG paths. Seven colours (`palette.ts`); the cover colour is a variable.
-- Five ages, each with its own silhouette (`phases.ts`): pocket notebook, paperback, hardcover, tome, grimoire. Twelve mouths, six hand poses.
-- The model sheet is at `/dev/buddy` (development only). Movement and the place in the app come after its approval.
+- An original book character in the style of 1930s rubber-hose cartoons, drawn only with SVG paths. Seven colours (`art/palette.ts`); the cover is MyNota's green (decided 2026-12-24).
+- Five ages, each with its own silhouette (`art/phases.ts`): pocket notebook, paperback, hardcover, tome, grimoire. Twelve mouths, six hand poses. `art/book.ts` draws the book from any side, so it can really turn round.
+- **Rig** (`rig/`): a pose is a plain object of numbers (`pose.ts`); `skeleton.ts` turns it into joints with two-bone inverse kinematics, `painter.ts` writes only the attributes that changed. React renders the puppet once per age, never per frame.
+- **Life** (`life/`): `machine.ts` holds the states and their priorities (no drawing, no clock); `clips/` holds the choreographies, written once for a Nota of phase 3 that faces right and mirrored and scaled by `score.ts` into one GSAP timeline. `actor.ts` joins them with idle life, springs and particles; its owner calls `tick(seconds)`.
+- Rules for new clips: set out from the pose Nota is in, wind up before big moves, move feet only through the air (`score.step`, `score.jump`), never use a linear ease.
+- `tests/unit/buddy-motion.test.ts` measures every clip in every age, frame by frame (torn limbs, sliding feet, snaps, arms over the face), and cuts every movement off with every other one. Add a new clip to its list.
+- GSAP is only loaded together with Nota's life.
+- The playground is at `/dev/buddy` (development only): a button for every state, speed, slow motion, single frames, skeleton. In the console, `buddyFilm((a) => a.play(1), { every: 0.2 })` lays the frames of a movement side by side. Nota's place in the app comes after its approval (stage 3).
