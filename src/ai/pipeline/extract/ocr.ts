@@ -98,10 +98,14 @@ export async function ocrWords(image: HTMLCanvasElement, lang: OcrLanguage): Pro
   for (const block of data.blocks ?? [])
     for (const para of block.paragraphs)
       for (const line of para.lines) {
-        const lineHeight = line.bbox.y1 - line.bbox.y0
-        const baseline = line.bbox.y1 - lineHeight * 0.2
+        // Measured letter heights; the box of a line without "g" or "p" is lower than its neighbour's.
+        const { rowHeight } = line.rowAttributes ?? {}
+        const lineHeight = rowHeight > 0 ? rowHeight : line.bbox.y1 - line.bbox.y0
+        const base = line.baseline as typeof line.baseline & { has_baseline?: boolean }
+        const baseline = base?.has_baseline !== false && base?.y0 ? (base.y0 + base.y1) / 2 : line.bbox.y1 - lineHeight * 0.2
         for (const w of line.words) {
-          const text = w.text.trim()
+          // Direction marks around Arabic words are no text.
+          const text = w.text.replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '').trim()
           if (text) out.push({ text, confidence: w.confidence, x0: w.bbox.x0, x1: w.bbox.x1, baseline, lineHeight })
         }
       }

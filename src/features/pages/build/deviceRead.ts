@@ -17,23 +17,53 @@ export const GOOD_CONFIDENCE = 72
 /** Whether the device's reading can be used as it is. A page without words has nothing to read. */
 export const readsWell = (r: DeviceReading) => r.confidence >= GOOD_CONFIDENCE || r.words === 0
 
+/** Round bullets are no letter of any language: this is what the reader makes of them. */
+const LIKE_BULLET = /^[•·«»°¢©®*+~¥§]$/u
+
+const letterWidth = (w: OcrWord) => (w.x1 - w.x0) / w.text.length
+
+function linesOf(words: readonly OcrWord[]): OcrWord[][] {
+  const lines: OcrWord[][] = []
+  for (const w of words) {
+    const last = lines.at(-1)?.[0]
+    if (last && last.baseline === w.baseline && last.lineHeight === w.lineHeight) lines.at(-1)?.push(w)
+    else lines.push([w])
+  }
+  return lines
+}
+
 /** The words of a scan as segments: the same layout rules as for the text layer of a PDF. */
 export function segmentsFromWords(words: readonly OcrWord[], page: { page: number; width: number; height: number }): Segment[] {
-  // Single words that are hardly readable are mostly specks and parts of drawings.
-  const good = words.filter((w) => w.confidence >= 30 || (w.confidence >= 15 && w.text.length > 3))
-  const heights = good.map((w) => w.lineHeight).sort((a, b) => a - b)
-  const usual = heights[Math.floor(heights.length / 2)] ?? 10
-  const runs = good.map((w): StyledRun => {
-    // Line boxes vary by a few pixels; that is no other font size.
-    const near = Math.abs(w.lineHeight - usual) < usual * 0.24
-    return {
+  const middle = (values: number[]) => values.sort((x, y) => x - y)[Math.floor(values.length / 2)]
+  const rough = middle(words.map((w) => w.lineHeight)) ?? 10
+  const good = linesOf(words).flatMap((found) => {
+    // In a line from the right, the bullet stands at the right end, but is reported last.
+    const last = found.at(-1)
+    const line = last?.text === '٠' && found.length > 1 && last.x0 > (found[0]?.x0 ?? 0) ? [last, ...found.slice(0, -1)] : found
+    const letters = line.reduce((n, w) => n + w.text.length, 0)
+    const sure = line.reduce((n, w) => n + w.confidence * w.text.length, 0) / Math.max(1, letters)
+    // A line of signs, or one that is hardly readable, is mostly a speck or a part of a drawing.
+    if ((line[0]?.lineHeight ?? 0) < rough * 0.5 && letters < 6) return []
+    if (sure < (letters < 3 ? 70 : 45) || !line.some((w) => /[\p{L}\p{N}]/u.test(w.text))) return []
+    const [first, ...rest] = line
+    const bullet = first && rest.length > 0 && (LIKE_BULLET.test(first.text) || (first.confidence < 70 && /^[eo]$/.test(first.text)) || (first.text === '٠' && !/^[\d٠-٩]/.test(rest[0]?.text ?? '')))
+    return (bullet ? [{ ...first, text: '•' }, ...rest] : line).filter((w, i) => (bullet && i === 0) || w.confidence >= (/[\p{L}\p{N}]{3}/u.test(w.text) ? 25 : 55))
+  })
+  const usual = middle(good.map((w) => w.lineHeight)) ?? 10
+  const usualWidth = middle(good.map(letterWidth)) ?? 5
+  const runs = linesOf(good).flatMap((line) => {
+    const height = line[0]?.lineHeight ?? usual
+    const width = line.reduce((n, w) => n + w.x1 - w.x0, 0) / line.reduce((n, w) => n + w.text.length, 0)
+    // Heights are uncertain, above all in Arabic: letters of another size are wider or narrower too.
+    const same = Math.abs(height - usual) < usual * 0.16 || (height > usual ? width < usualWidth * 1.12 : width > usualWidth * 0.88)
+    return line.map((w): StyledRun => ({
       str: w.text,
       x: w.x0,
       y: page.height - w.baseline,
       width: w.x1 - w.x0,
-      size: (near ? usual : w.lineHeight) / 1.25,
+      size: (same ? usual : height) / 1.25,
       rtl: /[\u0600-\u06FF]/.test(w.text),
-    }
+    }))
   })
   return segmentsFromRuns([{ ...page, runs }])
 }

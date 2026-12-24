@@ -70,6 +70,26 @@ describe('reading a scan on the device', () => {
   })
 })
 
+describe('reading an Arabic scan', () => {
+  it('knows the bullet at the right end and ignores the specks above a line', () => {
+    const w = (text: string, x0: number, x1: number, baseline: number, lineHeight = 35, confidence = 90) => ({ text, x0, x1, baseline, lineHeight, confidence })
+    const words = [
+      w('-', 896, 909, 92, 13, 70),
+      w('النواة', 1030, 1079, 434),
+      w('تتحكم', 965, 1021, 434),
+      w('٠', 1091, 1098, 434, 35, 49),
+      w('الميتوكوندريا', 950, 1079, 484),
+      w('الطاقة', 890, 940, 484),
+      w('٠', 1091, 1098, 484, 35, 80),
+    ]
+    const segs = segmentsFromWords(words, { page: 1, width: 1200, height: 1568 })
+    expect(segs.map((s) => [s.text, s.kind])).toEqual([
+      ['النواة تتحكم', 'bullet'],
+      ['الميتوكوندريا الطاقة', 'bullet'],
+    ])
+  })
+})
+
 describe('laying a page out without AI', () => {
   it('builds headings, nested bullets, tables and cards', () => {
     const at = (y: number, x = 0.1, w = 0.3) => ({ x0: x, x1: x + w, y0: y, y1: y + 0.02 })
