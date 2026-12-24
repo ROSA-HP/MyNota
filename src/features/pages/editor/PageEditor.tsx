@@ -78,6 +78,13 @@ import { StickerPicker } from '../stickers/StickerPicker'
 import { setDrawingYDocGetter } from '../ink/DrawingNode'
 import { mapLinkDecorationsKey, setLinkedHeadingMapState } from '../bridge/mapLinkDecorations'
 
+export interface EditorActions {
+  openFind: () => void
+  openShortcuts: () => void
+  undo: () => void
+  redo: () => void
+}
+
 interface PageEditorProps {
   pageId: string
   lang?: 'en' | 'ar' | 'de'
@@ -104,7 +111,7 @@ interface PageEditorProps {
     initialAction?: PageAiAction,
   ) => void
   onApplyTemplateSettings?: (settings: Partial<PageSettings>) => void
-  onRegisterActions?: (actions: { openFind: () => void; openShortcuts: () => void }) => void
+  onRegisterActions?: (actions: EditorActions) => void
   /** The host (a board) keeps one undo history for all its cards. */
   externalUndo?: boolean
   /** Where menus and popovers go when the editor sits inside a zoomed board. */
@@ -523,6 +530,8 @@ export function PageEditor({
     onRegisterActions?.({
       openFind: () => setFindOpen(true),
       openShortcuts: () => setShortcutsOpen(true),
+      undo: () => void undoCoordRef.current?.undo(),
+      redo: () => void undoCoordRef.current?.redo(),
     })
   }, [onRegisterActions])
 
