@@ -41,10 +41,12 @@ export interface StageOptions {
   kept: () => Kept | undefined
 }
 
+/** Long enough to be on the chair with the book open. */
+const BACK = 3.4
 /** How long into a movement its still picture is taken, when the student wants no motion. */
 const STILL: Partial<Record<State, number>> = {
   wait: 2.4,
-  read: 2.6,
+  read: BACK,
   right: 2,
   streak: 2,
   wrong: 1.3,
@@ -176,7 +178,10 @@ export class Stage {
   /** Moves its mouth for a moment, for new words in the bubble. */
   say(seconds = 1.6) {
     this.act('talk', () => this.actor.talk(true))
-    this.later(seconds, () => this.act('talk', () => this.actor.talk(false), true))
+    this.later(seconds, () => {
+      this.actor.talk(false)
+      if (this.still) this.picture(BACK)
+    })
   }
 
   /** Nota as it is on the screen now. */
@@ -438,7 +443,7 @@ export class Stage {
     run()
     if (!this.still) return
     this.picture(STILL[what] ?? 0.6)
-    if (!lasts) this.later(1.6, () => this.picture(3))
+    if (!lasts) this.later(1.6, () => this.picture(BACK))
   }
   /** Runs the movement unseen up to this moment and fades to the pose it has then. */
   private picture(seconds: number) {

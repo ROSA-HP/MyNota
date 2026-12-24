@@ -109,8 +109,9 @@ export const reading: Clip = (s) => {
   if (!holding) s.grip(0, 'book', 'near', { x: 44, y: -14, turn: 0 })
   s.hands(0, { near: 'hold', far: 'hold' })
   s.key(0, holding ? 0.05 : 0.45, {
-    near: { x: 20, y: 57, turn: 24, bend: 1 },
-    far: { x: -8, y: 58, turn: 336, bend: -1 },
+    // Low enough that the mouth stays free.
+    near: { x: 20, y: 68, turn: 24, bend: 1 },
+    far: { x: -8, y: 69, turn: 336, bend: -1 },
   })
   s.key(0, 0.01, { far: { over: 1 } })
   s.key(holding ? 0 : 0.3, 0.25, { items: { book: { size: 1.2 } } }, 'back')
@@ -122,8 +123,8 @@ export const reading: Clip = (s) => {
   }
   // Turns the page.
   const t = 0.9 + lines * 1.25
-  s.key(t, 0.22, { far: { x: 4, y: 50, turn: 350 }, face: { gy: 0.6, brow: 5 } })
-  s.key(t + 0.24, 0.26, { far: { x: -8, y: 58, turn: 336 }, face: { gy: 0.75, brow: 2 } })
+  s.key(t, 0.22, { far: { x: 4, y: 61, turn: 350 }, face: { gy: 0.6, brow: 5 } })
+  s.key(t + 0.24, 0.26, { far: { x: -8, y: 69, turn: 336 }, face: { gy: 0.75, brow: 2 } })
   s.hold(t + 0.7)
 }
 
