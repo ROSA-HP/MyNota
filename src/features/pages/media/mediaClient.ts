@@ -210,6 +210,21 @@ export async function storeImage(mapId: string, pageId: string, image: Processed
   return { id: data.id, width: image.width, height: image.height }
 }
 
+/** The same picture work without uploading: for a page that exists only as a draft. */
+export async function keepImageLocally(file: Blob): Promise<StoredImage> {
+  let image: ProcessedImage
+  try {
+    image = await processImage(file)
+  } catch (e) {
+    throw e instanceof ImageError ? new UploadError({ kind: 'image', problem: e.problem }) : e
+  }
+  const id = crypto.randomUUID()
+  await writeCachedMedia(cacheOwner(), id, image.blob)
+  return { id, width: image.width, height: image.height }
+}
+export const localMedia = (id: string) => readCachedMedia(cacheOwner(), id)
+export const putLocalMedia = (id: string, blob: Blob) => writeCachedMedia(cacheOwner(), id, blob)
+
 export async function uploadImageFile(mapId: string, pageId: string, file: Blob): Promise<StoredImage> {
   let image: ProcessedImage
   try {

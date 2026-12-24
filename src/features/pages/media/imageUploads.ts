@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import * as Y from 'yjs'
 import { getBoardMap } from '../board/boardModel'
 import { PAGE_CONTENT_FRAGMENT } from '../live/pageDoc'
-import { UploadError, uploadImageFile, type StoredImage, type UploadProblem } from './mediaClient'
+import { UploadError, keepImageLocally, uploadImageFile, type StoredImage, type UploadProblem } from './mediaClient'
 import type { PageMedia } from './pictureContext'
 
 /** Origin for "the upload is done": saved and shared, but not a step of anyone's undo history. */
@@ -75,7 +75,7 @@ export async function startImageUpload(media: PageMedia, id: string, file: Blob)
   const preview = known?.file === file ? known.preview : URL.createObjectURL(file)
   set(id, { file, preview, state: 'working' })
   try {
-    const stored = await uploadImageFile(media.mapId, media.pageId, file)
+    const stored = media.local ? await keepImageLocally(file) : await uploadImageFile(media.mapId, media.pageId, file)
     // Undone in the meantime: keep the result, "redo" brings the picture back and picks it up.
     const found = media.doc ? patchPicture(media.doc, id, readyAttrs(stored)) : false
     if (found) set(id, null)

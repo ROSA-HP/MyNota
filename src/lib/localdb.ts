@@ -80,6 +80,17 @@ export interface CachedMedia {
   lastUsed: number
 }
 
+/** A page that is being built from a source: everything stays here until "Create page". */
+export interface StoredPageBuild {
+  id: string
+  userId: string
+  mapId: string
+  title: string
+  updatedAt: number
+  /** Read and checked by `features/pages/build/draft.ts`. */
+  draft: unknown
+}
+
 class LocalDb extends Dexie {
   keys!: EntityTable<StoredKey, 'id'>
   maps!: EntityTable<CachedMap, 'mapId'>
@@ -88,6 +99,7 @@ class LocalDb extends Dexie {
   docs!: EntityTable<CachedDoc, 'id'>
   pages!: EntityTable<CachedPage, 'id'>
   mediaCache!: EntityTable<CachedMedia, 'id'>
+  pageBuilds!: EntityTable<StoredPageBuild, 'id'>
 
   constructor() {
     super('mynota')
@@ -122,6 +134,7 @@ class LocalDb extends Dexie {
       pages: 'id, mapId, [userId+mapId]',
     })
     this.version(6).stores({ mediaCache: 'id, userId, lastUsed' })
+    this.version(7).stores({ pageBuilds: 'id, userId, mapId' })
   }
 }
 
@@ -135,7 +148,7 @@ export async function forgetAccountOnDevice(userId: string): Promise<void> {
   const mine = (id: string) => id.startsWith(`${userId}:`)
   await localDb.transaction(
     'rw',
-    [localDb.keys, localDb.maps, localDb.settings, localDb.files, localDb.docs, localDb.pages, localDb.mediaCache],
+    [localDb.keys, localDb.maps, localDb.settings, localDb.files, localDb.docs, localDb.pages, localDb.mediaCache, localDb.pageBuilds],
     async () => {
       await localDb.keys.filter((k) => mine(k.id)).delete()
       await localDb.settings.filter((s) => mine(s.id)).delete()
@@ -144,6 +157,7 @@ export async function forgetAccountOnDevice(userId: string): Promise<void> {
       await localDb.docs.filter((d) => d.userId === userId).delete()
       await localDb.pages.filter((p) => p.userId === userId).delete()
       await localDb.mediaCache.where('userId').equals(userId).delete()
+      await localDb.pageBuilds.where('userId').equals(userId).delete()
     },
   )
 }
