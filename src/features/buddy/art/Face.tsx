@@ -186,17 +186,39 @@ export function Mouth({ shape }: { shape: MouthShape }) {
   }
 }
 
-interface EyeSpec {
+export interface EyeSpec {
   x: number
   y: number
   rx: number
   ry: number
 }
 /** The eye on the spine side is nearer to us, so it is larger. */
-const EYES: [near: EyeSpec, far: EyeSpec] = [
+export const EYES: [near: EyeSpec, far: EyeSpec] = [
   { x: -19, y: 0, rx: 17.5, ry: 25 },
   { x: 18, y: -2, rx: 15, ry: 23 },
 ]
+
+/** The upper lid closed by `lid` 0…1; the lower one is pushed up by `lower`. */
+export function lidPath({ rx, ry }: EyeSpec, lid: number) {
+  const y = -ry + 2 * ry * lid
+  return `M${-rx - 3} ${-ry - 4}H${rx + 3}V${y}C${rx * 0.4} ${y + ry * 0.14} ${-rx * 0.4} ${y + ry * 0.14} ${-rx - 3} ${y}Z`
+}
+export function lowerLidPath({ rx, ry }: EyeSpec, lower: number) {
+  const y = ry - 2 * ry * lower
+  return `M${-rx - 3} ${ry + 4}H${rx + 3}V${y}C${rx * 0.4} ${y - ry * 0.2} ${-rx * 0.4} ${y - ry * 0.2} ${-rx - 3} ${y}Z`
+}
+export const pupilAt = ({ rx, ry }: EyeSpec, gx: number, gy: number) =>
+  `translate(${gx * rx * 0.42} ${gy * ry * 0.4 + ry * 0.08})`
+
+/** Where the brows sit when they are relaxed, [near, far]. */
+export const BROWS = [
+  { x: -21, y: -33, flip: -1 },
+  { x: 20, y: -34, flip: 1 },
+] as const
+export const browAt = (i: 0 | 1, up: number, tilt: number) => {
+  const { x, y, flip } = BROWS[i]
+  return `translate(${x} ${y - up}) rotate(${tilt * flip}) scale(${flip} 1)`
+}
 
 export function Eye({ x, y, rx, ry, look, skin }: EyeSpec & { look: Look; skin: string }) {
   const id = useId()
@@ -223,8 +245,7 @@ export function Eye({ x, y, rx, ry, look, skin }: EyeSpec & { look: Look; skin: 
       </g>
     )
   }
-  const lidY = -ry + 2 * ry * lid
-  const lowY = ry - 2 * ry * lower
+  const eye = { x, y, rx, ry }
   return (
     <g data-part="eye" transform={`translate(${x} ${y})`}>
       <clipPath id={id}>
@@ -236,10 +257,7 @@ export function Eye({ x, y, rx, ry, look, skin }: EyeSpec & { look: Look; skin: 
           d={`M${-rx} ${-ry}H${rx}V${-ry * 0.55}C${rx * 0.4} ${-ry * 0.82} ${-rx * 0.4} ${-ry * 0.82} ${-rx} ${-ry * 0.5}Z`}
           fill={C.mist}
         />
-        <g
-          data-part="pupil"
-          transform={`translate(${gx * rx * 0.42} ${gy * ry * 0.4 + ry * 0.08})`}
-        >
+        <g data-part="pupil" transform={pupilAt(eye, gx, gy)}>
           <ellipse rx={rx * 0.56} ry={ry * 0.6} fill={C.ink} />
           <path
             data-part="iris"
@@ -261,7 +279,7 @@ export function Eye({ x, y, rx, ry, look, skin }: EyeSpec & { look: Look; skin: 
         {lid > 0 && (
           <path
             data-part="lid"
-            d={`M${-rx - 3} ${-ry - 4}H${rx + 3}V${lidY}C${rx * 0.4} ${lidY + ry * 0.14} ${-rx * 0.4} ${lidY + ry * 0.14} ${-rx - 3} ${lidY}Z`}
+            d={lidPath(eye, lid)}
             fill={skin}
             stroke={C.ink}
             strokeWidth={LINE.inner}
@@ -270,7 +288,7 @@ export function Eye({ x, y, rx, ry, look, skin }: EyeSpec & { look: Look; skin: 
         {lower > 0 && (
           <path
             data-part="lower-lid"
-            d={`M${-rx - 3} ${ry + 4}H${rx + 3}V${lowY}C${rx * 0.4} ${lowY - ry * 0.2} ${-rx * 0.4} ${lowY - ry * 0.2} ${-rx - 3} ${lowY}Z`}
+            d={lowerLidPath(eye, lower)}
             fill={skin}
             stroke={C.ink}
             strokeWidth={LINE.inner}
@@ -282,11 +300,11 @@ export function Eye({ x, y, rx, ry, look, skin }: EyeSpec & { look: Look; skin: 
   )
 }
 
-function Brow({ x, y, flip, look }: { x: number; y: number; flip: 1 | -1; look: Look }) {
+function Brow({ i, look }: { i: 0 | 1; look: Look }) {
   return (
     <path
       data-part="brow"
-      transform={`translate(${x} ${y - (look.brow ?? 0)}) rotate(${(look.tilt ?? 0) * flip}) scale(${flip} 1)`}
+      transform={browAt(i, look.brow ?? 0, look.tilt ?? 0)}
       d="M-11 3.5C-7-4 4-7 11-2C12.5-0.5 12 2 9.5 1.8C2-1.5-4 0-8.5 5.5C-10.5 7-12 5.5-11 3.5Z"
       fill={C.ink}
     />
@@ -305,11 +323,54 @@ export function Face({ look, skin }: { look: Look; skin: string }) {
       </g>
       <Eye {...near} look={look} skin={skin} />
       <Eye {...far} look={look} skin={skin} />
-      <Brow x={-21} y={-33} flip={-1} look={look} />
-      <Brow x={20} y={-34} flip={1} look={look} />
+      <Brow i={0} look={look} />
+      <Brow i={1} look={look} />
       <g data-part="mouth" transform="translate(1 42)">
         <Mouth shape={look.mouth} />
       </g>
     </g>
+  )
+}
+
+const RIGGED: Look = { mouth: 'smile', lid: 0.06, lower: 0.01 }
+
+/**
+ * The same face with every drawing in it at once: eyes open, happy and asleep, and all mouths.
+ * The painter shows one of each and moves lids, pupils and brows.
+ */
+export function RiggedFace({ skin }: { skin: string }) {
+  return (
+    <>
+      <g data-part="cheeks" fill={C.coral} opacity={0.65}>
+        <ellipse cx={-35} cy={27} rx={8.5} ry={5.5} />
+        <ellipse cx={34} cy={24} rx={7} ry={5.2} />
+      </g>
+      {EYES.map((eye, i) => (
+        <g key={i} data-rig={`eye-${i}`}>
+          <g data-rig={`open-${i}`}>
+            <Eye {...eye} x={0} y={0} look={RIGGED} skin={skin} />
+          </g>
+          <g data-rig={`happy-${i}`} display="none">
+            <Eye {...eye} x={0} y={0} look={{ mouth: 'smile', closed: 'happy' }} skin={skin} />
+          </g>
+          <g data-rig={`sleep-${i}`} display="none">
+            <Eye {...eye} x={0} y={0} look={{ mouth: 'smile', closed: 'sleep' }} skin={skin} />
+          </g>
+        </g>
+      ))}
+      <g data-rig="brow-0">
+        <Brow i={0} look={RIGGED} />
+      </g>
+      <g data-rig="brow-1">
+        <Brow i={1} look={RIGGED} />
+      </g>
+      <g data-part="mouth" data-rig="mouth" transform="translate(1 42)">
+        {MOUTHS.map((m) => (
+          <g key={m} data-rig={`mouth-${m}`} display="none">
+            <Mouth shape={m} />
+          </g>
+        ))}
+      </g>
+    </>
   )
 }
