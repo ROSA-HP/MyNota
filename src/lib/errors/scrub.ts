@@ -13,6 +13,7 @@ const MAX_FRAMES = 15
 
 const SECRETS: RegExp[] = [
   /AIza[0-9A-Za-z_-]{20,}/g, // Google API keys
+  /\bAQ\.[0-9A-Za-z_-]{20,}/g, // Google API keys, newer format
   /sk-ant-[0-9A-Za-z_-]{10,}/g, // Anthropic
   /sk-[0-9A-Za-z_-]{16,}/g, // OpenAI-style
   /\bBearer\s+[^\s"'`]+/gi,
