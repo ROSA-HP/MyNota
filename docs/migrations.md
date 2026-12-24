@@ -32,6 +32,7 @@ security and is meant to run **once**, in order.
 | 22 | `20261223090000_pages_soft_delete.sql` | Pages V2 | `pages.deleted_at` (30-day trash) |
 | 23 | `20261224090000_pages_board.sql` | Pages V2, 14 | `pages.board_json` (at most 3 MB, in search, copies and share links); pages in the trash no longer show in share links, copies and search |
 | 24 | `20261224100000_page_media.sql` | Pages V2, 15 | the private bucket `page-media` and its rules, `page_media`, `media_trash`, quotas, the switch `features.images`. **Also two Edge Functions, below** |
+| 25 | `20261224120000_lessons.sql` | Library | the view `lessons` (pages under their subject) and its index. The library works without it, only a little slower |
 
 ## Which ones does my database already have?
 

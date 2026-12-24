@@ -39,6 +39,7 @@ from (values
   (23, '20261224090000_pages_board.sql',             exists (select 1 from information_schema.columns
                                                      where table_schema = 'public' and table_name = 'pages'
                                                        and column_name = 'board_json')),
-  (24, '20261224100000_page_media.sql',              to_regclass('public.page_media') is not null)
+  (24, '20261224100000_page_media.sql',              to_regclass('public.page_media') is not null),
+  (25, '20261224120000_lessons.sql',                 to_regclass('public.lessons') is not null)
 ) as m (step, file, applied)
 order by step;
