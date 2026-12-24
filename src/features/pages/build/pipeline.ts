@@ -3,7 +3,7 @@ import type { OcrLanguage } from '@/ai/pipeline/extract/ocr'
 import { AiQueue } from '@/ai/queue'
 import type { PromptImage, ProviderAdapter } from '@/ai/types'
 import type { PagePlan } from '@/ai/schemas/pageOrganise'
-import { organise, splitSections } from './organise'
+import { MAX_SEGMENTS, organise } from './organise'
 import { blobToBase64, blobToCanvas, type ReadPage } from './readSource'
 import { appendSegments } from './segments'
 import { flagDisagreements, transcribe, PAGES_PER_REQUEST } from './transcribe'
@@ -49,10 +49,9 @@ async function deviceOcr(page: ReadPage, language: OcrLanguage): Promise<string>
   return lines.map((l) => l.text).join('\n')
 }
 
-/** How many requests this will take, before anything is sent. */
-export function estimateRequests(input: { text: readonly Segment[]; textPages: readonly Segment[]; scans: number }): number {
-  const known = splitSections([...input.text, ...input.textPages]).length
-  return Math.ceil(input.scans / PAGES_PER_REQUEST) + known + (input.scans ? Math.max(1, Math.ceil(input.scans / 3)) : 0)
+/** How many requests this will take, before anything is sent. A page holds about 40 lines. */
+export function estimateRequests(input: { segments: number; pages: number; scans: number }): number {
+  return Math.ceil(input.scans / PAGES_PER_REQUEST) + Math.max(1, Math.ceil((input.segments + input.pages * 40) / MAX_SEGMENTS))
 }
 
 const promptImage = async (p: ReadPage): Promise<PromptImage | null> =>

@@ -9,7 +9,7 @@ import type { BuildSettings, Segment } from './types'
 
 /** One request's share of the source. The reply is about as long as the text it arranges. */
 const MAX_CHARS = 9_000
-const MAX_SEGMENTS = 110
+export const MAX_SEGMENTS = 110
 const MIN_SPLIT = 6
 export const ORGANISE_MAX_TOKENS = 32_000
 
