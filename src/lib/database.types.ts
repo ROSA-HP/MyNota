@@ -277,6 +277,7 @@ export type PagePalette =
   | 'graphite'
 export type PageFontPair = 'pencil' | 'pen' | 'script' | 'clean'
 export type PageRings = 'none' | 'binder' | 'spiral'
+export type PageTextSize = 'small' | 'normal' | 'large' | 'xlarge' | 'huge'
 export type PageWidth = 'a4' | 'wide' | 'fluid' | 'full'
 export type PageDensity = 'compact' | 'normal' | 'relaxed'
 export type PageTitleStyle = 'brush' | 'ribbon' | 'tape' | 'outline' | 'plain'
@@ -298,6 +299,7 @@ export type NotebookLookSettings = {
   sketchy?: boolean
   smartSymbols?: boolean
   arrowFlip?: PageArrowFlip
+  textSize?: PageTextSize
 }
 
 /** `paged`/`infinite`: sketch pages. `sheets`/`continuous`/`board`: writing pages. */

@@ -1,6 +1,6 @@
 export const SIDEBAR_WIDTH_MIN = 240
 export const SIDEBAR_WIDTH_MAX = 420
-export const SIDEBAR_WIDTH_DEFAULT = 300
+export const SIDEBAR_WIDTH_DEFAULT = 256
 export const OUTLINE_AUTO_COLLAPSE_PX = 1700
 export const RECENT_PAGES_MAX = 5
 

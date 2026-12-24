@@ -145,6 +145,7 @@ describe('notebook settings & looks presets', () => {
       sketchy: false,
       smartSymbols: DEFAULT_NOTEBOOK_SETTINGS.smartSymbols,
       arrowFlip: DEFAULT_NOTEBOOK_SETTINGS.arrowFlip,
+      textSize: DEFAULT_NOTEBOOK_SETTINGS.textSize,
     })
 
     expect(sanitizeLookPatch({ palette: 'golden', bogus: 123, paper: 'bad' })).toEqual({

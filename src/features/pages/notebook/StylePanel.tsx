@@ -12,6 +12,8 @@ import {
   PAGE_BORDERS,
   PAGE_BULLET_STYLES,
   PAGE_DENSITIES,
+  PAGE_TEXT_SIZES,
+  TEXT_SCALE,
   PAGE_FONT_PAIRS,
   PAGE_MATH_SIZES,
   PAGE_PALETTES,
@@ -292,6 +294,34 @@ export function StylePanel({
                       </button>
                     )
                   })}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="mb-2 text-xs font-bold text-ink-faint uppercase">
+                  {t('pages.style.textSizeLabel')}
+                </h3>
+                <div role="group" aria-label={t('pages.style.textSizeLabel')} className="grid grid-cols-5 gap-1.5">
+                  {PAGE_TEXT_SIZES.map((textSize) => (
+                    <button
+                      key={textSize}
+                      type="button"
+                      disabled={!canEdit}
+                      aria-label={t(`pages.style.textSizes.${textSize}`)}
+                      title={t(`pages.style.textSizes.${textSize}`)}
+                      aria-pressed={nb.textSize === textSize}
+                      onClick={() => onUpdateSettings({ textSize })}
+                      style={{ fontSize: Math.round(15 * TEXT_SCALE[textSize]) }}
+                      className={cn(
+                        'flex h-11 cursor-pointer items-center justify-center rounded-neo border-2 font-bold transition-colors disabled:cursor-default',
+                        nb.textSize === textSize
+                          ? 'border-line bg-selected text-selected-ink'
+                          : 'border-line-soft bg-paper hover:border-line',
+                      )}
+                    >
+                      Aa
+                    </button>
+                  ))}
                 </div>
               </div>
 

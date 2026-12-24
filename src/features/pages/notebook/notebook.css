@@ -361,7 +361,7 @@
 .mynota-nb-container {
   --zoom: 1;
   --nb-line-step: 30px;
-  --ln: calc(var(--nb-line-step) * var(--zoom));
+  --ln: calc(var(--nb-line-step) * var(--zoom) * var(--ts, 1));
   width: 100%;
   margin-inline: auto;
   transition: max-width 200ms var(--ease-soft, ease);
@@ -379,7 +379,7 @@
   max-width: calc(794px * var(--zoom));
 }
 .mynota-nb-container[data-nb-width='wide'] {
-  max-width: calc(1100px * var(--zoom));
+  max-width: calc(1360px * var(--zoom));
 }
 .mynota-nb-container[data-nb-width='full'],
 .mynota-nb-container[data-nb-width='fluid'] {
@@ -389,12 +389,12 @@
 .mynota-page-sheet[data-nb-palette] {
   --zoom: 1;
   --nb-line-step: 30px;
-  --ln: calc(var(--nb-line-step) * var(--zoom));
+  --ln: calc(var(--nb-line-step) * var(--zoom) * var(--ts, 1));
   --nb-ring-pad: 0px;
   --nb-margin-pad: 0px;
   --nb-font-body: 'Patrick Hand', 'Playpen Sans Arabic', 'IBM Plex Sans Arabic', cursive, sans-serif;
   --nb-font-heading: 'Permanent Marker', 'Kalam', 'Reem Kufi', cursive, sans-serif;
-  --note-size: calc(18px * var(--zoom));
+  --note-size: calc(18px * var(--zoom, 1) * var(--ts, 1));
   --note-lift: 0px;
   position: relative;
   background-color: var(--nb-paper);
@@ -431,7 +431,7 @@
 .mynota-nb-font-preview[data-nb-font='pencil'] {
   --nb-font-body: 'Patrick Hand', 'Playpen Sans Arabic', 'IBM Plex Sans Arabic', cursive, sans-serif;
   --nb-font-heading: 'Permanent Marker', 'Kalam', 'Reem Kufi', cursive, sans-serif;
-  --note-size: calc(18px * var(--zoom, 1));
+  --note-size: calc(18px * var(--zoom, 1) * var(--ts, 1));
   --note-lift: 0px;
 }
 
@@ -439,7 +439,7 @@
 .mynota-nb-font-preview[data-nb-font='pen'] {
   --nb-font-body: 'Kalam', 'Playpen Sans Arabic', 'IBM Plex Sans Arabic', cursive, sans-serif;
   --nb-font-heading: 'Kalam', 'Reem Kufi', cursive, sans-serif;
-  --note-size: calc(16.5px * var(--zoom, 1));
+  --note-size: calc(16.5px * var(--zoom, 1) * var(--ts, 1));
   --note-lift: 1px;
 }
 
@@ -447,7 +447,7 @@
 .mynota-nb-font-preview[data-nb-font='script'] {
   --nb-font-body: 'Caveat', 'Kalam', 'Aref Ruqaa', 'Playpen Sans Arabic', cursive, sans-serif;
   --nb-font-heading: 'Caveat', 'Aref Ruqaa', cursive, sans-serif;
-  --note-size: calc(20.5px * var(--zoom, 1));
+  --note-size: calc(20.5px * var(--zoom, 1) * var(--ts, 1));
   --note-lift: 1.5px;
 }
 
@@ -455,7 +455,7 @@
 .mynota-nb-font-preview[data-nb-font='clean'] {
   --nb-font-body: 'Space Grotesk', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
   --nb-font-heading: 'Space Grotesk', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
-  --note-size: calc(15.5px * var(--zoom, 1));
+  --note-size: calc(15.5px * var(--zoom, 1) * var(--ts, 1));
   --note-lift: 0px;
 }
 
@@ -464,28 +464,28 @@
 .mynota-page-sheet[data-nb-font='pencil'] :lang(ar) {
   --nb-font-body: 'Playpen Sans Arabic', 'IBM Plex Sans Arabic', sans-serif;
   --nb-font-heading: 'Reem Kufi', 'Playpen Sans Arabic', 'IBM Plex Sans Arabic', sans-serif;
-  --note-size: calc(16.5px * var(--zoom, 1));
+  --note-size: calc(16.5px * var(--zoom, 1) * var(--ts, 1));
   letter-spacing: 0;
 }
 .mynota-page-sheet[data-nb-font='pen']:lang(ar),
 .mynota-page-sheet[data-nb-font='pen'] :lang(ar) {
   --nb-font-body: 'Playpen Sans Arabic', 'IBM Plex Sans Arabic', sans-serif;
   --nb-font-heading: 'Reem Kufi', 'IBM Plex Sans Arabic', sans-serif;
-  --note-size: calc(16.5px * var(--zoom, 1));
+  --note-size: calc(16.5px * var(--zoom, 1) * var(--ts, 1));
   letter-spacing: 0;
 }
 .mynota-page-sheet[data-nb-font='script']:lang(ar),
 .mynota-page-sheet[data-nb-font='script'] :lang(ar) {
   --nb-font-body: 'Aref Ruqaa', 'Playpen Sans Arabic', 'IBM Plex Sans Arabic', serif;
   --nb-font-heading: 'Aref Ruqaa', 'Reem Kufi', serif;
-  --note-size: calc(17.5px * var(--zoom, 1));
+  --note-size: calc(17.5px * var(--zoom, 1) * var(--ts, 1));
   letter-spacing: 0;
 }
 .mynota-page-sheet[data-nb-font='clean']:lang(ar),
 .mynota-page-sheet[data-nb-font='clean'] :lang(ar) {
   --nb-font-body: 'IBM Plex Sans Arabic', 'Space Grotesk', sans-serif;
   --nb-font-heading: 'IBM Plex Sans Arabic', 'Space Grotesk', sans-serif;
-  --note-size: calc(15.5px * var(--zoom, 1));
+  --note-size: calc(15.5px * var(--zoom, 1) * var(--ts, 1));
   letter-spacing: 0;
 }
 
@@ -634,8 +634,8 @@
 }
 @media (min-width: 640px) {
   .mynota-sheet-inner {
-    padding-inline-start: calc(36px + var(--nb-ring-pad) + var(--nb-margin-pad));
-    padding-inline-end: 38px;
+    padding-inline-start: calc(28px + var(--nb-ring-pad) + var(--nb-margin-pad));
+    padding-inline-end: 28px;
     padding-block: 28px;
   }
 }
@@ -839,20 +839,20 @@
 }
 
 .mynota-page-sheet[data-nb-palette] .mynota-editor .mynota-prosemirror h1 {
-  font-size: min(calc(1.42 * var(--note-size)), calc(38px * var(--zoom, 1)));
+  font-size: min(calc(1.42 * var(--note-size)), calc(38px * var(--zoom, 1) * var(--ts, 1)));
   line-height: 1.22;
   counter-reset: nb-h2;
 }
 .mynota-page-sheet[data-nb-palette] .mynota-editor .mynota-prosemirror h2 {
-  font-size: min(calc(1.22 * var(--note-size)), calc(28px * var(--zoom, 1)));
+  font-size: min(calc(1.22 * var(--note-size)), calc(28px * var(--zoom, 1) * var(--ts, 1)));
   line-height: 1.26;
 }
 .mynota-page-sheet[data-nb-palette] .mynota-editor .mynota-prosemirror h3 {
-  font-size: min(calc(1.1 * var(--note-size)), calc(23px * var(--zoom, 1)));
+  font-size: min(calc(1.1 * var(--note-size)), calc(23px * var(--zoom, 1) * var(--ts, 1)));
   line-height: 1.3;
 }
 .mynota-page-sheet[data-nb-palette] .mynota-editor .mynota-prosemirror h4 {
-  font-size: min(var(--note-size), calc(20px * var(--zoom, 1)));
+  font-size: min(var(--note-size), calc(20px * var(--zoom, 1) * var(--ts, 1)));
   line-height: 1.34;
 }
 

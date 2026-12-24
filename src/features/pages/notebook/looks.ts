@@ -6,7 +6,7 @@ export interface NotebookLookPreset {
   id: string
   labelKey: ParseKeys
   descKey: ParseKeys
-  settings: Omit<Required<NotebookLookSettings>, 'smartSymbols' | 'arrowFlip' | 'density'>
+  settings: Omit<Required<NotebookLookSettings>, 'smartSymbols' | 'arrowFlip' | 'density' | 'textSize'>
 }
 
 export const NOTEBOOK_LOOKS: readonly NotebookLookPreset[] = [
@@ -19,7 +19,7 @@ export const NOTEBOOK_LOOKS: readonly NotebookLookPreset[] = [
       palette: 'mint-teal',
       fontPair: 'pencil',
       rings: 'binder',
-      width: 'a4',
+      width: 'full',
       titleStyle: 'brush',
       bulletStyle: 'dot',
       border: 'none',
@@ -35,7 +35,7 @@ export const NOTEBOOK_LOOKS: readonly NotebookLookPreset[] = [
       palette: 'cherry',
       fontPair: 'pencil',
       rings: 'spiral',
-      width: 'a4',
+      width: 'full',
       titleStyle: 'tape',
       bulletStyle: 'heart',
       border: 'none',
@@ -51,7 +51,7 @@ export const NOTEBOOK_LOOKS: readonly NotebookLookPreset[] = [
       palette: 'golden',
       fontPair: 'pen',
       rings: 'none',
-      width: 'a4',
+      width: 'full',
       titleStyle: 'ribbon',
       bulletStyle: 'dash',
       border: 'line',
@@ -67,7 +67,7 @@ export const NOTEBOOK_LOOKS: readonly NotebookLookPreset[] = [
       palette: 'lavender',
       fontPair: 'pen',
       rings: 'none',
-      width: 'a4',
+      width: 'full',
       titleStyle: 'outline',
       bulletStyle: 'arrow',
       border: 'corners',
@@ -83,7 +83,7 @@ export const NOTEBOOK_LOOKS: readonly NotebookLookPreset[] = [
       palette: 'rose',
       fontPair: 'script',
       rings: 'binder',
-      width: 'a4',
+      width: 'full',
       titleStyle: 'tape',
       bulletStyle: 'star',
       border: 'none',
@@ -99,7 +99,7 @@ export const NOTEBOOK_LOOKS: readonly NotebookLookPreset[] = [
       palette: 'navy-ink',
       fontPair: 'pen',
       rings: 'none',
-      width: 'a4',
+      width: 'full',
       titleStyle: 'ribbon',
       bulletStyle: 'check',
       border: 'double',
@@ -115,7 +115,7 @@ export const NOTEBOOK_LOOKS: readonly NotebookLookPreset[] = [
       palette: 'graphite',
       fontPair: 'clean',
       rings: 'none',
-      width: 'a4',
+      width: 'full',
       titleStyle: 'plain',
       bulletStyle: 'dot',
       border: 'none',

@@ -325,7 +325,7 @@ export function PagesView({
             ? 'flex flex-col overflow-hidden mynota-nb-desk'
             : board
               ? 'flex flex-col overflow-hidden mynota-nb-desk'
-            : 'paper-dots mynota-nb-desk mynota-pages-scroll overflow-y-auto px-3 py-4 sm:px-6 sm:py-5',
+            : 'paper-dots mynota-nb-desk mynota-pages-scroll overflow-y-auto px-2 py-3 sm:px-3',
         )}
       >
         {/* Reopen sidebar tab on desktop when collapsed */}
