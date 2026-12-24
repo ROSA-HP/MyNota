@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
   BookOpen,
-  FileText,
   House,
   Layers,
   LogOut,
@@ -55,7 +54,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation()
   const profile = useAuth((s) => s.profile)
   const signOut = useAuth((s) => s.signOut)
-  const pagesEnabled = useAppSettings((s) => s.pagesEnabled)
   const invites = useInvites((s) => s.invites.length)
   const due = useOverview((s) =>
     s.data ? Object.values(s.data.decks).reduce((n, d) => n + d.due, 0) : 0,
@@ -82,12 +80,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             </Badge>
           )}
         </NavLink>
-        {pagesEnabled && (
-          <NavLink to="/pages" className={navLinkClass} onClick={onNavigate}>
-            <NavIcon Icon={FileText} tile="group-aria-[current=page]:bg-ch-mint" />
-            {t('nav.pages')}
-          </NavLink>
-        )}
         <NavLink to="/flashcards" className={navLinkClass} onClick={onNavigate}>
           <NavIcon Icon={Layers} tile="group-aria-[current=page]:bg-ch-pink" />
           {t('nav.flashcards')}

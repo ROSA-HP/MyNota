@@ -90,7 +90,7 @@ function PagesBar({ firstMap }: { firstMap: MapRow }) {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2.5">
-        <Link to={`/maps/${firstMap.id}/pages`} className={buttonClasses({})}>
+        <Link to="/library?show=lessons" className={buttonClasses({})}>
           <FileText size={16} aria-hidden />
           {t('home.pagesBar.openPages')}
         </Link>

@@ -379,6 +379,21 @@ export type PageRow = {
   deleted_at?: string | null
 }
 
+/** `lessons` view: a written page under its subject, through the map it belongs to. */
+export type LessonRow = Pick<
+  PageRow,
+  | 'id'
+  | 'map_id'
+  | 'parent_id'
+  | 'kind'
+  | 'title'
+  | 'icon'
+  | 'word_count'
+  | 'sort_order'
+  | 'created_at'
+  | 'updated_at'
+> & { map_title: string; subject_id: string | null; subject_name: string | null }
+
 /** media_overview(): the pictures of one map and how much room is left. */
 export interface MediaOverview {
   user_used: number
@@ -656,7 +671,7 @@ export type Database = {
       login_events: Table<LoginEventRow, never, never>
       app_settings: Table<AppSettingRow, never, never>
     }
-    Views: { [_ in never]: never }
+    Views: { lessons: { Row: LessonRow; Relationships: [] } }
     Functions: {
       username_available: { Args: { candidate: string }; Returns: boolean }
       map_role: { Args: { target_map: string }; Returns: 'owner' | 'editor' | 'viewer' | null }

@@ -99,6 +99,11 @@ export function PagesRoute() {
     () => new URLSearchParams(location.search).get('today') === '1',
     [location.search],
   )
+  /** Title of a lesson the library asked for (`?new=`). */
+  const newTitle = useMemo(
+    () => new URLSearchParams(location.search).get('new')?.trim() || null,
+    [location.search],
+  )
   const scrollUid = location.hash ? decodeURIComponent(location.hash.slice(1)) : null
   const userId = useAuth((s) => s.session?.user.id)
   const profileCreatedAt = useAuth((s) => s.profile?.created_at)
@@ -124,6 +129,8 @@ export function PagesRoute() {
   const flushSnapshot = usePagesStore((s) => s.flushSnapshot)
 
   const canEdit = !wsFromCache && !pagesFromCache && (role === 'owner' || role === 'editor')
+  /** The cached copy is on screen and the real one is on its way: nothing can be created yet. */
+  const stillCached = (wsFromCache || pagesFromCache) && navigator.onLine
   const subject = useSubject(wsMap?.subject_id)
 
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -173,6 +180,7 @@ export function PagesRoute() {
 
   useEffect(() => {
     if (!wantsToday || !mapId || pagesStatus !== 'ready' || wsStatus !== 'ready') return
+    if (stillCached) return
     if (todayHandledRef.current === mapId) return
     todayHandledRef.current = mapId
     let cancelled = false
@@ -201,7 +209,25 @@ export function PagesRoute() {
     return () => {
       cancelled = true
     }
-  }, [wantsToday, mapId, pagesStatus, wsStatus, i18n.language, t, canEdit, setStoreCanEdit, navigate])
+  }, [wantsToday, stillCached, mapId, pagesStatus, wsStatus, i18n.language, t, canEdit, setStoreCanEdit, navigate])
+
+  // A new lesson from the library: create it once, then open it (and forget the `?new=`).
+  const newHandledRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!newTitle || !mapId || pagesStatus !== 'ready' || wsStatus !== 'ready') return
+    if (stillCached) return
+    const key = `${mapId}:${location.key}`
+    if (newHandledRef.current === key) return
+    newHandledRef.current = key
+    setStoreCanEdit(canEdit)
+    void usePagesStore
+      .getState()
+      .createEntry({ kind: 'page', title: newTitle })
+      .then((page) => {
+        if (!page) toast(t('library.lesson.notCreated'), 'danger')
+        navigate(`/maps/${mapId}/pages${page ? `/${page.id}` : ''}`, { replace: true })
+      })
+  }, [newTitle, stillCached, mapId, pagesStatus, wsStatus, location.key, canEdit, setStoreCanEdit, navigate, t])
 
   useEffect(() => {
     if (!mapId || pagesStatus !== 'ready' || wsStatus !== 'ready' || wantsToday) return
