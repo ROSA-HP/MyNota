@@ -1,11 +1,11 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Pencil } from '@/features/buddy/art/Extras'
 import { Face, MOUTHS, type Look, type MouthShape } from '@/features/buddy/art/Face'
 import { HAND_POSES, Hand } from '@/features/buddy/art/Hand'
-import { Nota, STANDING, VIEW_BOX, type Stance } from '@/features/buddy/art/Nota'
-import { NotaSide } from '@/features/buddy/art/NotaSide'
-import { C, COVERS } from '@/features/buddy/art/palette'
+import { C } from '@/features/buddy/art/palette'
 import { PHASES, type Phase } from '@/features/buddy/art/phases'
+import { restPose, type Pose } from '@/features/buddy/rig/pose'
+import { Puppet } from '@/features/buddy/rig/Puppet'
 
 /**
  * Development only: Nota's model sheet (gate 1). The artwork alone, nothing moves yet.
@@ -36,39 +36,80 @@ const LOOKS: Record<MouthShape, Omit<Look, 'mouth'>> = {
   talk: { brow: 4, gaze: [0.2, 0.1] },
 }
 
-/** A stance of its own for every phase, so the sheet also shows the posture of each age. */
-const STANCES: Record<Phase, Stance> = {
-  1: {
-    ...STANDING,
-    body: { x: 0, y: 0, lean: 5 },
-    near: { x: -42, y: -26, pose: 'open', turn: -36, bend: -1 },
-    far: { x: 43, y: -24, pose: 'open', turn: 34, bend: 1 },
-    nearFoot: { x: -20, y: 0, flip: true, bend: 1 },
-    farFoot: { x: 24, y: -3, turn: -14, bend: -1 },
-    look: { mouth: 'grin', gaze: [0, -0.3], brow: 6, lid: 0 },
-  },
-  2: { ...STANDING, look: { mouth: 'smile', gaze: [0.5, 0], brow: 3 } },
-  3: {
-    ...STANDING,
-    near: { x: -32, y: 30, pose: 'fist', turn: 150, bend: 1 },
-    far: { x: 40, y: -30, pose: 'point', turn: 8, bend: 1 },
-    look: { mouth: 'smirk', gaze: [0.5, -0.1], brow: 3, lid: 0.12 },
-  },
-  4: {
-    ...STANDING,
-    body: { x: 4, y: 0, lean: -1 },
-    near: { x: -34, y: 30, pose: 'fist', turn: 186, bend: 1 },
-    far: { x: 38, y: -24, pose: 'thumbsUp', turn: 6, bend: 1 },
-    look: { mouth: 'smile', gaze: [0.4, 0.1], brow: 1, lid: 0.3 },
-  },
-  5: {
-    ...STANDING,
-    body: { x: 4, y: 0, lean: 0 },
-    near: { x: -34, y: 26, pose: 'fist', turn: 160, bend: 1 },
-    far: { x: 34, y: -38, pose: 'open', turn: 8, bend: 1 },
-    look: { mouth: 'smirk', gaze: [0.4, 0], brow: 0, tilt: -10, lid: 0.16 },
-  },
+/** The drawing's box: the ground is y = 0 and the middle of the feet x = 0. */
+const VIEW_BOX = '-150 -266 300 286'
+
+const posed = (phase: Phase, change: (p: Pose) => void): Pose => {
+  const p = restPose(phase)
+  change(p)
+  return p
 }
+const waving = (p: Pose) => {
+  Object.assign(p.b, { x: 41, y: -33, turn: 14, bend: 1 })
+  p.hb = 'wave'
+}
+/** A stance of its own for every phase, so the sheet also shows the posture of each age. */
+const STANCES: Record<Phase, Pose> = {
+  1: posed(1, (p) => {
+    p.body.lean = 5
+    Object.assign(p.a, { x: -42, y: -26, turn: -36, bend: -1 })
+    Object.assign(p.b, { x: 43, y: -24, turn: 34, bend: 1 })
+    p.ha = p.hb = 'open'
+    Object.assign(p.fb, { y: -3, turn: -14 })
+    p.mouth = 'grin'
+    Object.assign(p.face, { gx: 0, gy: -0.3, brow: 6, lid: 0 })
+  }),
+  2: posed(2, (p) => {
+    waving(p)
+    Object.assign(p.face, { gx: 0.5, gy: 0, brow: 3 })
+  }),
+  3: posed(3, (p) => {
+    Object.assign(p.a, { x: -32, y: 30, turn: 150 })
+    Object.assign(p.b, { x: 40, y: -30, turn: 8, bend: 1 })
+    p.hb = 'point'
+    p.mouth = 'smirk'
+    Object.assign(p.face, { gx: 0.5, gy: -0.1, brow: 3, lid: 0.12 })
+  }),
+  4: posed(4, (p) => {
+    Object.assign(p.body, { x: 4, lean: -1 })
+    Object.assign(p.a, { x: -34, y: 30, turn: 186 })
+    Object.assign(p.b, { x: 38, y: -24, turn: 6, bend: 1 })
+    p.hb = 'thumbsUp'
+    Object.assign(p.face, { gx: 0.4, gy: 0.1, brow: 1, lid: 0.3 })
+  }),
+  5: posed(5, (p) => {
+    Object.assign(p.body, { x: 4, lean: 0 })
+    Object.assign(p.a, { x: -34, y: 26, turn: 160 })
+    Object.assign(p.b, { x: 34, y: -38, turn: 8, bend: 1 })
+    p.hb = 'open'
+    p.mouth = 'smirk'
+    Object.assign(p.face, { gx: 0.4, gy: 0, brow: 0, tilt: -10, lid: 0.16 })
+  }),
+}
+/** Turned round step by step: the same drawing, seen from every side. */
+const TURNS: Array<[yaw: number, label: string]> = [
+  [35, 'Front three-quarter'],
+  [0, 'Front'],
+  [62, 'Turning'],
+  [90, 'Side'],
+  [145, 'Back'],
+  [180, 'Straight back'],
+  [270, 'Open side'],
+  [-35, 'Facing left'],
+]
+const TURNED = Object.fromEntries(
+  PHASES.map((phase) => [
+    phase,
+    TURNS.map(([yaw]) =>
+      posed(phase, (p) => {
+        if (yaw === 35) waving(p)
+        p.yaw = yaw
+        p.orbit = 1
+        p.body.lean = yaw < 0 ? 3 : -3
+      }),
+    ),
+  ]),
+) as Record<Phase, Pose[]>
 
 function Figure({
   px,
@@ -105,30 +146,25 @@ const FACE_BOX = '-52 -52 104 128'
 const HAND_BOX = '-42 -58 84 70'
 
 function Sheet() {
-  const turnaround = (px: number) => (
-    <>
-      <Figure px={px} label="Front three-quarter">
-        <Nota phase={3} />
+  const turnaround = (px: number, phase: Phase) =>
+    TURNS.map(([yaw, label], i) => (
+      <Figure key={yaw} px={px} label={label}>
+        <Puppet phase={phase} pose={TURNED[phase][i]} />
       </Figure>
-      <Figure px={px} label="Side">
-        <NotaSide />
-      </Figure>
-      <Figure px={px} label="Back">
-        <Nota phase={3} back />
-      </Figure>
-    </>
-  )
+    ))
   return (
     <>
-      <Section title="Turnaround, 240 px and 80 px">
-        {turnaround(240)}
-        {turnaround(80)}
-      </Section>
+      <Section title="Turnaround, 240 px">{turnaround(240, 3)}</Section>
+      {PHASES.map((p) => (
+        <Section key={p} title={`Turnaround of phase ${p}, 120 px`}>
+          {turnaround(120, p)}
+        </Section>
+      ))}
       {[240, 80].map((px) => (
         <Section key={px} title={`Five phases, ${px} px`}>
           {PHASES.map((p) => (
             <Figure key={p} px={px} label={`${p} · ${NAMES[p]}`}>
-              <Nota phase={p} stance={STANCES[p]} />
+              <Puppet phase={p} pose={STANCES[p]} />
             </Figure>
           ))}
         </Section>
@@ -170,7 +206,7 @@ function Sheet() {
         <div style={{ filter: 'brightness(0) opacity(0.8)' }} className="flex flex-wrap gap-6">
           {PHASES.map((p) => (
             <svg key={p} viewBox={VIEW_BOX} height={110} width={108} aria-hidden>
-              <Nota phase={p} stance={STANDING} />
+              <Puppet phase={p} pose={TURNED[p][0]} />
             </svg>
           ))}
         </div>
@@ -185,29 +221,10 @@ const GROUND = {
 } as const
 
 export function BuddySheet() {
-  const [cover, setCover] = useState<keyof typeof COVERS>('green')
-  const button = (on: boolean): CSSProperties => ({
-    background: on ? '#121c1b' : '#ffffff',
-    color: on ? '#ffffff' : '#121c1b',
-  })
   return (
-    <div dir="ltr" lang="en" style={{ ...GROUND.light, ...(COVERS[cover] as CSSProperties) }}>
+    <div dir="ltr" lang="en" style={GROUND.light}>
       <header className="flex flex-wrap items-center gap-4 px-6 pt-6">
-        <h1 className="text-2xl font-bold">Nota: model sheet (gate 1)</h1>
-        <div role="group" aria-label="Cover colour" className="flex gap-2">
-          {(['green', 'orange'] as const).map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-pressed={cover === c}
-              onClick={() => setCover(c)}
-              className="cursor-pointer rounded-full border-2 border-[#121c1b] px-3 py-1 text-sm font-semibold"
-              style={button(cover === c)}
-            >
-              {c === 'green' ? 'MyNota green' : 'Orange, like your picture'}
-            </button>
-          ))}
-        </div>
+        <h1 className="text-2xl font-bold">Nota: model sheet</h1>
         <ul className="m-0 flex list-none gap-1.5 p-0" aria-label="The seven colours">
           {Object.entries(C).map(([name, color]) => (
             <li

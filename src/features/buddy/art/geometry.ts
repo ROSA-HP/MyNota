@@ -46,15 +46,18 @@ export function soft(corners: Corner[], bow: number | number[] = 0): string {
 
 /**
  * Two-bone inverse kinematics: where the elbow (or knee) goes when the hand (or foot) is at
- * `to`. `bend` picks the side. A target out of reach is pulled in, so a limb never tears off.
+ * `to`. `bend` picks the side, −1 or 1; values between swing the elbow round towards us, so it
+ * can change sides without a jump. A target out of reach is pulled in: a limb never tears off.
  */
-export function solveLimb(from: Pt, to: Pt, upper: number, lower: number, bend: 1 | -1) {
+export function solveLimb(from: Pt, to: Pt, upper: number, lower: number, bend: number) {
+  // Eases may shoot a little past ±1; a bone that long does not exist.
+  const side = Math.max(-1, Math.min(1, bend))
   const raw = dist(from, to)
   const reach = Math.min(Math.max(raw, Math.abs(upper - lower) + 0.5), upper + lower - 0.5)
   const dir = raw < 0.001 ? { x: 0, y: 1 } : { x: (to.x - from.x) / raw, y: (to.y - from.y) / raw }
   const end = { x: from.x + dir.x * reach, y: from.y + dir.y * reach }
   const along = (upper * upper - lower * lower + reach * reach) / (2 * reach)
-  const off = Math.sqrt(Math.max(0, upper * upper - along * along)) * bend
+  const off = Math.sqrt(Math.max(0, upper * upper - along * along)) * side
   const joint = {
     x: from.x + dir.x * along - dir.y * off,
     y: from.y + dir.y * along + dir.x * off,
