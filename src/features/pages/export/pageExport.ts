@@ -9,7 +9,8 @@ import { altFromLabels } from '../media/mediaTypes'
 import { appendCardsAsSections } from '../board/boardConvert'
 import { boardJsonItems, buildBoardJson } from '../board/boardSnapshot'
 import { readDrawingStrokes, readSketchStrokes } from '../ink/inkDoc'
-import { drawingToSvg, pageStrokesToSvg, resolveCssColorForExport } from '../ink/strokeRender'
+import { drawingToSvg, pageStrokesToSvg } from '../ink/strokeRender'
+import { captureOptions } from './capture'
 import { toMarkdown } from '../markdown'
 import { createZipBlob, type ZipEntryInput } from './zip'
 
@@ -260,15 +261,7 @@ export function exportPagesZipMarkdown(args: {
 }
 
 export async function exportPageAsPng(element: HTMLElement, title: string): Promise<void> {
-  const bg = resolveCssColorForExport('--nb-paper', element) || '#ffffff'
-  const dataUrl = await toPng(element, {
-    pixelRatio: 2,
-    backgroundColor: bg,
-    filter: (node) => {
-      if (!(node instanceof HTMLElement)) return true
-      return !node.classList.contains('mynota-print-hide')
-    },
-  })
+  const dataUrl = await toPng(element, { pixelRatio: 2, ...captureOptions(element) })
   download(fileName(title || 'Page', 'png'), dataUrl)
 }
 

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Alert, Button, Dialog } from '@/components/ui'
 import { download, fileName } from '@/features/export/download'
 import { cn } from '@/lib/cn'
-import { resolveCssColorForExport } from '../ink/strokeRender'
+import { captureOptions } from '../export/capture'
 import type { BoardApi } from './BoardCanvas'
 import { a4Tiles, padBox, visibleBox, type Box } from './boardGeometry'
 
@@ -25,14 +25,11 @@ export function captureRatio(box: Box): number {
 async function capture(api: BoardApi, box: Box): Promise<string> {
   const ratio = captureRatio(box)
   return toPng(api.world, {
+    ...captureOptions(api.world),
     width: Math.ceil(box.w),
     height: Math.ceil(box.h),
     pixelRatio: ratio,
-    backgroundColor: resolveCssColorForExport('--nb-paper', api.world) || '#ffffff',
     style: { transform: `translate(${-box.x}px, ${-box.y}px)`, transformOrigin: '0 0' },
-    filter: (node) =>
-      !(node instanceof HTMLElement) ||
-      (!node.classList.contains('mynota-print-hide') && !node.hasAttribute('data-board-paper')),
   })
 }
 
