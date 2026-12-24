@@ -6,15 +6,15 @@ import { createAdapter, type ProviderCredentials } from '@/ai/providers'
 import { GEMINI_PREFERRED } from '@/ai/providers/gemini'
 import type { PromptImage, ProviderAdapter } from '@/ai/types'
 import type { PagePlan } from '@/ai/schemas/pageOrganise'
-import { readOnDevice, readsWell, type DeviceReading } from './deviceRead'
-import { figuresOfPage, gridOfCanvas, type InkGrid } from './figureDetect'
+import { readLabelsOnDevice, readOnDevice, readsWell, type DeviceReading } from './deviceRead'
+import { addMissedLabels, figuresOfPage, gridOfCanvas, type InkGrid } from './figureDetect'
 import { planLocally, planPictures } from './localPlan'
 import { MAX_SEGMENTS, mergePlans, organise } from './organise'
 import { blobToBase64, blobToCanvas, type ReadPage } from './readSource'
 import { appendSegments } from './segments'
 import { flagDisagreements, transcribe, PAGES_PER_REQUEST, type Transcribed } from './transcribe'
 import { forgetAnswers, ThriftyAdapter } from './thrifty'
-import type { BuildSettings, BuildWarning, Segment, Source, SourceFigure, SourcePage } from './types'
+import type { Box, BuildSettings, BuildWarning, Segment, Source, SourceFigure, SourcePage } from './types'
 import { verifyPlan, type CheckedPlan } from './verify'
 
 export type BuildStage = 'ocr' | 'pictures' | 'transcribe' | 'organise' | 'check'
@@ -41,6 +41,8 @@ export interface BuildInput {
   read?: (page: ReadPage) => Promise<DeviceReading>
   /** Looks at a page picture for drawings; replaced in tests. */
   look?: (page: ReadPage) => Promise<InkGrid | null>
+  /** Reads one drawing of a scan again, for single words; replaced in tests. */
+  readLabels?: (page: ReadPage, box: Box) => Promise<Segment[]>
 }
 
 export interface BuildResult {
@@ -170,6 +172,13 @@ export async function buildPlan(input: BuildInput): Promise<BuildResult> {
       if (found) {
         measured.push(...found.figures)
         segments = found.segments
+        // The first reading loses labels that a pointer line touches; a scan gets a second look.
+        const again = input.readLabels ?? (input.read ? null : (page: ReadPage, box: Box) => readLabelsOnDevice(page, box, ocrLanguage(input.language)))
+        if (again && p.segments === null)
+          for (const f of found.figures) {
+            signal?.throwIfAborted()
+            segments = addMissedLabels(f, segments, await again(p, f.box).catch(() => []))
+          }
       }
     }
     own.set(p.page, segments)

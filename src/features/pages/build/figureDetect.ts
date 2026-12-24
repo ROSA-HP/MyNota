@@ -186,6 +186,21 @@ export function figuresOfPage(page: number, grid: InkGrid, segments: readonly Se
   return { figures, segments: out }
 }
 
+/** Adds labels that only the second look at a picture found. What is known already stays as it is. */
+export function addMissedLabels(figure: SourceFigure, segments: readonly Segment[], seen: readonly Segment[]): Segment[] {
+  const out = [...segments]
+  let next = Math.max(0, ...segments.map((s) => s.n))
+  for (const s of seen) {
+    const box = s.box
+    if (!box || !centreIn(box, figure.box) || wordCount(s.text) > 8) continue
+    if (segments.some((k) => k.box && area(overlap(k.box, box)) > Math.min(area(k.box), area(box)) * 0.2)) continue
+    next += 1
+    out.push({ ...s, n: next, page: figure.page, figure: figure.id, kind: 'figure_label' })
+    figure.labels.push({ s: next, box })
+  }
+  return out
+}
+
 /** The small copy of a page picture that the grid is made from. */
 export function gridOfCanvas(page: HTMLCanvasElement): InkGrid | null {
   const scale = Math.min(1, SMALL_SIDE / Math.max(page.width, page.height))

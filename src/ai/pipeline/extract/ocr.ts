@@ -1,4 +1,4 @@
-import type { Worker as TesseractWorker } from 'tesseract.js'
+import type { PSM, Worker as TesseractWorker } from 'tesseract.js'
 import type { Line } from './types'
 
 /** Tesseract language codes for the OCR language choice. */
@@ -90,10 +90,20 @@ export interface OcrWord {
   lineHeight: number
 }
 
-/** Reads the single words of a page image, for a page that has to keep its layout. */
-export async function ocrWords(image: HTMLCanvasElement, lang: OcrLanguage): Promise<OcrWord[]> {
+/** Tesseract's page modes: one block of text (its default), or words scattered over a drawing. */
+const ONE_BLOCK = '6' as PSM
+const SCATTERED = '11' as PSM
+
+/**
+ * Reads the single words of a page image, for a page that has to keep its layout. `scattered`
+ * is for a drawing: labels stand alone there, often touched by the line that points at the part.
+ */
+export async function ocrWords(image: HTMLCanvasElement, lang: OcrLanguage, scattered = false): Promise<OcrWord[]> {
   const worker = await getWorker(lang)
-  const { data } = await worker.recognize(image, {}, { blocks: true, text: false })
+  if (scattered) await worker.setParameters({ tessedit_pageseg_mode: SCATTERED })
+  const { data } = await worker
+    .recognize(image, {}, { blocks: true, text: false })
+    .finally(() => (scattered ? worker.setParameters({ tessedit_pageseg_mode: ONE_BLOCK }) : undefined))
   const out: OcrWord[] = []
   for (const block of data.blocks ?? [])
     for (const para of block.paragraphs)

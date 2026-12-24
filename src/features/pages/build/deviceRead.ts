@@ -1,7 +1,7 @@
 import type { OcrLanguage, OcrWord } from '@/ai/pipeline/extract/ocr'
 import { segmentsFromRuns, type StyledRun } from './pdfLayout'
 import { blobToCanvas, type ReadPage } from './readSource'
-import type { Segment } from './types'
+import type { Box, Segment } from './types'
 
 /** What the device itself could read on a scan or photo. */
 export interface DeviceReading {
@@ -75,4 +75,24 @@ export async function readOnDevice(page: ReadPage, language: OcrLanguage): Promi
   const letters = words.reduce((n, w) => n + w.text.length, 0)
   const confidence = letters ? words.reduce((n, w) => n + w.confidence * w.text.length, 0) / letters : 0
   return { segments: segmentsFromWords(words, page), confidence, words: words.length }
+}
+
+/** How sure the reader must be of a word it finds inside a drawing; strokes look like letters. */
+const SURE_LABEL = 70
+
+/** Reads one picture of a page again, looking for single words only. Boxes are of the page. */
+export async function readLabelsOnDevice(page: ReadPage, box: Box, language: OcrLanguage): Promise<Segment[]> {
+  if (!page.image) return []
+  const { ocrWords } = await import('@/ai/pipeline/extract/ocr')
+  const whole = await blobToCanvas(page.image)
+  const [x, y] = [Math.floor(box.x0 * whole.width), Math.floor(box.y0 * whole.height)]
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.ceil((box.x1 - box.x0) * whole.width))
+  canvas.height = Math.max(1, Math.ceil((box.y1 - box.y0) * whole.height))
+  canvas.getContext('2d')?.drawImage(whole, -x, -y)
+  const words = (await ocrWords(canvas, language, true)).filter((w) => w.confidence >= SURE_LABEL && /[\p{L}\p{N}]{2}/u.test(w.text))
+  // The page picture and the page itself may be measured in different units.
+  const [kx, ky] = [page.width / whole.width, page.height / whole.height]
+  const onPage = words.map((w) => ({ ...w, x0: (w.x0 + x) * kx, x1: (w.x1 + x) * kx, baseline: (w.baseline + y) * ky, lineHeight: w.lineHeight * ky }))
+  return segmentsFromWords(onPage, page)
 }

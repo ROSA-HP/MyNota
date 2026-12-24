@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AiError } from '@/ai/errors'
 import type { GenerateRequest, ProviderAdapter } from '@/ai/types'
 import { segmentsFromWords } from '@/features/pages/build/deviceRead'
-import { figuresOfPage, inkGrid, type InkGrid } from '@/features/pages/build/figureDetect'
+import { addMissedLabels, figuresOfPage, inkGrid, type InkGrid } from '@/features/pages/build/figureDetect'
 import { planLocally } from '@/features/pages/build/localPlan'
 import { buildPlan } from '@/features/pages/build/pipeline'
 import type { ReadPage } from '@/features/pages/build/readSource'
@@ -27,6 +27,26 @@ const outline = (x0: number, y0: number, x1: number, y1: number, t = 6): Area[] 
   [x0, y0, x0 + t, y1],
   [x1 - t, y0, x1, y1],
 ]
+
+describe('labels that a pointer line touches', () => {
+  const figure = () => ({ id: 'd1.1', page: 1, kind: 'figure', box: box(50, 100, 350, 400), labels: [{ s: 2, box: box(250, 120, 300, 135) }] })
+  const known = [
+    newSegment(1, 'A sentence above the drawing.', { box: box(30, 40, 370, 60) }),
+    newSegment(2, 'Retina', { box: box(250, 120, 300, 135), figure: 'd1.1', kind: 'figure_label' }),
+  ]
+
+  it('adds what only the second look found', () => {
+    const f = figure()
+    const out = addMissedLabels(f, known, [
+      newSegment(1, 'Lens', { box: box(60, 120, 90, 135) }),
+      newSegment(2, 'Retina', { box: box(251, 121, 299, 136) }),
+      newSegment(3, 'Outside', { box: box(60, 500, 90, 515) }),
+    ])
+    expect(out.map((s) => s.text)).toEqual([...known.map((s) => s.text), 'Lens'])
+    expect(out[2]).toMatchObject({ n: 3, figure: 'd1.1', kind: 'figure_label', page: 1 })
+    expect(f.labels.map((l) => l.s)).toEqual([2, 3])
+  })
+})
 
 describe('finding pictures without AI', () => {
   it('finds a drawing with its labels and leaves the text alone', () => {
